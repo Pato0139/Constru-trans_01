@@ -9,12 +9,16 @@ por separado y permite recuperar solo la aplicación que haga falta.
 import os
 import sqlite3
 import subprocess
+import tempfile
+import zipfile
 from contextlib import closing
+from io import TextIOWrapper
 from pathlib import Path
 
 from django.apps import apps
 from django.conf import settings
 from django.core.management import BaseCommand, call_command
+from django.db import connections, transaction
 from django.utils import timezone
 
 from apps.usuarios.backup_restore import verificar_integridad_sqlite
@@ -28,6 +32,32 @@ MODELOS_EXCLUIDOS_JSON = [
     "admin.logentry",
     "sessions.session",
 ]
+
+
+def generar_zip_neon():
+    """Exporta los datos de Django desde una sola instantánea de PostgreSQL."""
+    archivo = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
+    try:
+        with transaction.atomic(using="default"):
+            with connections["default"].cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                cursor.execute("SET LOCAL statement_timeout = '15s'")
+            with zipfile.ZipFile(archivo, "w", compression=zipfile.ZIP_DEFLATED) as zip_file:
+                with zip_file.open("neon_datos.json", "w") as member:
+                    with TextIOWrapper(member, encoding="utf-8") as stream:
+                        call_command(
+                            "dumpdata",
+                            database="default",
+                            natural_foreign=True,
+                            use_base_manager=True,
+                            exclude=MODELOS_EXCLUIDOS_JSON,
+                            stdout=stream,
+                        )
+        archivo.seek(0)
+    except BaseException:
+        archivo.close()
+        raise
+    return archivo
 
 
 def _apps_con_tablas():

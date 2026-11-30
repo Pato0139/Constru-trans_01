@@ -667,9 +667,21 @@ def descargar_backup_db(request):
     import zipfile
     from pathlib import Path
 
-    from django.http import HttpResponse
+    from django.http import FileResponse, HttpResponse
 
-    from apps.usuarios.management.commands.backup_db import generar_backup
+    from apps.usuarios.management.commands.backup_db import generar_backup, generar_zip_neon
+
+    if getattr(settings, "NEON_PRIMARY", False):
+        try:
+            archivo = generar_zip_neon()
+        except Exception:
+            logger.exception("No se pudo generar la copia de Neon")
+            messages.error(request, "No se pudo generar la copia de Neon. Intenta nuevamente.")
+            return redirect("usuarios:perfil_admin")
+        marca = timezone.localtime().strftime("%Y%m%d_%H%M%S")
+        return FileResponse(
+            archivo, as_attachment=True, filename=f"backup_constru_trans_neon_{marca}.zip"
+        )
 
     # Generar backup fresco antes de descargar
     try:
