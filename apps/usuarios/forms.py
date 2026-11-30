@@ -19,7 +19,7 @@ User = get_user_model()
 logger = logging.getLogger(__name__)
 
 from .models import Usuario
-from .utils import limpiar_documento, limpiar_telefono
+from .utils import limpiar_telefono
 
 
 class FotoPerfilForm(forms.Form):

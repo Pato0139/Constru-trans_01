@@ -3,9 +3,8 @@ from django.core.exceptions import ValidationError
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from config.forms_base import StrictForm, StrictModelForm
-
 from apps.usuarios.models import Conductor
+from config.forms_base import StrictForm, StrictModelForm
 
 from .models import ConductorVehiculo, Entrega, Novedad, Vehiculo
 

@@ -1,14 +1,15 @@
+import tempfile
 from datetime import timedelta
 from decimal import Decimal
 from io import BytesIO
-import tempfile
 from unittest.mock import patch
 
-from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.template.defaultfilters import date
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from apps.auditoria.models import Historial
 from apps.logistica.models import ConductorVehiculo, Entrega, Vehiculo
@@ -334,7 +335,7 @@ class ImprevistosLogisticosTests(TestCase):
         response = self.client.get(reverse("usuarios:pedidos_conductor"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, nueva.strftime("%d/%m/%Y %H:%M"))
+        self.assertContains(response, date(nueva, "d/m/Y h:i A"))
         self.assertContains(response, "Reagendada")
         self.assertContains(response, "Condiciones climáticas desfavorables")
         self.assertEqual(self.pedido.entregas.count(), 1)
@@ -349,7 +350,7 @@ class ImprevistosLogisticosTests(TestCase):
         with patch("apps.usuarios.views.get_route_weather", return_value=None):
             panel = self.client.get(reverse("usuarios:panel_conductor"))
         self.assertEqual(panel.status_code, 200)
-        self.assertContains(panel, nueva.strftime("%d/%m/%Y %H:%M"))
+        self.assertContains(panel, date(nueva, "d/m/Y h:i A"))
 
     def test_no_admite_fecha_pasada(self):
         anterior = timezone.localtime(timezone.now() - timedelta(days=1)).replace(second=0, microsecond=0)

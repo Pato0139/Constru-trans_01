@@ -229,6 +229,7 @@ class LoginCaptchaServerTests(TestCase):
 
     def test_login_acepta_token_verificado_y_lo_consume_una_sola_vez(self):
         reto_resp = self.client.get("/usuarios/captcha/reto/")
+        self.assertEqual(reto_resp.status_code, 200)
         challenge = self.client.session["login_captcha_challenge"]
 
         verify_resp = self.client.post(

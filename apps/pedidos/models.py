@@ -1,6 +1,6 @@
 import datetime
-from decimal import Decimal
 import logging
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinValueValidator

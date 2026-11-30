@@ -26,7 +26,9 @@ class Command(BaseCommand):
 
         if options.get("restablecer_accesos"):
             from django.db import transaction
-            from apps.usuarios.models import Usuario, Conductor
+
+            from apps.usuarios.models import Conductor, Usuario
+
             from .seed_data import DEFAULT_PASSWORD
 
             with transaction.atomic(using=database):

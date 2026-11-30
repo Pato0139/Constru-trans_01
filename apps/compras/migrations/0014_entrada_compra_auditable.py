@@ -6,9 +6,9 @@ from django.db import migrations, models
 
 
 def backfill_entry_snapshots(apps, schema_editor):
-    Detalle = apps.get_model("compras", "DetalleCompra")
+    modelo_detalle = apps.get_model("compras", "DetalleCompra")
     alias = schema_editor.connection.alias
-    for detalle in Detalle.objects.using(alias).select_related("material", "material__unidad_medida").iterator():
+    for detalle in modelo_detalle.objects.using(alias).select_related("material", "material__unidad_medida").iterator():
         material = detalle.material
         detalle.material_nombre = material.nombre or ""
         unidad = material.unidad_medida

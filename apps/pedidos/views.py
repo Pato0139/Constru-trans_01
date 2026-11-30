@@ -10,9 +10,9 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from apps.auditoria.models import Historial
 from apps.catalogo.models import MaterialConstruccion, Stock
 from apps.catalogo.models.movimientos import MovimientoInventario
-from apps.auditoria.models import Historial
 from apps.logistica.models import ConductorVehiculo, Entrega, Vehiculo
 from apps.logistica.services import (
     asignar_conductor_y_vehiculo,
@@ -860,9 +860,16 @@ def ver_pedido_admin(request, id):
     transporte_asignado = bool(
         orden.transporte_asignado or orden.estado == Pedido.EN_RUTA
     )
+    es_cliente = usuario_actual.rol == "cliente" and not es_admin
     novedades_entrega = list(
         entrega.novedades.select_related("reportado_por").order_by("-fecha_generada")
-    ) if entrega else []
+    ) if entrega and not es_cliente else []
+    registros_logisticos = Historial.objects.filter(
+        Q(modulo__in=["pedido", "pedidos"], elemento_id=str(orden.codigo_pedido))
+        | Q(modulo__in=["entrega", "envio", "envíos"], elemento_id=str(entrega.pk if entrega else -1))
+    ).select_related("usuario")
+    if es_cliente:
+        registros_logisticos = registros_logisticos.filter(descripcion__startswith="Entrega reagendada")
     eventos_logisticos = [
         {
             "fecha": registro.fecha_hora or registro.fecha,
@@ -871,10 +878,7 @@ def ver_pedido_admin(request, id):
             "usuario": registro.usuario,
             "tipo": "cambio",
         }
-        for registro in Historial.objects.filter(
-            Q(modulo__in=["pedido", "pedidos"], elemento_id=str(orden.codigo_pedido))
-            | Q(modulo__in=["entrega", "envio", "envíos"], elemento_id=str(entrega.pk if entrega else -1))
-        ).select_related("usuario")
+        for registro in registros_logisticos
     ]
     eventos_logisticos.extend(
         {

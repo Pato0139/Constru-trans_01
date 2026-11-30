@@ -2,22 +2,22 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
-from uuid import uuid5, NAMESPACE_URL
-from django.db import transaction
+from uuid import NAMESPACE_URL, uuid5
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import transaction
 from django.db.models.signals import post_save
 from django.utils import timezone
 
 from apps.catalogo.models import MaterialConstruccion, Stock
 from apps.catalogo.models.movimientos import MovimientoInventario
-from apps.clientes.models import Cliente, crear_perfil_cliente
-from apps.compras.models import Proveedor, ProveedorMaterial, Compra, DetalleCompra
 from apps.catalogo.services import KardexService
+from apps.clientes.models import Cliente, crear_perfil_cliente
+from apps.compras.models import Compra, DetalleCompra, Proveedor, ProveedorMaterial
 from apps.logistica.models import ConductorVehiculo, Entrega, Vehiculo
-from apps.pedidos.models import DetallePedido, Pedido
 from apps.pagos.models import Pago
+from apps.pedidos.models import DetallePedido, Pedido
 from apps.usuarios.models import EPS, Conductor, Usuario
 from config.routers import EnrutadorInventario
 from config.utils import conexion_remota_disponible

@@ -1,4 +1,3 @@
-import os
 import time
 
 from django.contrib.admin.models import LogEntry

@@ -78,6 +78,13 @@
                 <tr>
                     <td>
                         <div class="fw-700 text-accent">#CT-{{ entrega.pedido.codigo_pedido }}</div>
+                        {% if entrega.pedido.fecha_entrega_programada %}
+                        <small class="d-block text-muted">{{ entrega.pedido.fecha_entrega_programada|date:"d/m/Y h:i A" }}</small>
+                        {% endif %}
+                        {% if entrega.ultimo_reagendamiento %}
+                        <small class="d-block mt-1 text-warning">Reagendada</small>
+                        <small class="d-block text-muted">{{ entrega.ultimo_reagendamiento.descripcion }}</small>
+                        {% endif %}
                     </td>
                     <td>
                         <div class="fw-600 text-main">

@@ -838,6 +838,33 @@ def _verificar_permiso_operacion_envio(orden, entrega, usuario, db_alias="defaul
     """Verifica que el usuario sea administrador o el conductor asignado al envío."""
     if usuario is None or not getattr(usuario, "is_authenticated", False):
         raise PermissionDenied("Usuario no autenticado.")
+
+    es_admin = (
+        getattr(usuario, "is_superuser", False)
+        or getattr(usuario, "es_superadmin", False)
+        or getattr(usuario, "rol", "") == "admin"
+    )
+    if es_admin:
+        return True
+
+    if getattr(usuario, "rol", "") != "conductor":
+        raise PermissionDenied("No tienes permiso para gestionar este envío.")
+
+    perfil_conductor = Conductor.objects.using(db_alias).filter(usuario__username=usuario.username).first()
+    if perfil_conductor is None and getattr(usuario, "pk", None):
+        perfil_conductor = Conductor.objects.using(db_alias).filter(usuario_id=usuario.pk).first()
+
+    es_conductor_dueno = bool(
+        (entrega and entrega.conductor_id and perfil_conductor and entrega.conductor_id == perfil_conductor.pk)
+        or (entrega and entrega.conductor_usuario_id and entrega.conductor_usuario_id == usuario.pk)
+        or (orden.conductor_id and perfil_conductor and orden.conductor_id == perfil_conductor.pk)
+        or (orden.conductor_usuario_legacy_id and orden.conductor_usuario_legacy_id == usuario.pk)
+    )
+    if not es_conductor_dueno:
+        raise PermissionDenied("Solo puedes gestionar los envíos que tienes asignados.")
+    return True
+
+
 def reasignar_recursos_entrega(
     entrega_id, conductor_id=None, vehiculo_id=None, motivo="", detalle_motivo="", using=None
 ):
@@ -1000,33 +1027,6 @@ def reagendar_entrega(pedido_id, nueva_fecha, using=None):
         pedido.fecha_entrega_programada = nueva_fecha
         pedido.save(using=db_alias, update_fields=["fecha_entrega_programada"])
         return pedido, anterior
-
-
-
-    es_admin = (
-        getattr(usuario, "is_superuser", False)
-        or getattr(usuario, "es_superadmin", False)
-        or getattr(usuario, "rol", "") == "admin"
-    )
-    if es_admin:
-        return True
-
-    if getattr(usuario, "rol", "") != "conductor":
-        raise PermissionDenied("No tienes permiso para gestionar este envío.")
-
-    perfil_conductor = Conductor.objects.using(db_alias).filter(usuario__username=usuario.username).first()
-    if perfil_conductor is None and getattr(usuario, "pk", None):
-        perfil_conductor = Conductor.objects.using(db_alias).filter(usuario_id=usuario.pk).first()
-
-    es_conductor_dueno = bool(
-        (entrega and entrega.conductor_id and perfil_conductor and entrega.conductor_id == perfil_conductor.pk)
-        or (entrega and entrega.conductor_usuario_id and entrega.conductor_usuario_id == usuario.pk)
-        or (orden.conductor_id and perfil_conductor and orden.conductor_id == perfil_conductor.pk)
-        or (orden.conductor_usuario_legacy_id and orden.conductor_usuario_legacy_id == usuario.pk)
-    )
-    if not es_conductor_dueno:
-        raise PermissionDenied("Solo puedes gestionar los envíos que tienes asignados.")
-    return True
 
 
 def confirmar_preparacion_e_iniciar_ruta(entrega_o_pedido, usuario, using=None):

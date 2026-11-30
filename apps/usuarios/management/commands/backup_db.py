@@ -7,10 +7,9 @@ por separado y permite recuperar solo la aplicación que haga falta.
 """
 
 import os
-import shutil
 import sqlite3
-from contextlib import closing
 import subprocess
+from contextlib import closing
 from pathlib import Path
 
 from django.apps import apps

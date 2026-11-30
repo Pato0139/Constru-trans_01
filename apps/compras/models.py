@@ -1,10 +1,10 @@
-from decimal import Decimal
 import uuid
+from decimal import Decimal
 
-from django.utils import timezone
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 from apps.catalogo.models import MaterialConstruccion
 from config.state_machine import TransicionMixin

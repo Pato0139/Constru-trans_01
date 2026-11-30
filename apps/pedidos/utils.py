@@ -5,8 +5,8 @@ from io import BytesIO
 import qrcode
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models.deletion import Collector, ProtectedError
 from django.db.models import F
+from django.db.models.deletion import Collector, ProtectedError
 from django.utils import timezone
 
 from apps.catalogo.models import MaterialConstruccion, Stock
@@ -34,6 +34,7 @@ def pedido_tiene_pago_recibido(pedido):
 def filtrar_pedidos_con_pago_recibido(pedidos, *, limite=None):
     """Filtra usando existencia real del archivo, no solo la ruta guardada en BD."""
     from django.db.models import Q
+
     from apps.pagos.models import Pago
 
     candidatos = pedidos.filter(

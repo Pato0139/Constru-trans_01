@@ -3,7 +3,13 @@ import uuid
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from apps.catalogo.models import HistorialPrecioMaterial, MaterialConstruccion, MovimientoInventario, Stock, UnidadMedida
+from apps.catalogo.models import (
+    HistorialPrecioMaterial,
+    MaterialConstruccion,
+    MovimientoInventario,
+    Stock,
+    UnidadMedida,
+)
 from apps.compras.models import Compra, DetalleCompra, Proveedor, ProveedorMaterial
 from apps.usuarios.models import Usuario
 

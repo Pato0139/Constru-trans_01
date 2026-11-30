@@ -1,10 +1,9 @@
-from decimal import Decimal
 import logging
+import uuid
+from decimal import Decimal
 
 from django.conf import settings
 from django.contrib import messages
-
-logger = logging.getLogger(__name__)
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, router, transaction
@@ -12,7 +11,6 @@ from django.db.models import Prefetch, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-import uuid
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -29,6 +27,8 @@ from .forms import (
     ProveedorMaterialFormSet,
 )
 from .models import Compra, DetalleCompra, Proveedor, ProveedorMaterial
+
+logger = logging.getLogger(__name__)
 
 
 @admin_required
@@ -213,9 +213,6 @@ def crear_compra(request):
         form = EntradaCompraForm(initial=initial)
         formset = EntradaDetalleCompraFormSet(prefix="detalles", form_kwargs={"proveedor": proveedor})
 
-    materiales = MaterialConstruccion.objects.using(db_alias).filter(activo=True).select_related(
-        "unidad_medida", "stock_info"
-    ).order_by("nombre")
     return render(
         request,
         "compras/crear_entrada.html",

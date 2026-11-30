@@ -16,6 +16,5 @@ django.setup()
 
 from django.core.management import call_command
 
-
 if __name__ == "__main__":
     call_command("poblar_demo", database="local", verbosity=1)

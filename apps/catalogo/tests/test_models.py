@@ -127,7 +127,6 @@ class CatalogoModelsTests(TestCase):
         from django.test import RequestFactory
 
         from apps.catalogo.views.api_views import api_materiales_listado
-
         from apps.usuarios.models import Usuario
 
         request = RequestFactory().get("/catalogo/api/materiales/listado/", {"base": "remota", "start": 10})

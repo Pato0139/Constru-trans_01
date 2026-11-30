@@ -251,15 +251,15 @@ class FlujoLogisticoIntegralTests(TestCase):
         self.assertEqual(resp_panel_cond.status_code, 200)
         self.assertContains(resp_panel_cond, f"#CT-{self.pedido.codigo_pedido}")
         self.assertContains(resp_panel_cond, "Constructora Del Norte")
-        self.assertContains(resp_panel_cond, "3005551122")
-        self.assertContains(resp_panel_cond, "ABC123")
         self.assertContains(resp_panel_cond, "Autorizado para despacho")
-        self.assertContains(resp_panel_cond, "Confirmar preparación e iniciar ruta")
+        self.assertContains(resp_panel_cond, reverse("usuarios:detalle_entrega_conductor", args=[entrega.id_entrega]))
 
         resp_det_cond = self.client.get(
             reverse("usuarios:detalle_entrega_conductor", args=[entrega.id_entrega])
         )
         self.assertEqual(resp_det_cond.status_code, 200)
+        self.assertContains(resp_det_cond, "3005551122")
+        self.assertContains(resp_det_cond, "ABC123")
         self.assertContains(resp_det_cond, "Cemento Estructural 50kg")
         self.assertContains(resp_det_cond, "10")
         self.assertContains(resp_det_cond, "Confirmar preparación e iniciar ruta")
