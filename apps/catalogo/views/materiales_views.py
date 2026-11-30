@@ -1,11 +1,15 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
+from django.db import router, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from apps.catalogo.forms import MaterialForm
+from apps.catalogo.forms import FiltrosMaterialForm, MaterialForm
 from apps.catalogo.models import Catalogo, Stock
 from apps.catalogo.models import MaterialConstruccion as Material
 from apps.catalogo.services.kardex import calcular_nivel_alerta_stock
@@ -19,7 +23,8 @@ def materiales_lista(request):
     tipo = request.GET.get("tipo", "").strip()
     material_id = request.GET.get("id", "").strip()
 
-    tipos = Catalogo.objects.all().order_by("nombre_empresa")
+    usar_base = router.db_for_read(Material)
+    tipos = Catalogo.objects.using(usar_base).order_by("nombre_empresa")
     tipos_unicos = []
     vistos = set()
     for tipo_item in tipos:
@@ -29,7 +34,7 @@ def materiales_lista(request):
         vistos.add(clave)
         tipos_unicos.append(tipo_item)
 
-    total = Material.objects.count()
+    total = Material.objects.using(usar_base).count()
 
     filter_fields = [
         {"name": "material", "type": "text", "placeholder": "Producto", "value": material},
@@ -49,9 +54,34 @@ def materiales_lista(request):
         },
     ]
 
+    filtros_producto = FiltrosMaterialForm(request.GET)
+    for nombre, placeholder in (("estado", "Todos los estados"), ("stock", "Cualquier stock")):
+        filter_fields.append({
+            "name": nombre,
+            "type": "select",
+            "placeholder": placeholder,
+            "label": placeholder,
+            "options": [
+                {"value": value, "label": label, "selected": value == filtros_producto[nombre].value()}
+                for value, label in filtros_producto.fields[nombre].choices
+            ],
+        })
+    for nombre, label in (("precio_min", "Precio mínimo"), ("precio_max", "Precio máximo")):
+        filter_fields.append({
+            "name": nombre,
+            "type": "number",
+            "min": "0",
+            "step": "0.01",
+            "max": "9999999999.99",
+            "label": label,
+            "placeholder": label,
+            "value": filtros_producto[nombre].value(),
+        })
+
     context = {
         "material": material,
         "material_id": material_id,
+        "catalogo_base": usar_base,
         "tipo_actual": tipo,
         "tipos": tipos_unicos,
         "total": total,
@@ -63,18 +93,13 @@ def materiales_lista(request):
 
 @admin_required
 def crear_material(request):
+    using = router.db_for_write(Material)
     if request.method == "POST":
-        form = MaterialForm(request.POST)
+        form = MaterialForm(request.POST, using=using)
         if form.is_valid():
             try:
-                material = form.save()
-                Stock.objects.get_or_create(
-                    material=material,
-                    defaults={
-                        "cantidad_actual": form.cleaned_data.get("stock") or 0,
-                        "stock_minimo": form.cleaned_data["stock_minimo"],
-                    },
-                )
+                with transaction.atomic(using=using):
+                    material = form.save()
                 registrar_actividad(
                     request,
                     "crear",
@@ -84,8 +109,11 @@ def crear_material(request):
                 )
 
                 success_msg = "Material creado correctamente."
+                if using == "local":
+                    success_msg = "Material guardado en la base local."
+                url_producto = reverse("catalogo:materiales_lista") + "?" + urlencode({"id": material.pk})
                 if request.headers.get("x-requested-with") == "XMLHttpRequest":
-                    return JsonResponse({"status": "success", "message": success_msg})
+                    return JsonResponse({"status": "success", "message": success_msg, "redirect_url": url_producto})
                 messages.success(request, success_msg)
                 next_url = request.GET.get("next", "")
                 if url_has_allowed_host_and_scheme(
@@ -94,14 +122,14 @@ def crear_material(request):
                     require_https=request.is_secure(),
                 ):
                     return redirect(next_url)
-                return redirect("catalogo:materiales_lista")
+                return redirect(url_producto)
             except Exception as e:
                 error_msg = f"Error al crear material: {e}"
                 if request.headers.get("x-requested-with") == "XMLHttpRequest":
                     return JsonResponse({"status": "error", "message": error_msg}, status=500)
                 messages.error(request, error_msg)
     else:
-        form = MaterialForm()
+        form = MaterialForm(using=using)
     context = {"form": form, "action": "crear"}
 
     return render(request, "catalogo/form.html", context)

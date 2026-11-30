@@ -4,7 +4,7 @@
 {% block title %}Análisis del Sistema - ConstruTrans{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/reportes/lista.css' %}?v=1.1">
+<link rel="stylesheet" href="{% static 'css/reportes/lista.css' %}?v=1.5">
 {% endblock %}
 
 {% block content %}
@@ -23,6 +23,169 @@
             </a>
         </div>
     </div>
+
+    {% if not generado %}
+    {% if modo_consulta == "fechas" %}
+    <section class="report-tools mb-4" aria-labelledby="consultar-reportes">
+        <header class="report-tools__header">
+            <div>
+                <h3 id="consultar-reportes">Reporte por fechas</h3>
+                <p>Elige un mes completo o indica una fecha inicial, una final o ambas.</p>
+            </div>
+            <a href="{% url 'reportes:reportes_admin' %}" class="report-tools__clear">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Cambiar tipo de reporte
+            </a>
+        </header>
+        <fieldset class="report-period">
+            <legend class="visually-hidden">Tipo de consulta</legend>
+            {% with mes=periodo_form.mes.value inicio=periodo_form.desde.value fin=periodo_form.hasta.value %}
+            <input class="visually-hidden report-period__radio" type="radio" name="tipo-consulta"
+                id="consulta-mes" aria-controls="form-consulta-mes" {% if mes or not inicio and not fin and request.GET.selector != "rango" %}checked{% endif %}>
+            <input class="visually-hidden report-period__radio" type="radio" name="tipo-consulta"
+                id="consulta-rango" aria-controls="form-consulta-rango" {% if not mes and inicio or not mes and fin or not mes and request.GET.selector == "rango" %}checked{% endif %}>
+            {% endwith %}
+            <div class="report-period__selector">
+                <label for="consulta-mes"><i class="bi bi-calendar-month" aria-hidden="true"></i> Por mes</label>
+                <label for="consulta-rango"><i class="bi bi-calendar-range" aria-hidden="true"></i> Rango personalizado</label>
+            </div>
+
+            <form method="get" action="{% url 'reportes:reportes_admin' %}"
+                id="form-consulta-mes" class="report-period__form">
+                <input type="hidden" name="consulta" value="fechas">
+                <input type="hidden" name="generar" value="1">
+                <div class="report-period__field">
+                    {{ periodo_form.mes.label_tag }}
+                    {{ periodo_form.mes }}
+                </div>
+                <button type="submit" class="btn btn-premium-gold report-period__submit">Generar consulta</button>
+            </form>
+
+            <form method="get" action="{% url 'reportes:reportes_admin' %}"
+                id="form-consulta-rango" class="report-period__form">
+                <input type="hidden" name="selector" value="rango">
+                <input type="hidden" name="consulta" value="fechas">
+                <input type="hidden" name="generar" value="1">
+                <div class="report-period__field">
+                    {{ periodo_form.desde.label_tag }}
+                    {{ periodo_form.desde }}
+                </div>
+                <div class="report-period__field">
+                    {{ periodo_form.hasta.label_tag }}
+                    {{ periodo_form.hasta }}
+                </div>
+                <button type="submit" class="btn btn-premium-gold report-period__submit">Generar consulta</button>
+            </form>
+        </fieldset>
+    </section>
+    {% else %}
+    <section class="report-tools mb-4" aria-labelledby="elegir-reporte">
+        <header class="report-tools__header">
+            <div>
+                <h3 id="elegir-reporte">¿Qué tipo de reporte deseas generar?</h3>
+                <p>Elige qué información quieres consultar antes de descargarla.</p>
+            </div>
+        </header>
+        <div class="report-choice">
+            <a class="report-choice__card" href="{% url 'reportes:reportes_admin' %}?consulta=fechas">
+                <span class="report-choice__icon"><i class="bi bi-calendar-range" aria-hidden="true"></i></span>
+                <span>
+                    <strong>Reporte por fechas</strong>
+                    <span class="report-choice__description">Consulta un mes o un rango de fechas.</span>
+                </span>
+                <i class="bi bi-arrow-right report-choice__arrow" aria-hidden="true"></i>
+            </a>
+            <a class="report-choice__card" href="{% url 'reportes:reportes_admin' %}?consulta=general">
+                <span class="report-choice__icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+                <span>
+                    <strong>Reporte general</strong>
+                    <span class="report-choice__description">Consulta todo el historial disponible.</span>
+                </span>
+                <i class="bi bi-arrow-right report-choice__arrow" aria-hidden="true"></i>
+            </a>
+        </div>
+    </section>
+    {% endif %}
+    {% if periodo_form.errors %}
+    <div class="alert alert-danger mb-4" role="alert">
+        {% for error in periodo_form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+        {% for field in periodo_form %}{% for error in field.errors %}<div>{{ error }}</div>{% endfor %}{% endfor %}
+    </div>
+    {% endif %}
+    {% else %}
+    <section class="report-tools mb-4" aria-labelledby="resultado-reporte">
+        <header class="report-tools__header">
+            <div>
+                <h3 id="resultado-reporte">{% if modo_consulta == "general" %}Reporte general{% else %}Reporte por fechas{% endif %}</h3>
+                {% if modo_consulta == "general" %}<p>Incluye toda la información histórica disponible.</p>{% endif %}
+            </div>
+            {% if modo_consulta == "fechas" %}
+            <a href="{% url 'reportes:reportes_admin' %}?{{ query_editar }}" class="report-tools__clear">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Cambiar período
+            </a>
+            {% else %}
+            <a href="{% url 'reportes:reportes_admin' %}" class="report-tools__clear">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Cambiar tipo de reporte
+            </a>
+            {% endif %}
+        </header>
+        <dl class="report-result">
+            <div>
+                <dt>Período consultado</dt>
+                <dd>
+                    {% if modo_consulta == "general" %}Historial completo
+                    {% else %}
+                    {% with inicio=periodo_form.cleaned_data.desde fin=periodo_form.cleaned_data.hasta %}
+                    {% if inicio and fin %}{{ inicio|date:"d/m/Y" }} al {{ fin|date:"d/m/Y" }}
+                    {% elif inicio %}Desde {{ inicio|date:"d/m/Y" }}
+                    {% else %}Hasta {{ fin|date:"d/m/Y" }}{% endif %}
+                    {% endwith %}
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt>Fecha de generación</dt>
+                <dd><time datetime="{{ fecha_generacion|date:'c' }}">{{ fecha_generacion|date:"d/m/Y H:i" }}</time></dd>
+            </div>
+        </dl>
+        {% if historial %}
+        <dl class="report-history">
+            {% for conjunto in historial %}
+            <div>
+                <dt>{{ conjunto.label }}</dt>
+                <dd>{% if conjunto.primero %}{{ conjunto.primero|date:"d/m/Y" }} al {{ conjunto.ultimo|date:"d/m/Y" }}{% else %}Sin registros{% endif %}</dd>
+            </div>
+            {% endfor %}
+        </dl>
+        {% endif %}
+    </section>
+
+    <section class="report-tools report-exports mb-5" aria-labelledby="exportar-reportes">
+        <header class="report-tools__header">
+            <div>
+                <h3 id="exportar-reportes">Exportar reportes detallados</h3>
+                <p>Los clientes y conductores se cuentan por fecha de registro. Materiales muestra el inventario vigente.</p>
+            </div>
+        </header>
+        <div class="report-exports__grid">
+            {% for tipo, label, icon in "clientes,Clientes,people-fill|materiales,Materiales,box-seam-fill|ventas,Ventas,cash-stack|pedidos,Pedidos,cart-fill"|split_list %}
+            <article class="report-export">
+                <h4><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label }}</h4>
+                {% if tipo == 'materiales' %}<span class="report-export__note">Inventario vigente</span>{% endif %}
+                <div class="report-export__formats" role="group" aria-label="Formatos del reporte de {{ label|lower }}">
+                    <a download aria-label="Descargar PDF de {{ label|lower }}" href="{% url 'reportes:exportar_reporte_pdf' tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
+                        <i class="bi bi-file-earmark-pdf text-danger" aria-hidden="true"></i> PDF
+                    </a>
+                    <a download aria-label="Descargar Excel de {{ label|lower }}" href="{% url 'reportes:exportar_reporte_excel' tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
+                        <i class="bi bi-file-earmark-excel text-success" aria-hidden="true"></i> Excel
+                    </a>
+                    <a download aria-label="Descargar XML de {{ label|lower }}" href="{% url 'reportes:exportar_reporte_xml' tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
+                        <i class="bi bi-file-earmark-code text-info" aria-hidden="true"></i> XML
+                    </a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
 
     <!-- Tarjetas de Resumen (Órdenes) -->
     <div class="row g-4 mb-5" data-aos="fade-up">
@@ -80,43 +243,6 @@
         </div>
     </div>
 
-    <!-- Sección Exportar Reportes -->
-    <div class="mb-5 u-inline-3d6101b9b4" data-aos="fade-up">
-        <h6 class="text-white-50 small text-uppercase fw-bold mb-4 d-flex align-items-center gap-2">
-            <i class="bi bi-file-earmark-arrow-down text-accent"></i> Exportar Reportes Detallados
-        </h6>
-        <div class="row g-3">
-            {% for tipo, label, icon in "clientes,CLIENTES,people-fill|materiales,MATERIALES,box-seam-fill|ventas,VENTAS,cash-stack|pedidos,PEDIDOS,cart-fill"|split_list %}
-            <div class="col-md-3">
-                <div class="dropdown">
-                    <button class="btn btn-dark-premium w-100 py-3 rounded-4 border-white-10 d-flex align-items-center justify-content-center gap-2 dropdown-toggle" 
-                            type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="bi bi-{{ icon }} text-primary"></i>
-                        <span class="small fw-bold">{{ label }}</span>
-                    </button>
-                    <ul class="dropdown-menu shadow-lg p-2">
-                        <li>
-                            <a class="dropdown-item rounded-2 py-2 d-flex align-items-center gap-2" href="{% url 'reportes:exportar_reporte_pdf' tipo %}">
-                                <i class="bi bi-file-pdf text-danger"></i> Descargar PDF
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item rounded-2 py-2 d-flex align-items-center gap-2" href="{% url 'reportes:exportar_reporte_excel' tipo %}">
-                                <i class="bi bi-file-excel text-success"></i> Descargar Excel
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item rounded-2 py-2 d-flex align-items-center gap-2" href="{% url 'reportes:exportar_reporte_xml' tipo %}">
-                                <i class="bi bi-file-code text-warning"></i> Descargar XML
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-
     <!-- Gráfico y Stock Crítico -->
     <div class="row g-4 mb-5" data-aos="fade-up">
         <div class="col-lg-6">
@@ -129,7 +255,11 @@
                     <span class="orders-chart-total-badge">{{ total_ordenes }} órdenes</span>
                 </div>
                 <div class="orders-donut-wrap">
-                    <div class="orders-donut-chart" id="orders-donut-chart" role="img" aria-label="Distribución de órdenes"></div>
+                    <div class="orders-donut-chart" id="orders-donut-chart" aria-hidden="true"></div>
+                    <div class="orders-donut-total">
+                        <strong>{{ total_ordenes|intcomma }}</strong>
+                        <span>Órdenes totales</span>
+                    </div>
                 </div>
                 {{ distribucion_ordenes|json_script:"orders-distribution-data" }}
                 <div class="orders-legend-grid mt-3" id="orders-legend-grid"></div>
@@ -224,6 +354,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 </div>
 
 <style>
@@ -315,6 +446,26 @@
         user-select: none;
     }
 
+    .orders-donut-total {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 0.2rem;
+        text-align: center;
+        pointer-events: none;
+        color: var(--theme-text-quiet, var(--color-muted));
+        font-size: 0.875rem;
+        font-weight: 650;
+    }
+
+    .orders-donut-total strong {
+        color: var(--color-text);
+        font-size: clamp(1.65rem, 4vw, 2rem);
+        font-weight: 800;
+        line-height: 1.15;
+    }
+
     .orders-legend-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -373,10 +524,10 @@
 
     .orders-chart-total-badge {
         padding: 0.35rem 0.85rem;
-        border: 1px solid rgba(59, 130, 246, 0.35);
+        border: 1px solid var(--theme-count-border, var(--color-border));
         border-radius: 999px;
-        background: rgba(59, 130, 246, 0.12);
-        color: #60a5fa;
+        background: var(--theme-count-bg, var(--item-bg));
+        color: var(--theme-count-text, var(--color-text));
         font-size: 0.8rem;
         font-weight: 700;
     }
@@ -450,11 +601,6 @@
             window.removeEventListener('resize', window.__ordersChartResize);
         }
 
-        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-        const borderGapColor = isLight ? '#ffffff' : '#161d2b';
-        const titleColor = isLight ? '#0f172a' : '#f8fafc';
-        const subColor = isLight ? '#64748b' : '#94a3b8';
-
         const chart = echarts.init(container, null, { renderer: 'svg' });
         window.__ordersChartInstance = chart;
 
@@ -477,24 +623,6 @@
                     `;
                 }
             },
-            title: {
-                text: total.toLocaleString('es-CO'),
-                subtext: 'Órdenes totales',
-                left: 'center',
-                top: '39%',
-                textStyle: {
-                    color: titleColor,
-                    fontSize: 30,
-                    fontWeight: 800,
-                    fontFamily: 'Plus Jakarta Sans, Inter, sans-serif'
-                },
-                subtextStyle: {
-                    color: subColor,
-                    fontSize: 12,
-                    fontWeight: 600
-                },
-                itemGap: 4
-            },
             series: [
                 {
                     name: 'Distribución de Órdenes',
@@ -504,11 +632,7 @@
                     avoidLabelOverlap: true,
                     selectedMode: false,
                     padAngle: 2,
-                    itemStyle: {
-                        borderRadius: 8,
-                        borderColor: borderGapColor,
-                        borderWidth: 3
-                    },
+                    itemStyle: { borderRadius: 8 },
                     label: { show: false },
                     labelLine: { show: false },
                     emphasis: {

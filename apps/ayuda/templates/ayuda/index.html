@@ -92,9 +92,6 @@
             </div>
         </div>
         <div class="ayuda-manual-banner__actions">
-            <a href="{% url 'ayuda:lista_guias' %}" class="ayuda-btn ayuda-btn--ghost">
-                <i class="bi bi-book"></i> Ver guías
-            </a>
             {% if manual_desarrollador %}
             <a href="{% static manual_desarrollador.archivo %}" class="ayuda-btn ayuda-btn--ghost" download>
                 <i class="bi bi-code-slash"></i> Manual del Desarrollador

@@ -24,7 +24,7 @@
         <div class="entry-field">
             <label for="{{ f.precio_venta_unitario.id_for_label }}">Precio de venta del catálogo</label>
             {{ f.precio_venta_unitario }}
-            <div class="entry-field-help">{{ f.precio_venta_unitario.errors }}<div class="entry-price-choice">{{ f.actualizar_precio_venta }}<label for="{{ f.actualizar_precio_venta.id_for_label }}">Actualizar precio de venta</label></div></div>
+            <div class="entry-field-help">{{ f.precio_venta_unitario.errors }}<div class="entry-price-choice">{{ f.actualizar_precio_venta }}<label for="{{ f.actualizar_precio_venta.id_for_label }}">Actualizar precio de venta</label></div><span class="entry-price-status" data-price-status>Se conserva el precio actual del catálogo.</span></div>
         </div>
     </div>
     <div class="entry-line-summary">

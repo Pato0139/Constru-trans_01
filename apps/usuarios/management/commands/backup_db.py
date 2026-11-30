@@ -8,6 +8,8 @@ por separado y permite recuperar solo la aplicación que haga falta.
 
 import os
 import shutil
+import sqlite3
+from contextlib import closing
 import subprocess
 from pathlib import Path
 
@@ -15,6 +17,8 @@ from django.apps import apps
 from django.conf import settings
 from django.core.management import BaseCommand, call_command
 from django.utils import timezone
+
+from apps.usuarios.backup_restore import verificar_integridad_sqlite
 
 # Aplicaciones de sistema cuyo contenido ya se excluye al exportar JSON.
 APPS_SIN_JSON = {"contenttypes", "admin", "sessions"}
@@ -147,7 +151,14 @@ def _copiar_sqlite(etiqueta, db_config, timestamp, destino, log):
         return None
 
     copia = destino / f"{etiqueta}_{timestamp}.sqlite3"
-    shutil.copy2(sqlite_file, copia)
+    try:
+        with closing(sqlite3.connect(sqlite_file.resolve().as_uri() + "?mode=ro", uri=True)) as source:
+            with closing(sqlite3.connect(copia)) as target:
+                source.backup(target)
+                verificar_integridad_sqlite(target)
+    except (ValueError, sqlite3.Error):
+        copia.unlink(missing_ok=True)
+        raise
     log(f"✅ Copia SQLite creada: {copia.name}")
     return copia
 

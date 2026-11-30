@@ -10,7 +10,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.views.decorators.http import require_http_methods, require_POST
 
 User = get_user_model()
-from django.contrib.auth.views import PasswordResetView
+from django.contrib.auth.views import PasswordResetDoneView, PasswordResetView
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
@@ -610,6 +610,55 @@ def panel(request):
 
 
 @role_required(["admin"])
+@require_http_methods(["GET", "POST"])
+def restaurar_backup_db(request):
+    import sqlite3
+    import zipfile
+    from pathlib import Path
+    from django.db import connections
+    from apps.usuarios.backup_restore import restore_sqlite, validar_copia_sqlite
+
+    local = settings.DATABASES["default"]
+    es_sqlite = local["ENGINE"] == "django.db.backends.sqlite3"
+    disponible = es_sqlite and settings.OFFLINE_MODE
+    if request.method == "POST":
+        archivo = request.FILES.get("copia")
+        accion = request.POST.get("accion", "restaurar")
+        if accion == "validar" and es_sqlite and archivo:
+            try:
+                validar_copia_sqlite(archivo, local["NAME"])
+            except ValueError as error:
+                messages.error(request, str(error))
+            except (OSError, sqlite3.Error, zipfile.BadZipFile):
+                logger.exception("No se pudo leer la copia local")
+                messages.error(request, "No se pudo leer la copia. Selecciona un ZIP o un archivo SQLite válido.")
+            else:
+                messages.success(request, "La copia es válida y compatible con la base local.")
+        elif accion != "restaurar" or not archivo:
+            messages.error(request, "Selecciona una copia de seguridad.")
+        elif not disponible:
+            messages.error(request, "Activa OFFLINE_MODE=True y reinicia el servidor antes de restaurar la base local.")
+        elif request.POST.get("confirmar") != "si":
+            messages.error(request, "Confirma que deseas reemplazar la base local.")
+        else:
+            try:
+                connections.close_all()
+                restore_sqlite(archivo, local["NAME"], Path(settings.BASE_DIR) / "backups")
+            except ValueError as error:
+                messages.error(request, str(error))
+            except Exception:
+                logger.exception("No se pudo restaurar la copia local")
+                messages.error(request, "No se pudo restaurar. Comprueba que sea una copia SQLite válida de esta versión, de máximo 128 MB. La base original se conserva si la validación falla.")
+            else:
+                connections.close_all()
+                logout(request)
+                cache.clear()
+                messages.success(request, "Base local recuperada. Inicia sesión con las credenciales de la copia restaurada.")
+                return redirect("usuarios:login")
+    return render(request, "usuarios/restaurar_backup.html", {"restauracion_disponible": disponible})
+
+
+@role_required(["admin"])
 def descargar_backup_db(request):
     """Genera un backup desmembrado por aplicación y lo entrega comprimido en ZIP."""
     import io
@@ -622,14 +671,18 @@ def descargar_backup_db(request):
 
     # Generar backup fresco antes de descargar
     try:
-        archivos = generar_backup(destino="backups", fmt="both")
-    except Exception as e:
-        messages.error(request, f"Error al generar backup: {e}")
-        return redirect("usuarios:panel")
+        archivos = generar_backup(destino="backups", fmt="both", log=logger.info)
+    except ValueError as error:
+        messages.error(request, f"No se puede descargar un respaldo recuperable. {error}")
+        return redirect("usuarios:perfil_admin")
+    except Exception:
+        logger.exception("No se pudo generar el backup")
+        messages.error(request, "No se pudo generar la copia de seguridad.")
+        return redirect("usuarios:perfil_admin")
 
     if not archivos:
         messages.error(request, "No se generó ningún archivo de backup.")
-        return redirect("usuarios:panel")
+        return redirect("usuarios:perfil_admin")
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -931,7 +984,7 @@ def detalle_entrega_conductor(request, entrega_id):
 
     entrega = get_object_or_404(
         Entrega.objects.select_related(
-            "pedido", "vehiculo", "pedido__usuario", "pedido__cliente__usuario"
+            "pedido", "pedido__pago", "vehiculo", "pedido__usuario", "pedido__cliente__usuario"
         ).prefetch_related("pedido__detalles__material", "novedades__seguimientos"),
         pk=entrega_id,
     )
@@ -954,6 +1007,7 @@ def detalle_entrega_conductor(request, entrega_id):
     context = {
         "entrega": entrega,
         "pedido": entrega.pedido,
+        "pago": entrega.pedido.pago_actual,
         "detalles": entrega.pedido.detalles.all(),
         "vehiculo": entrega.vehiculo,
         "novedades": entrega.novedades.all(),
@@ -1074,6 +1128,7 @@ def perfil_admin(request):
 
     context = {
         "usuario": usuario,
+        "puede_gestionar_copias": usuario.rol == "admin" or es_superadmin_global(usuario),
         "usuarios_count": Usuario.objects.count(),
         "materiales_count": materiales_count,
         "ordenes_count": Pedido.objects.count(),
@@ -2334,7 +2389,18 @@ def sincronizar_bd_local_view(request):
 # =====================================================================
 # RECUPERAR CONTRASEÑA
 # =====================================================================
-class CustomPasswordResetView(PasswordResetView):
+class PasswordResetModeMixin:
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["recuperacion_local"] = getattr(settings, "OFFLINE_MODE", False)
+        return context
+
+
+class CustomPasswordResetDoneView(PasswordResetModeMixin, PasswordResetDoneView):
+    template_name = "usuarios/password_enviado.html"
+
+
+class CustomPasswordResetView(PasswordResetModeMixin, PasswordResetView):
     form_class = CustomPasswordResetForm
     template_name = "usuarios/recuperar_password.html"
     email_template_name = "registration/password_reset_email.txt"
@@ -2353,7 +2419,9 @@ class CustomPasswordResetView(PasswordResetView):
             )
             form.add_error(
                 None,
-                "No pudimos enviar el correo de recuperación. Intenta de nuevo más tarde.",
+                ("No pudimos generar las instrucciones locales. Revisa la terminal del servidor."
+                 if getattr(settings, "OFFLINE_MODE", False)
+                 else "No pudimos enviar el correo de recuperación. Intenta de nuevo más tarde."),
             )
             return self.form_invalid(form)
 

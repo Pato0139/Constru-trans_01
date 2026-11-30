@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Restaurar copia de seguridad{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width:800px">
+    <div class="stats-card p-4">
+        <h1 class="h4">Restaurar base de datos local</h1>
+        <p class="text-muted">Carga el ZIP que descargaste desde el sistema o su archivo .sqlite3.</p>
+        <div class="alert alert-warning">La restauración reemplaza los datos locales, incluidas cuentas y contraseñas, por los de la copia. Se guardará automáticamente un respaldo previo en la carpeta backups. Las fotografías y comprobantes de media no están incluidos en esta recuperación.</div>
+        {% if not restauracion_disponible %}
+        <div class="alert alert-info">Validar copia solo comprueba el archivo. Para recuperar el estado guardado de SQLite, activa el modo sin conexión (OFFLINE_MODE=True) y reinicia el servidor. Los datos de Neon se administran por separado.</div>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" data-ajax="false">
+            {% csrf_token %}
+            <label class="form-label" for="copia">Copia de seguridad (máximo 128 MB)</label>
+            <input class="form-control mb-3" id="copia" name="copia" type="file" accept=".zip,.sqlite3" required>
+            {% if restauracion_disponible %}
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" name="confirmar" id="confirmar" value="si" required>
+                <label class="form-check-label" for="confirmar">Confirmo que deseo reemplazar la base local por esta copia.</label>
+            </div>
+            {% endif %}
+            <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-outline-secondary" href="{% url 'usuarios:perfil_admin' %}">Cancelar</a>
+                {% if restauracion_disponible %}
+                <button class="btn btn-warning" type="submit" name="accion" value="restaurar">Restaurar copia</button>
+                {% else %}
+                <button class="btn btn-primary" type="submit" name="accion" value="validar">Validar copia</button>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

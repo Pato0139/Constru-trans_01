@@ -36,6 +36,7 @@
     <!-- Barra de filtros estándar -->
     <div class="inventory-page">
         {% include "partials/filter_bar.html" with filter_fields=filter_fields form_data_ajax=True %}
+        <p class="small text-muted mt-n3 mb-3">Un máximo de $20.000 incluye hasta $20.999,99. Para un tope exacto, ingresa un valor intermedio, como 20500.</p>
     </div>
 
     <!-- Contenedor de tabla -->
@@ -44,7 +45,8 @@
         <div class="table-responsive">
             <table id="tablaMateriales"
                 class="table table-dark table-hover align-middle mb-0 no-datatable inventory-materials-table u-inline-16fd8a5fe1"
-                data-api-url="{% url 'catalogo:api_materiales_listado' %}">
+                data-api-url="{% url 'catalogo:api_materiales_listado' %}"
+                data-material-id="{{ material_id }}" data-base="{{ catalogo_base }}">
                 <thead>
                     <tr class="clientes__table-head-row u-inline-0d59a3f53c">
                         <th class="py-3 px-4 text-muted small text-uppercase fw-bold u-inline-2ecb5783f5">Producto</th>
@@ -115,6 +117,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/catalogo/materiales-ajax.js' %}?v=2.3"></script>
+<script src="{% static 'js/catalogo/materiales-ajax.js' %}?v=2.7"></script>
 <script src="{% static 'js/catalogo/catalogo-menu.js' %}?v=1.1"></script>
 {% endblock %}

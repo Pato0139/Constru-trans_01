@@ -20,6 +20,12 @@ window.AppAjaxTable = (() => {
         const table = $(selector);
         if (!table.length) return null;
 
+        table.on('xhr.dt', function (_event, _settings, json, xhr) {
+            if (json !== null) return;
+            AppHTTP.showError(xhr?.responseJSON?.error || 'No se pudieron cargar los datos de la tabla');
+            return true;
+        });
+
         return table.DataTable({
             processing: true,
             serverSide: true,
@@ -41,9 +47,6 @@ window.AppAjaxTable = (() => {
                         if (el) el.textContent = `${json.recordsFiltered} registros`;
                     }
                     return json.data;
-                },
-                error() {
-                    AppHTTP.showError('No se pudieron cargar los datos de la tabla');
                 }
             },
             language: {

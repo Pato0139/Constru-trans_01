@@ -128,7 +128,7 @@ _CONOCIMIENTO_PROYECTO = [
             "- Constru-Trans funciona en **modo híbrido**: usa **PostgreSQL en la nube (Neon)** cuando hay conexión y mantiene una **copia local en SQLite3** para trabajar incluso sin internet.\n"
             "- **El Celador (sincronización automática):** mantiene sincronizados los cambios entre la nube y la base local automáticamente en segundo plano.\n"
             "- **Sincronización manual (Admin):** en **Mi Perfil > Gestión de Sistema** tienes el botón **Sincronizar Base Local** y en la barra superior el interruptor de **Nube activa**.\n"
-            "- **Backup de recuperación (Admin):** puedes descargar un respaldo completo desde el Panel General en **Acciones Rápidas > Descargar Backup de Recuperación**."
+            "- **Backup de recuperación (Admin):** puedes descargar un respaldo completo desde **Mi Cuenta > Gestión de Sistema > Copias de seguridad**, donde también puedes abrir la restauración."
         ),
     },
     {

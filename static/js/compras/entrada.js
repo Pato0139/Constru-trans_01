@@ -36,7 +36,16 @@
       const saleField = row.querySelector('.sale-price');
       const updateSale = row.querySelector('.update-sale-price');
       if (saleField && option?.value && !saleField.value) saleField.value = option.dataset.precio || '';
-      if (saleField) saleField.disabled = !updateSale?.checked;
+      if (saleField) {
+        saleField.disabled = false;
+        saleField.readOnly = !updateSale?.checked;
+        saleField.required = !!updateSale?.checked;
+        if (!updateSale?.checked) saleField.value = option?.dataset.precio || '';
+      }
+      const priceStatus = row.querySelector('[data-price-status]');
+      if (priceStatus) priceStatus.textContent = updateSale?.checked
+        ? 'Escribe el nuevo precio de venta.'
+        : 'Se conserva el precio actual del catálogo.';
     };
     const updateTotal = () => {
       let total = 0;
@@ -51,6 +60,13 @@
     };
     rows.addEventListener('input', updateTotal);
     rows.addEventListener('change', updateTotal);
+    rows.addEventListener('change', event => {
+      if (event.target.matches('.update-sale-price') && event.target.checked) {
+        const input = event.target.closest('[data-entry-line]').querySelector('.sale-price');
+        input?.focus();
+        input?.select();
+      }
+    });
     rows.addEventListener('click', event => {
       const button = event.target.closest('.remove-entry-material');
       if (!button) return;
