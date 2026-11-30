@@ -2497,6 +2497,7 @@ def cambiar_modo_bd(request):
     if modo not in (PREF_LOCAL, PREF_REMOTA):
         messages.error(request, "Modo de base de datos no válido.")
     elif modo == PREF_REMOTA:
+        invalidate_connection_cache()
         if "remota" not in settings.DATABASES:
             messages.error(
                 request,
