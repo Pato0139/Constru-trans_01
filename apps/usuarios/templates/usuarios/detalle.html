@@ -136,14 +136,20 @@
                         <a href="{% url 'usuarios:descargar_backup' %}" class="ct-profile-btn ct-profile-btn--outline-blue">
                             <i class="bi bi-database-down"></i> Descargar Backup de Recuperación
                         </a>
-                        {% if not bd_neon_principal %}
+                        {% if bd_neon_principal %}
+                        <a href="https://console.neon.tech/" target="_blank" rel="noopener noreferrer"
+                            class="ct-profile-btn ct-profile-btn--outline-gold">
+                            <i class="bi bi-database-up" aria-hidden="true"></i> Restaurar Neon
+                            <span class="visually-hidden">(abre la consola de Neon en otra pestaña)</span>
+                        </a>
+                        {% else %}
                         <a href="{% url 'usuarios:restaurar_backup' %}" class="ct-profile-btn ct-profile-btn--outline-gold">
                             <i class="bi bi-database-up"></i> Restaurar copia de seguridad
                         </a>
                         {% endif %}
                     </div>
                     {% if bd_neon_principal %}
-                    <p class="ct-status-box__sub mt-2 mb-0">Para restaurar una copia SQLite, abre Mi Cuenta en la instalación local.</p>
+                    <p class="ct-status-box__sub mt-2 mb-0">Recupera PostgreSQL desde el historial de tu proyecto en Neon. Para restaurar un archivo SQLite, abre Mi Cuenta en la instalación local.</p>
                     {% endif %}
                 </div>
                 {% endif %}
