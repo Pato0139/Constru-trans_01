@@ -10,6 +10,7 @@ if OFFLINE_MODE or not remote_database or remote_database["ENGINE"] != "django.d
 
 # Accounts, sessions, and business data share one persistent database in Render.
 NEON_PRIMARY = True
+PROFILE_PHOTOS_AVAILABLE = False
 DATABASES = {"default": remote_database}
 DATABASE_ROUTERS = []
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

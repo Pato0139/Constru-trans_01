@@ -47,6 +47,7 @@ def modo_context(request):
             "modo_local": False,
             "modo_invitado": False,
             "bd_neon_principal": True,
+            "fotos_perfil_no_disponibles": not getattr(settings, "PROFILE_PHOTOS_AVAILABLE", True),
             "bd_usando_remota": True,
             "bd_remota_configurada": True,
             "bd_remota_disponible": True,

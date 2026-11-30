@@ -269,7 +269,7 @@
                     <span class="text-muted navbar-role">{{ user.usuario.get_rol_display|upper|default:"ADMIN" }}</span>
                 </div>
                 <div class="avatar-container">
-                    {% if user.usuario.foto_perfil %}
+                    {% if user.usuario.foto_perfil and not fotos_perfil_no_disponibles %}
                     <img src="{{ user.usuario.foto_perfil.url }}" class="rounded-circle navbar-avatar-img" width="40"
                         height="40" alt="Avatar" loading="lazy">
                     {% else %}

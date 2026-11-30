@@ -23,13 +23,14 @@
                 </form>
 
                 <div class="ct-avatar-stage">
-                    {% if usuario.foto_perfil %}
+                    {% if usuario.foto_perfil and not fotos_perfil_no_disponibles %}
                     <img src="{{ usuario.foto_perfil.url }}" alt="{{ usuario.get_full_name|default:usuario.username }}"
                         class="ct-avatar-img">
                     {% else %}
                     <div class="ct-avatar-fallback">{{ usuario.nombres|default:usuario.username|slice:":1"|upper }}
                     </div>
                     {% endif %}
+                    {% if not fotos_perfil_no_disponibles %}
                     <label for="ctAvatarFileInput" class="ct-avatar-cam-btn" title="Cambiar foto de perfil"
                         aria-label="Cambiar foto de perfil">
                         <i class="bi bi-camera"></i>
@@ -37,6 +38,7 @@
                     <label for="ctAvatarFileInput" class="ct-avatar-change-pill">
                         <i class="bi bi-camera"></i> Cambiar foto
                     </label>
+                    {% endif %}
                 </div>
 
                 <h1 class="ct-profile-name">{{ usuario.nombres }} {{ usuario.apellidos }}</h1>
@@ -140,6 +142,9 @@
                         </a>
                         {% endif %}
                     </div>
+                    {% if bd_neon_principal %}
+                    <p class="ct-status-box__sub mt-2 mb-0">Para restaurar una copia SQLite, abre Mi Cuenta en la instalación local.</p>
+                    {% endif %}
                 </div>
                 {% endif %}
 
