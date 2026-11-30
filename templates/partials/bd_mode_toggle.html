@@ -1,6 +1,11 @@
 
 {# layout: navbar (default) | sidebar | login #}
 <div class="bd-mode-widget bd-mode-widget--{{ bd_toggle_layout|default:'navbar' }}">
+    {% if bd_neon_principal %}
+    <span class="badge rounded-pill bg-primary-subtle text-primary" title="Base principal PostgreSQL en Neon">
+        <i class="bi bi-cloud-fill" aria-hidden="true"></i> Nube activa
+    </span>
+    {% else %}
     <form method="post" action="{% url 'usuarios:cambiar_modo_bd' %}" class="bd-mode-form m-0">
         {% csrf_token %}
         <input type="hidden" name="modo" value="{{ bd_siguiente_modo }}">
@@ -44,4 +49,5 @@
             {% endif %}
         </button>
     </form>
+    {% endif %}
 </div>

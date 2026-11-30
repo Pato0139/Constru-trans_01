@@ -104,6 +104,9 @@
                             {% if bd_usando_remota %}Nube Activa (PostgreSQL){% else %}Modo Local (SQLite3){% endif %}
                         </h3>
                         <p class="ct-status-box__sub" id="ctSyncStatusSub">
+                            {% if bd_neon_principal %}
+                            <i class="bi bi-database me-1"></i> PostgreSQL en Neon
+                            {% else %}
                             <i class="bi bi-hdd-stack me-1"></i>
                             Copia local: SQLite3
                             {% if bd_usando_remota %}
@@ -111,14 +114,17 @@
                             {% else %}
                             <span class="ct-status-warn">(Trabajando sin nube)</span>
                             {% endif %}
+                            {% endif %}
                         </p>
                     </div>
+                    {% if not bd_neon_principal %}
                     <form id="ctSyncLocalForm" method="POST" action="{% url 'usuarios:sincronizar_bd_local' %}">
                         {% csrf_token %}
                         <button type="submit" id="ctSyncLocalBtn" class="ct-profile-btn ct-profile-btn--outline-gold">
                             <i class="bi bi-arrow-repeat"></i> Sincronizar Base Local
                         </button>
                     </form>
+                    {% endif %}
                 </div>
 
                 {% if puede_gestionar_copias %}
@@ -128,9 +134,11 @@
                         <a href="{% url 'usuarios:descargar_backup' %}" class="ct-profile-btn ct-profile-btn--outline-blue">
                             <i class="bi bi-database-down"></i> Descargar Backup de Recuperación
                         </a>
+                        {% if not bd_neon_principal %}
                         <a href="{% url 'usuarios:restaurar_backup' %}" class="ct-profile-btn ct-profile-btn--outline-gold">
                             <i class="bi bi-database-up"></i> Restaurar copia de seguridad
                         </a>
+                        {% endif %}
                     </div>
                 </div>
                 {% endif %}

@@ -333,7 +333,7 @@ def login_usuario(request):
             return redirect("usuarios:panel_conductor")
         return redirect("usuarios:panel")
 
-    modo_local = not conexion_remota_disponible()
+    modo_local = not getattr(settings, "NEON_PRIMARY", False) and not conexion_remota_disponible()
 
     if request.method == "POST":
         # Rate-limiting por IP: bloquear tras 10 intentos fallidos en 5 minutos
@@ -2559,6 +2559,10 @@ def cambiar_modo_bd(request):
     bloquear 30s+). El usuario debe correr: `python manage.py sincronizar` o
     `python manage.py sync_all_usuarios` después de cambiar de modo.
     """
+    if getattr(settings, "NEON_PRIMARY", False):
+        messages.info(request, "Este despliegue usa Neon como base principal.")
+        return redirect("usuarios:panel")
+
     modo = request.POST.get("modo", "").strip().lower()
     nuevo_modo = None
     mensaje_ok = None

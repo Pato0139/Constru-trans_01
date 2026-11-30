@@ -42,6 +42,17 @@ def notificaciones_context(request):
 
 def modo_context(request):
     """Estado de BD local/remota y preferencia de sesión para la UI."""
+    if getattr(settings, "NEON_PRIMARY", False):
+        return {
+            "modo_local": False,
+            "modo_invitado": False,
+            "bd_neon_principal": True,
+            "bd_usando_remota": True,
+            "bd_remota_configurada": True,
+            "bd_remota_disponible": True,
+            "bd_etiqueta": "Remoto (Neon)",
+        }
+
     from django.core.cache import cache
 
     remota_configurada = "remota" in settings.DATABASES
