@@ -11,7 +11,12 @@ if OFFLINE_MODE or not remote_database or remote_database["ENGINE"] != "django.d
 # Accounts, sessions, and business data share one persistent database in Render.
 NEON_PRIMARY = True
 PROFILE_PHOTOS_AVAILABLE = False
-DATABASES = {"default": remote_database}
+# Render uses persistent Django connections. A direct Neon connection keeps
+# session settings independent of state left on a pooled server connection.
+database_host = remote_database["HOST"]
+if database_host.endswith(".neon.tech"):
+    database_host = database_host.replace("-pooler.", ".", 1)
+DATABASES = {"default": {**remote_database, "HOST": database_host}}
 DATABASE_ROUTERS = []
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
