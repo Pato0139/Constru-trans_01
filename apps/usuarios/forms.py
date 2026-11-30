@@ -332,8 +332,10 @@ class CustomPasswordResetForm(PasswordResetForm):
             origin = urlsplit(settings.PASSWORD_RESET_PUBLIC_ORIGIN)
             context = {**context, "protocol": origin.scheme, "domain": origin.netloc}
 
-        api_key = settings.RESEND_API_KEY.strip()
-        sender = settings.RESEND_FROM_EMAIL.strip()
+        brevo_key = settings.BREVO_API_KEY.strip()
+        brevo_sender = settings.BREVO_FROM_EMAIL.strip()
+        resend_key = settings.RESEND_API_KEY.strip()
+        resend_sender = settings.RESEND_FROM_EMAIL.strip()
         subject = loader.render_to_string(subject_template_name, context)
         subject = "".join(subject.splitlines())
         body = loader.render_to_string(email_template_name, context)
@@ -343,7 +345,33 @@ class CustomPasswordResetForm(PasswordResetForm):
             else None
         )
 
-        if not api_key or not sender:
+        if brevo_key and brevo_sender:
+            provider = "Brevo"
+            endpoint = "https://api.brevo.com/v3/smtp/email"
+            headers = {"api-key": brevo_key}
+            id_field = "messageId"
+            payload = {
+                "sender": {"name": "Constru-Trans", "email": brevo_sender},
+                "to": [{"email": to_email}],
+                "subject": subject,
+                "textContent": body,
+            }
+            if html_body is not None:
+                payload["htmlContent"] = html_body
+        elif resend_key and resend_sender:
+            provider = "Resend"
+            endpoint = "https://api.resend.com/emails"
+            headers = {"Authorization": f"Bearer {resend_key}"}
+            id_field = "id"
+            payload = {
+                "from": resend_sender,
+                "to": [to_email],
+                "subject": subject,
+                "text": body,
+            }
+            if html_body is not None:
+                payload["html"] = html_body
+        else:
             message = EmailMultiAlternatives(
                 subject,
                 body,
@@ -354,37 +382,32 @@ class CustomPasswordResetForm(PasswordResetForm):
                 message.attach_alternative(html_body, "text/html")
             return message.send(fail_silently=False)
 
-        payload = {
-            "from": sender,
-            "to": [to_email],
-            "subject": subject,
-            "text": body,
-        }
-        if html_body is not None:
-            payload["html"] = html_body
-
         try:
             response = requests.post(
-                "https://api.resend.com/emails",
+                endpoint,
                 json=payload,
-                headers={"Authorization": f"Bearer {api_key}"},
+                headers=headers,
                 timeout=(5, 15),
             )
             response.raise_for_status()
         except requests.RequestException as exc:
             logger.warning(
-                "Resend password-reset request failed (%s, HTTP %s)",
+                "%s password-reset request failed (%s, HTTP %s)",
+                provider,
                 type(exc).__name__,
                 getattr(getattr(exc, "response", None), "status_code", "n/a"),
             )
-            raise smtplib.SMTPException("Resend could not accept the password-reset email") from exc
+            raise smtplib.SMTPException(
+                f"{provider} could not accept the password-reset email"
+            ) from exc
 
         try:
-            message_id = response.json().get("id")
+            message_id = response.json().get(id_field)
         except (ValueError, AttributeError):
             message_id = None
         logger.info(
-            "Resend accepted a password-reset email (message_id=%s)",
+            "%s accepted a password-reset email (message_id=%s)",
+            provider,
             message_id or "unavailable",
         )
         return 1

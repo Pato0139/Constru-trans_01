@@ -79,6 +79,45 @@ class PasswordResetViewTests(SimpleTestCase):
             timeout=(5, 15),
         )
 
+    @override_settings(
+        OFFLINE_MODE=False,
+        BREVO_API_KEY="test-brevo-key",
+        BREVO_FROM_EMAIL="sender@example.com",
+        RESEND_API_KEY="test-resend-key",
+        RESEND_FROM_EMAIL="no-reply@example.com",
+        PASSWORD_RESET_PUBLIC_ORIGIN="https://constru-trans.example.com",
+    )
+    def test_reset_prefers_brevo_and_uses_public_origin(self):
+        response = Mock()
+        response.json.return_value = {"messageId": "test-message"}
+        with (
+            patch(
+                "apps.usuarios.forms.loader.render_to_string",
+                side_effect=["Reset password", "Plain body", "<p>HTML body</p>"],
+            ) as render,
+            patch("apps.usuarios.forms.requests.post", return_value=response) as post,
+        ):
+            sent = CustomPasswordResetForm().send_mail(
+                "subject.txt", "body.txt", {}, None, "user@example.com", "body.html"
+            )
+
+        self.assertEqual(sent, 1)
+        render.assert_any_call(
+            "body.html", {"protocol": "https", "domain": "constru-trans.example.com"}
+        )
+        post.assert_called_once_with(
+            "https://api.brevo.com/v3/smtp/email",
+            json={
+                "sender": {"name": "Constru-Trans", "email": "sender@example.com"},
+                "to": [{"email": "user@example.com"}],
+                "subject": "Reset password",
+                "textContent": "Plain body",
+                "htmlContent": "<p>HTML body</p>",
+            },
+            headers={"api-key": "test-brevo-key"},
+            timeout=(5, 15),
+        )
+
     @override_settings(RESEND_API_KEY="", RESEND_FROM_EMAIL="")
     def test_uses_configured_django_mail_backend_when_resend_is_not_configured(self):
         email_message = Mock()

@@ -401,6 +401,8 @@ SERVER_EMAIL = env("SERVER_EMAIL", default=DEFAULT_FROM_EMAIL)
 EMAIL_TIMEOUT = env("EMAIL_TIMEOUT")
 RESEND_API_KEY = env("RESEND_API_KEY", default="")
 RESEND_FROM_EMAIL = env("RESEND_FROM_EMAIL", default="")
+BREVO_API_KEY = env("BREVO_API_KEY", default="")
+BREVO_FROM_EMAIL = env("BREVO_FROM_EMAIL", default="")
 
 # ============================================================
 # INTERNACIONALIZACIÓN
