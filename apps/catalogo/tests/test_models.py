@@ -86,3 +86,125 @@ class CatalogoModelsTests(TestCase):
         self.assertEqual(material.stock_info.cantidad_actual, 7)
         self.assertEqual(material.stock_info.stock_minimo, 12)
         self.assertEqual(material.stock_info.ubicacion, "Bodega QA")
+
+    def test_crear_producto_regresa_al_registro_creado(self):
+        from django.urls import reverse
+
+        from apps.usuarios.models import Usuario
+
+        admin = Usuario.objects.create_user(
+            username="catalogo-admin", documento="11223344", rol="admin"
+        )
+        self.client.force_login(admin)
+        unidad = UnidadMedida.objects.create(codigo="UND", nombre="Unidad", abreviatura="u")
+        response = self.client.post(
+            reverse("catalogo:crear_material"),
+            {
+                "nombre": "Yogurt de prueba",
+                "unidad_medida": unidad.pk,
+                "descripcion": "Producto de prueba",
+                "precio_referencia": "3000.00",
+                "stock": 40,
+                "stock_minimo": 10,
+            },
+        )
+        material = MaterialConstruccion.objects.get(nombre="Yogurt de prueba")
+        self.assertEqual(response.url, reverse("catalogo:materiales_lista") + f"?id={material.pk}")
+        self.assertEqual(material.stock_info.cantidad_actual, 40)
+
+        api = self.client.get(
+            reverse("catalogo:api_materiales_listado"),
+            {"id": material.pk, "draw": 3, "start": 0, "length": 10},
+        ).json()
+        self.assertEqual(api["recordsFiltered"], 1)
+        self.assertEqual([item["id"] for item in api["data"]], [material.pk])
+
+    def test_catalogo_conserva_origen_acordado_al_paginar(self):
+        from unittest.mock import patch
+
+        from django.conf import settings
+        from django.db import OperationalError
+        from django.test import RequestFactory
+
+        from apps.catalogo.views.api_views import api_materiales_listado
+
+        from apps.usuarios.models import Usuario
+
+        request = RequestFactory().get("/catalogo/api/materiales/listado/", {"base": "remota", "start": 10})
+        request.user = Usuario(pk=1, username="admin-paginas", rol="admin")
+
+        with (
+            patch.dict(settings.DATABASES, {"remota": {}}),
+            patch("apps.catalogo.views.api_views.router", **{"db_for_read.return_value": "local"}) as router,
+            patch("apps.catalogo.views.api_views._materiales_listado", side_effect=OperationalError) as listado,
+        ):
+            response = api_materiales_listado(request)
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(listado.call_args.args[1], "remota")
+            router.db_for_read.assert_not_called()
+
+            with patch("apps.catalogo.views.api_views.get_db_preference", return_value="local"):
+                response = api_materiales_listado(request)
+            self.assertEqual(response.status_code, 409)
+            listado.assert_called_once()
+
+    def test_catalogo_combina_estado_precio_y_stock(self):
+        from django.urls import reverse
+
+        from apps.usuarios.models import Usuario
+
+        admin = Usuario.objects.create_user(username="admin-filtros", documento="12345987", rol="admin")
+        self.client.force_login(admin)
+        unidad = UnidadMedida.objects.create(codigo="UND", nombre="Unidad", abreviatura="u")
+        for nombre, precio, estado, stock, minimo in (
+            ("Arena baja", 2500, "activo", 5, 5),
+            ("Arena agotada", 2500, "activo", 0, 5),
+            ("Arena desactivada", 2500, "inactivo", 5, 5),
+            ("Arena costosa", 3500, "activo", 5, 5),
+        ):
+            producto = MaterialConstruccion.objects.create(
+                nombre=nombre, precio_referencia=precio, unidad_medida=unidad, estado=estado
+            )
+            Stock.objects.create(material=producto, cantidad_actual=stock, stock_minimo=minimo)
+        MaterialConstruccion.objects.create(
+            nombre="Arena disponible", precio_referencia=2500, unidad_medida=unidad, stock=3
+        )
+        url = reverse("catalogo:api_materiales_listado")
+        for stock, expected in (
+            ("bajo", "Arena baja"),
+            ("agotado", "Arena agotada"),
+            ("disponible", "Arena disponible"),
+        ):
+            response = self.client.get(
+                url, {"material": "Arena", "estado": "activo", "precio_min": 2500,
+                      "precio_max": 2500, "stock": stock},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["recordsFiltered"], 1)
+            self.assertEqual(response.json()["data"][0]["material"], expected)
+        self.assertEqual(self.client.get(url, {"precio_min": 3000, "precio_max": 1000}).status_code, 400)
+
+    def test_catalogo_precio_maximo_redondo_incluye_su_millar(self):
+        from django.urls import reverse
+
+        from apps.usuarios.models import Usuario
+
+        admin = Usuario.objects.create_user(username="admin-precios", documento="12345904", rol="admin")
+        self.client.force_login(admin)
+        unidad = UnidadMedida.objects.create(codigo="UND", nombre="Unidad", abreviatura="u")
+        for precio in (19900, 20000, 20500, 20900, 21000):
+            MaterialConstruccion.objects.create(
+                nombre=f"Producto {precio}", precio_referencia=precio, unidad_medida=unidad
+            )
+        url = reverse("catalogo:api_materiales_listado")
+        for minimo, maximo, esperados in (
+            (20000, 20000, [20000, 20500, 20900]),
+            (20500, 20000, [20500, 20900]),
+            (20000, 20500, [20000, 20500]),
+        ):
+            response = self.client.get(url, {"precio_min": minimo, "precio_max": maximo})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                [fila["material"] for fila in response.json()["data"]],
+                [f"Producto {precio}" for precio in esperados],
+            )

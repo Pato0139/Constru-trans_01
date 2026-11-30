@@ -361,6 +361,27 @@ LOGOUT_REDIRECT_URL = "/usuarios/login/"
 # ============================================================
 
 PASSWORD_RESET_TIMEOUT = env("PASSWORD_RESET_TIMEOUT")
+PASSWORD_RESET_PUBLIC_ORIGIN = env("PASSWORD_RESET_PUBLIC_ORIGIN", default="").strip()
+if PASSWORD_RESET_PUBLIC_ORIGIN:
+    from urllib.parse import urlsplit
+
+    from django.core.exceptions import ImproperlyConfigured, ValidationError
+    from django.core.validators import URLValidator
+
+    try:
+        URLValidator(schemes=["https"])(PASSWORD_RESET_PUBLIC_ORIGIN)
+        reset_origin = urlsplit(PASSWORD_RESET_PUBLIC_ORIGIN)
+        if (
+            reset_origin.username is not None
+            or reset_origin.path not in ("", "/")
+            or reset_origin.query
+            or reset_origin.fragment
+        ):
+            raise ValueError("Expected an HTTPS origin")
+    except (ValidationError, ValueError) as exc:
+        raise ImproperlyConfigured(
+            "PASSWORD_RESET_PUBLIC_ORIGIN debe ser un origen HTTPS sin ruta ni credenciales."
+        ) from exc
 
 # ============================================================
 # EMAIL — Gmail SMTP (cuenta constru_trans)

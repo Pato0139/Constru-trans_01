@@ -1,4 +1,5 @@
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from decimal import Decimal
 from io import BytesIO
 
@@ -58,6 +59,8 @@ class ReportExportTests(TestCase):
             rol="cliente",
             telefono="3001234567",
         )
+        customer_user.date_joined = datetime(2026, 3, 31, 21, 14, 36, tzinfo=timezone.utc)
+        customer_user.save(update_fields=["date_joined"])
         customer, _ = Cliente.ensure_for_user(customer_user)
         catalog = Catalogo.objects.create(codigo_catalogo="CEM", nombre_empresa="Cementos")
         unit = UnidadMedida.objects.create(
@@ -90,8 +93,8 @@ class ReportExportTests(TestCase):
     def test_campos_de_reportes_excel_y_xml_coinciden(self):
         report_fields = {
             "clientes": (
-                ["id", "nombre", "email", "telefono", "estado"],
-                ["ID", "Nombre", "Correo", "Teléfono", "Estado"],
+                ["id", "nombre", "email", "telefono", "estado", "fecha_registro"],
+                ["ID", "Nombre", "Correo", "Teléfono", "Estado", "Fecha y hora de registro"],
             ),
             "materiales": (
                 ["id", "nombre", "tipo", "precio", "stock"],
@@ -117,6 +120,8 @@ class ReportExportTests(TestCase):
                 worksheet = workbook.active
                 headers = [cell.value for cell in worksheet[1]]
                 self.assertEqual(headers, labels)
+                if tipo == "clientes":
+                    self.assertEqual(worksheet["F2"].value, "2026-03-31 16:14:36-05:00")
 
                 xml_response = self.client.get(
                     reverse("reportes:exportar_reporte_xml", args=[tipo])
@@ -125,6 +130,8 @@ class ReportExportTests(TestCase):
                 root = ET.fromstring(xml_response.content)
                 item = root[0]
                 self.assertEqual([child.tag for child in item if child.tag != "detalles"], fields)
+                if tipo == "clientes":
+                    self.assertEqual(item.findtext("fecha_registro"), "2026-03-31 16:14:36-05:00")
 
         order_sheet = openpyxl.load_workbook(
             BytesIO(
@@ -149,3 +156,69 @@ class ReportExportTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.content.startswith(b"%PDF-"))
         self.assertIn(b"/Subtype /Image", response.content)
+
+    def test_mes_y_rango_filtran_resumen_y_exportaciones(self):
+        dentro = datetime(2026, 4, 1, 4, 59, tzinfo=timezone.utc)
+        fuera = datetime(2026, 4, 1, 5, 0, tzinfo=timezone.utc)
+        Pedido.objects.filter(pk=self.order.pk).update(fecha=None, fecha_solicitud=dentro)
+        otro = Pedido.objects.create(usuario=self.order.usuario, cliente=self.order.cliente)
+        Pedido.objects.filter(pk=otro.pk).update(fecha=fuera)
+
+        response = self.client.get(reverse("reportes:reportes_admin"), {"mes": "2026-03"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_ordenes"], 1)
+        self.assertContains(response, "?mes=2026-03")
+
+        rango = {"desde": "2026-03-31", "hasta": "2026-03-31"}
+        for tipo in ("pedidos", "ventas"):
+            xml = self.client.get(reverse("reportes:exportar_reporte_xml", args=[tipo]), rango)
+            self.assertEqual(xml.status_code, 200)
+            rows = list(ET.fromstring(xml.content))
+            self.assertEqual([row.findtext("id") for row in rows], [str(self.order.pk)])
+            self.assertEqual(rows[0].findtext("fecha"), "2026-03-31")
+
+        excel = self.client.get(reverse("reportes:exportar_reporte_excel", args=["pedidos"]), rango)
+        worksheet = openpyxl.load_workbook(BytesIO(excel.content)).active
+        self.assertEqual(worksheet.max_row, 2)
+        self.assertEqual(worksheet["A2"].value, self.order.pk)
+
+        pdf = self.client.get(reverse("reportes:exportar_reporte_pdf", args=["ventas"]), rango)
+        self.assertTrue(pdf.content.startswith(b"%PDF-"))
+        invalid = self.client.get(
+            reverse("reportes:exportar_reporte_xml", args=["pedidos"]),
+            {"desde": "2026-04-01", "hasta": "2026-03-01"},
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+    def test_flujo_oculta_exportaciones_hasta_generar_consulta(self):
+        dashboard = reverse("reportes:reportes_admin")
+        for filtros in ({}, {"consulta": "fechas"}, {"consulta": "fechas", "editar": "1", "mes": "2026-03"}):
+            response = self.client.get(dashboard, filtros)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, "Exportar reportes detallados")
+        invalid = self.client.get(dashboard, {"consulta": "fechas", "generar": "1"})
+        self.assertContains(invalid, "indica al menos una fecha", status_code=400)
+        self.assertNotContains(invalid, "Exportar reportes detallados", status_code=400)
+
+        result = self.client.get(dashboard, {"consulta": "fechas", "generar": "1", "mes": "2026-03"})
+        self.assertContains(result, "01/03/2026 al 31/03/2026")
+        self.assertContains(result, "consulta=fechas&amp;editar=1&amp;mes=2026-03")
+        for formato in ("pdf", "excel", "xml"):
+            url = reverse(f"reportes:exportar_reporte_{formato}", args=["pedidos"])
+            self.assertContains(result, f'{url}?mes=2026-03')
+
+    def test_reporte_general_incluye_primer_y_ultimo_pedido(self):
+        primera_fecha = datetime(2023, 5, 1, 15, tzinfo=timezone.utc)
+        ultima_fecha = datetime(2026, 11, 20, 15, tzinfo=timezone.utc)
+        Pedido.objects.filter(pk=self.order.pk).update(fecha=None, fecha_solicitud=primera_fecha)
+        otro = Pedido.objects.create(usuario=self.order.usuario, cliente=self.order.cliente)
+        Pedido.objects.filter(pk=otro.pk).update(fecha=ultima_fecha)
+
+        response = self.client.get(reverse("reportes:reportes_admin"), {"consulta": "general"})
+        self.assertContains(response, "Historial completo")
+        self.assertContains(response, "01/05/2023 al 20/11/2026")
+        self.assertEqual(response.context["total_ordenes"], 2)
+
+        xml = self.client.get(reverse("reportes:exportar_reporte_xml", args=["pedidos"]), {"consulta": "general"})
+        self.assertEqual(xml.status_code, 200)
+        self.assertEqual({fila.findtext("id") for fila in ET.fromstring(xml.content)}, {str(self.order.pk), str(otro.pk)})

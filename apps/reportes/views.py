@@ -1,13 +1,18 @@
 import xml.etree.ElementTree as ET
+from calendar import monthrange
 from decimal import Decimal
+from urllib.parse import urlencode
 from xml.sax.saxutils import escape
 
 import openpyxl
+from django import forms
 from django.contrib.staticfiles import finders
-from django.db.models import F, Sum
+from django.core.exceptions import BadRequest
+from django.db.models import Max, Min, Sum
+from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
-from django.utils.timezone import now
+from django.utils.timezone import localtime, now
 from openpyxl.styles import Alignment, Font, PatternFill
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import landscape, letter
@@ -29,6 +34,7 @@ REPORT_FIELDS = {
         ("email", "Correo"),
         ("telefono", "Teléfono"),
         ("estado", "Estado"),
+        ("fecha_registro", "Fecha y hora de registro"),
     ],
     "materiales": [
         ("id", "ID"),
@@ -55,10 +61,69 @@ REPORT_FIELDS = {
 }
 
 
-def _report_data(tipo):
+class PeriodoReporteForm(forms.Form):
+    consulta = forms.ChoiceField(
+        choices=[("fechas", "Reporte por fechas"), ("general", "Reporte general")],
+        required=False,
+        error_messages={"invalid_choice": "Selecciona un tipo de reporte válido."},
+    )
+    mes = forms.DateField(
+        label="Mes y año", required=False, input_formats=["%Y-%m"],
+        widget=forms.DateInput(format="%Y-%m", attrs={"type": "month", "class": "form-control", "required": True}),
+        error_messages={"invalid": "Selecciona un mes válido."},
+    )
+    desde = forms.DateField(
+        label="Fecha inicial", required=False, input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}),
+        error_messages={"invalid": "Selecciona una fecha inicial válida."},
+    )
+    hasta = forms.DateField(
+        label="Fecha final", required=False, input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}),
+        error_messages={"invalid": "Selecciona una fecha final válida."},
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        mes, desde, hasta = (cleaned.get(campo) for campo in ("mes", "desde", "hasta"))
+        if cleaned.get("consulta") == "general" and (mes or desde or hasta):
+            raise forms.ValidationError("El reporte general incluye todo el historial y se consulta sin fechas.")
+        if mes and (desde or hasta):
+            raise forms.ValidationError("Elige un mes o un rango de fechas.")
+        if desde and hasta and desde > hasta:
+            raise forms.ValidationError("La fecha inicial debe ser anterior o igual a la final.")
+        if mes:
+            cleaned["desde"] = mes
+            cleaned["hasta"] = mes.replace(day=monthrange(mes.year, mes.month)[1])
+        return cleaned
+
+
+def _filtrar_fechas(queryset, campo, periodo):
+    if periodo.get("desde"):
+        queryset = queryset.filter(**{f"{campo}__date__gte": periodo["desde"]})
+    if periodo.get("hasta"):
+        queryset = queryset.filter(**{f"{campo}__date__lte": periodo["hasta"]})
+    return queryset
+
+
+def _pedidos_del_periodo(periodo):
+    pedidos = Pedido.objects.all()
+    if periodo.get("desde") or periodo.get("hasta"):
+        pedidos = pedidos.alias(fecha_reporte=Coalesce("fecha", "fecha_solicitud"))
+    return _filtrar_fechas(pedidos, "fecha_reporte", periodo)
+
+
+def _report_data(tipo, filtros):
     fields = REPORT_FIELDS.get(tipo)
     if fields is None:
         raise Http404("Tipo de reporte no disponible.")
+
+    form = PeriodoReporteForm(filtros)
+    if not form.is_valid():
+        raise BadRequest("El período del reporte no es válido.")
+    periodo = form.cleaned_data
+    if periodo.get("consulta") == "fechas" and not (periodo.get("desde") or periodo.get("hasta")):
+        raise BadRequest("Selecciona un mes o indica al menos una fecha.")
 
     if tipo == "clientes":
         records = [
@@ -68,8 +133,9 @@ def _report_data(tipo):
                 "email": user.email,
                 "telefono": user.telefono or "N/A",
                 "estado": user.estado,
+                "fecha_registro": localtime(user.date_joined).isoformat(sep=" ", timespec="seconds"),
             }
-            for user in Usuario.objects.filter(rol="cliente")
+            for user in _filtrar_fechas(Usuario.objects.filter(rol="cliente"), "date_joined", periodo)
         ]
     elif tipo == "materiales":
         records = [
@@ -83,7 +149,7 @@ def _report_data(tipo):
             for material in Material.objects.select_related("catalogo").all()
         ]
     else:
-        pedidos = Pedido.objects.select_related("cliente__usuario").all()
+        pedidos = _pedidos_del_periodo(periodo).select_related("cliente__usuario")
         if tipo == "pedidos":
             pedidos = pedidos.prefetch_related("detalles__material")
 
@@ -95,7 +161,7 @@ def _report_data(tipo):
             record = {
                 "id": pedido.id,
                 "cliente": cliente_nombre,
-                "fecha": fecha.strftime("%Y-%m-%d") if fecha else "N/A",
+                "fecha": localtime(fecha).date().isoformat() if fecha else "N/A",
                 "total": pedido.total or pedido.precio or Decimal("0"),
                 "estado": pedido.estado,
             }
@@ -120,7 +186,29 @@ def _format_money(value):
 
 @admin_required
 def reportes_admin(request):
-    pedidos = Pedido.objects.all()
+    form = PeriodoReporteForm(request.GET)
+    periodo_valido = form.is_valid()
+    fechas = {campo: form[campo].value() for campo in ("mes", "desde", "hasta") if form[campo].value()}
+    modo_consulta = form["consulta"].value() or ("fechas" if fechas else "")
+    editar = modo_consulta == "fechas" and request.GET.get("editar") == "1"
+    if periodo_valido and modo_consulta == "fechas" and request.GET.get("generar") == "1" and not fechas:
+        form.add_error(None, "Selecciona un mes o indica al menos una fecha para generar la consulta.")
+        periodo_valido = False
+
+    generado = periodo_valido and not editar and (
+        modo_consulta == "general" or (modo_consulta == "fechas" and bool(fechas))
+    )
+    context = {
+        "periodo_form": form,
+        "modo_consulta": modo_consulta,
+        "generado": generado,
+    }
+    if not generado:
+        return render(request, "reportes/lista.html", context, status=200 if periodo_valido else 400)
+
+    periodo = form.cleaned_data
+    pedidos = _pedidos_del_periodo(periodo)
+    usuarios = _filtrar_fechas(Usuario.objects.all(), "date_joined", periodo)
     total = pedidos.count()
     pendientes = pedidos.filter(estado="pendiente").count()
     en_ruta = pedidos.filter(estado="en_ruta").count()
@@ -149,7 +237,27 @@ def reportes_admin(request):
         ) == "critico"
     ]
 
-    context = {
+    totales_pedidos = {"total": Sum("total")}
+    historial = []
+    if modo_consulta == "general":
+        fecha_pedido = Coalesce("fecha", "fecha_solicitud")
+        totales_pedidos.update(primero=Min(fecha_pedido), ultimo=Max(fecha_pedido))
+        for rol, etiqueta in (("cliente", "Clientes"), ("conductor", "Conductores")):
+            extremos = usuarios.filter(rol=rol).aggregate(primero=Min("date_joined"), ultimo=Max("date_joined"))
+            historial.append({"label": etiqueta, **extremos})
+    resumen_pedidos = pedidos.aggregate(**totales_pedidos)
+    if modo_consulta == "general":
+        historial.append({
+            "label": "Ventas y pedidos",
+            "primero": resumen_pedidos["primero"],
+            "ultimo": resumen_pedidos["ultimo"],
+        })
+
+    context.update({
+        "fecha_generacion": now(),
+        "historial": historial,
+        "query_exportacion": urlencode(fechas if modo_consulta == "fechas" else {"consulta": "general"}),
+        "query_editar": urlencode({"consulta": "fechas", "editar": 1, **fechas}),
         # Resumen de Órdenes
         "total_ordenes": total,
         "pendientes": pendientes,
@@ -161,23 +269,23 @@ def reportes_admin(request):
         "pct_en_ruta": pct_en_ruta,
         "pct_entregadas": pct_entregadas,
         # Resumen de Usuarios
-        "total_clientes": Usuario.objects.filter(rol="cliente").count(),
-        "total_conductores": Usuario.objects.filter(rol="conductor").count(),
+        "total_clientes": usuarios.filter(rol="cliente").count(),
+        "total_conductores": usuarios.filter(rol="conductor").count(),
         # Resumen de Inventario y Vehículos
         "total_materiales": Material.objects.count(),
         "total_vehiculos": Vehiculo.objects.count(),
         # Financiero
-        "total_ingresos": pedidos.aggregate(total=Sum("total"))["total"] or 0,
+        "total_ingresos": resumen_pedidos["total"] or 0,
         # Stock Crítico
         "stock_critico": stock_critico,
-    }
+    })
     return render(request, "reportes/lista.html", context)
 
 
 @admin_required
 def exportar_reporte_pdf(request, tipo):
-    fields, records = _report_data(tipo)
-    generated_at = now()
+    fields, records = _report_data(tipo, request.GET)
+    generated_at = localtime(now())
     response = HttpResponse(content_type="application/pdf")
     response["Content-Disposition"] = (
         f'attachment; filename="reporte_{tipo}_{generated_at.strftime("%Y%m%d")}.pdf"'
@@ -209,8 +317,8 @@ def exportar_reporte_pdf(request, tipo):
             name="ReportCell",
             parent=styles["BodyText"],
             fontName="Helvetica",
-            fontSize=7,
-            leading=9,
+            fontSize=8,
+            leading=11,
         )
     )
     styles.add(
@@ -218,8 +326,8 @@ def exportar_reporte_pdf(request, tipo):
             name="ReportHeader",
             parent=styles["BodyText"],
             fontName="Helvetica-Bold",
-            fontSize=7,
-            leading=9,
+            fontSize=8,
+            leading=11,
             textColor=colors.white,
         )
     )
@@ -254,7 +362,7 @@ def exportar_reporte_pdf(request, tipo):
     elements.append(Spacer(1, 5))
     elements.append(
         Paragraph(
-            f"Generado: {generated_at.strftime('%Y-%m-%d %H:%M')} "
+            f"Generado: {generated_at.isoformat(sep=' ', timespec='minutes')} "
             f"&nbsp;&nbsp;|&nbsp;&nbsp; Registros: {len(records)}",
             styles["Normal"],
         )
@@ -273,7 +381,7 @@ def exportar_reporte_pdf(request, tipo):
             data.append(row)
 
         column_widths = {
-            "clientes": [35, 145, 250, 120, 80],
+            "clientes": [35, 135, 175, 95, 70, 160],
             "materiales": [35, 180, 160, 110, 100],
             "ventas": [35, 165, 100, 115, 100],
             "pedidos": [35, 125, 85, 330, 90, 63],
@@ -331,7 +439,7 @@ def exportar_reporte_pdf(request, tipo):
 
 @admin_required
 def exportar_reporte_excel(request, tipo):
-    fields, records = _report_data(tipo)
+    fields, records = _report_data(tipo, request.GET)
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = f"Reporte {tipo.capitalize()}"
@@ -375,7 +483,7 @@ def exportar_reporte_excel(request, tipo):
 
 @admin_required
 def exportar_reporte_xml(request, tipo):
-    fields, records = _report_data(tipo)
+    fields, records = _report_data(tipo, request.GET)
     root = ET.Element("reporte")
     root.set("tipo", tipo)
     root.set("fecha_generacion", now().strftime("%Y-%m-%d %H:%M:%S"))

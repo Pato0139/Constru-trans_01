@@ -8,6 +8,7 @@ Señales de replicación bidireccional en tiempo real:
 import sys
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
@@ -50,9 +51,16 @@ def _debe_replicar_a_remota(sender, using) -> bool:
 def replicar_guardado_a_local(sender, instance, using=None, **kwargs):
     db_used = using or getattr(instance._state, "db", None)
     if _debe_replicar_a_local(sender, db_used):
-        replicar_instancia_a_local(instance)
+        replicar = replicar_instancia_a_local
     elif _debe_replicar_a_remota(sender, db_used):
-        replicar_instancia_a_remota(instance)
+        replicar = replicar_instancia_a_remota
+    else:
+        return
+
+    if sender._meta.label in {"catalogo.Marca", "catalogo.MaterialConstruccion", "catalogo.Stock"}:
+        transaction.on_commit(lambda: replicar(instance), using=db_used)
+    else:
+        replicar(instance)
 
 
 @receiver(post_delete, dispatch_uid="core_replicar_remota_a_local_delete")

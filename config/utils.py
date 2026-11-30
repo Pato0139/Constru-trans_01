@@ -9,7 +9,7 @@ from django.db.utils import ConnectionDoesNotExist, OperationalError
 logger = logging.getLogger(__name__)
 
 _REMOTA_NEGATIVA_TTL = 5
-_REMOTA_POSITIVA_TTL = 60
+_REMOTA_POSITIVA_TTL = 5
 
 
 def _socket_check_rapido(host, port, timeout=3.0):
@@ -67,7 +67,9 @@ def conexion_remota_disponible_cached():
     for intento in range(2):
         try:
             conn.close_if_unusable_or_obsolete()
-            conn.ensure_connection()
+            # Una conexión abierta puede quedar obsoleta al desconectar el equipo.
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT 1")
             return True
         except (OperationalError, ConnectionDoesNotExist, Exception):
             try:

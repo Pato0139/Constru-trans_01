@@ -1555,7 +1555,25 @@ button.nav-link-premium:focus {
 
 /* Navbar: compacto, alineado con botones 40px */
 .bd-mode-widget--navbar {
-    max-width: 220px;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: min(220px, 100%);
+    align-self: center;
+    box-sizing: border-box;
+}
+
+.bd-mode-widget--navbar .bd-mode-form,
+.bd-mode-widget--navbar .bd-mode-switch,
+.bd-mode-widget--navbar .bd-mode-switch__body {
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.bd-mode-widget--navbar .bd-mode-switch__body {
+    display: inline-flex;
+    align-items: center;
 }
 
 .bd-mode-widget--navbar .bd-mode-switch__body {

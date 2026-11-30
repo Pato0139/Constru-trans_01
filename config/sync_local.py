@@ -16,7 +16,7 @@ import time
 
 from django.apps import apps
 from django.conf import settings
-from django.db import connections
+from django.db import connections, transaction
 from django.db.models import Count, Max
 
 logger = logging.getLogger(__name__)
@@ -87,6 +87,38 @@ def _concrete_field_values(instance) -> dict:
     }
 
 
+def _valores_para_base(instance, destino):
+    valores = _concrete_field_values(instance)
+    if instance._meta.label != "catalogo.MaterialConstruccion":
+        return valores
+
+    unidad = instance.unidad_medida
+    unidades = unidad.__class__._base_manager.using(destino)
+    equivalente = unidades.filter(codigo=unidad.codigo, nombre__iexact=unidad.nombre).first()
+    if equivalente is None:
+        equivalente = unidades.get(nombre__iexact=unidad.nombre)
+    valores["unidad_medida_id"] = equivalente.pk
+    return valores
+
+
+def _guardar_registro_remoto(model, pk_field, pk, defaults):
+    records = model._base_manager.using("remota")
+    if model._meta.label != "catalogo.MaterialConstruccion":
+        records.update_or_create(**{pk_field: pk}, defaults=defaults)
+        return
+
+    connection = connections["remota"]
+    with transaction.atomic(using="remota"), connection.cursor() as cursor:
+        cursor.execute("LOCK TABLE material_construccion IN SHARE ROW EXCLUSIVE MODE")
+        _, created = records.update_or_create(**{pk_field: pk}, defaults=defaults)
+        if created:
+            cursor.execute("""
+                SELECT setval(seq, GREATEST(pg_sequence_last_value(seq), %s), true)
+                FROM pg_get_serial_sequence('material_construccion', 'cod_material') AS name
+                CROSS JOIN LATERAL (SELECT name::regclass AS seq) AS sequence
+            """, [pk])
+
+
 def _resolver_modelos():
     modelos = []
     for label in MODELOS_SINCRONIZABLES:
@@ -111,11 +143,10 @@ def replicar_instancia_a_local(instance) -> bool:
     if pk_value is None:
         return False
 
-    valores = _concrete_field_values(instance)
-    defaults = {k: v for k, v in valores.items() if k != pk_field}
-
     _sync_state.running = True
     try:
+        valores = _valores_para_base(instance, "local")
+        defaults = {k: v for k, v in valores.items() if k != pk_field}
         model.objects.using("local").update_or_create(**{pk_field: pk_value}, defaults=defaults)
         return True
     except Exception as exc:
@@ -151,17 +182,13 @@ def replicar_instancia_a_remota(instance) -> bool:
     if pk_value is None:
         return False
 
-    valores = _concrete_field_values(instance)
-    if "sincronizado" in valores:
-        valores["sincronizado"] = True
-    defaults = {k: v for k, v in valores.items() if k != pk_field}
-
     _sync_state.running = True
     try:
-        model._base_manager.using("remota").update_or_create(
-            **{pk_field: pk_value},
-            defaults=defaults,
-        )
+        valores = _valores_para_base(instance, "remota")
+        if "sincronizado" in valores:
+            valores["sincronizado"] = True
+        defaults = {k: v for k, v in valores.items() if k != pk_field}
+        _guardar_registro_remoto(model, pk_field, pk_value, defaults)
         if "sincronizado" in valores:
             try:
                 model._base_manager.using("local").filter(**{pk_field: pk_value}).update(sincronizado=True)
@@ -232,15 +259,12 @@ def sincronizar_pendientes_local_a_remota() -> dict:
                 pk_val = getattr(obj, pk_field, None)
                 if pk_val is None:
                     continue
-                valores = _concrete_field_values(obj)
-                if has_sync_flag:
-                    valores["sincronizado"] = True
-                defaults = {k: v for k, v in valores.items() if k != pk_field}
                 try:
-                    model._base_manager.using("remota").update_or_create(
-                        **{pk_field: pk_val},
-                        defaults=defaults,
-                    )
+                    valores = _valores_para_base(obj, "remota")
+                    if has_sync_flag:
+                        valores["sincronizado"] = True
+                    defaults = {k: v for k, v in valores.items() if k != pk_field}
+                    _guardar_registro_remoto(model, pk_field, pk_val, defaults)
                     if has_sync_flag:
                         model._base_manager.using("local").filter(**{pk_field: pk_val}).update(sincronizado=True)
                     subidos_tabla += 1
@@ -295,62 +319,49 @@ def sincronizar_remota_a_local() -> list[dict]:
         raise RuntimeError("Se requieren las bases 'remota' y 'local' configuradas.")
 
     resumen = []
-    local_conn = connections["local"]
 
     _sync_state.running = True
     try:
-        # En SQLite desactivamos temporalmente foreign_keys durante la copia masiva
-        # para tolerar posibles filas legacy sin bloquear el resto de tablas.
-        is_sqlite = local_conn.vendor == "sqlite"
-        if is_sqlite:
-            with local_conn.cursor() as cursor:
-                cursor.execute("PRAGMA foreign_keys = OFF;")
+        for model in _resolver_modelos():
+            pk_field = model._meta.pk.attname
+            remotos = list(model._base_manager.using("remota").all())
+            ok_count = 0
+            err_count = 0
+            update_fields = [
+                f.attname for f in model._meta.concrete_fields if f.attname != pk_field
+            ]
 
-        try:
-            for model in _resolver_modelos():
-                pk_field = model._meta.pk.attname
-                remotos = list(model._base_manager.using("remota").all())
-                ok_count = 0
-                err_count = 0
-                update_fields = [
-                    f.attname for f in model._meta.concrete_fields if f.attname != pk_field
-                ]
+            for obj in remotos:
+                pk_val = obj.pk
+                try:
+                    valores = _valores_para_base(obj, "local")
+                    # bulk_create con update_conflicts evita full_clean() en save()
+                    # personalizados sobre filas legacy y respeta los PKs exactos.
+                    clon = model(**valores)
+                    model._base_manager.using("local").bulk_create(
+                        [clon],
+                        update_conflicts=bool(update_fields),
+                        unique_fields=[pk_field] if update_fields else None,
+                        update_fields=update_fields or None,
+                    )
+                    ok_count += 1
+                except Exception as exc:
+                    err_count += 1
+                    logger.warning(
+                        "Error sincronizando %s(%s): %s",
+                        model._meta.label,
+                        pk_val,
+                        exc,
+                    )
 
-                for obj in remotos:
-                    valores = _concrete_field_values(obj)
-                    pk_val = valores.get(pk_field)
-                    try:
-                        # bulk_create con update_conflicts evita full_clean() en save()
-                        # personalizados sobre filas legacy y respeta los PKs exactos.
-                        clon = model(**valores)
-                        model._base_manager.using("local").bulk_create(
-                            [clon],
-                            update_conflicts=bool(update_fields),
-                            unique_fields=[pk_field] if update_fields else None,
-                            update_fields=update_fields or None,
-                        )
-                        ok_count += 1
-                    except Exception as exc:
-                        err_count += 1
-                        logger.warning(
-                            "Error sincronizando %s(%s): %s",
-                            model._meta.label,
-                            pk_val,
-                            exc,
-                        )
-
-                resumen.append(
-                    {
-                        "modelo": model._meta.label,
-                        "remotos": len(remotos),
-                        "sincronizados": ok_count,
-                        "errores": err_count,
-                    }
-                )
-        finally:
-            if is_sqlite:
-                with local_conn.cursor() as cursor:
-                    cursor.execute("PRAGMA foreign_keys = ON;")
+            resumen.append(
+                {
+                    "modelo": model._meta.label,
+                    "remotos": len(remotos),
+                    "sincronizados": ok_count,
+                    "errores": err_count,
+                }
+            )
     finally:
         _sync_state.running = False
 
@@ -373,105 +384,94 @@ def sincronizar_cambios_remota_a_local() -> dict:
 
     tablas_actualizadas = 0
     registros_descargados = 0
-    local_conn = connections["local"]
 
     _sync_state.running = True
     try:
-        is_sqlite = local_conn.vendor == "sqlite"
-        if is_sqlite:
-            with local_conn.cursor() as cursor:
-                cursor.execute("PRAGMA foreign_keys = OFF;")
+        for model in _resolver_modelos():
+            pk_field = model._meta.pk.attname
+            field_names = {f.name for f in model._meta.concrete_fields}
+            ts_field = next(
+                (
+                    cand
+                    for cand in ("fecha_actualizacion", "updated_at", "fecha_modificacion", "last_login")
+                    if cand in field_names
+                ),
+                None,
+            )
 
-        try:
-            for model in _resolver_modelos():
-                pk_field = model._meta.pk.attname
-                field_names = {f.name for f in model._meta.concrete_fields}
-                ts_field = next(
-                    (
-                        cand
-                        for cand in ("fecha_actualizacion", "updated_at", "fecha_modificacion", "last_login")
-                        if cand in field_names
-                    ),
-                    None,
-                )
+            agg_kwargs = {"total": Count("pk"), "max_pk": Max("pk")}
+            if ts_field:
+                agg_kwargs["max_ts"] = Max(ts_field)
 
-                agg_kwargs = {"total": Count("pk"), "max_pk": Max("pk")}
-                if ts_field:
-                    agg_kwargs["max_ts"] = Max(ts_field)
+            try:
+                rem_stats = model._base_manager.using("remota").aggregate(**agg_kwargs)
+                loc_stats = model._base_manager.using("local").aggregate(**agg_kwargs)
+            except Exception as exc:
+                logger.debug("Celador omitió %s al comparar: %s", model._meta.label, exc)
+                continue
 
+            rem_total = rem_stats.get("total") or 0
+            loc_total = loc_stats.get("total") or 0
+            if rem_total == 0:
+                continue
+
+            # Modelos operativos clave sin timestamp explícito: refrescar los últimos 25 registros
+            # para propagar cambios de estado (ej. pendiente -> autorizado -> en_ruta -> entregado).
+            es_operativo_vivo = model._meta.label in {
+                "pedidos.Pedido",
+                "pedidos.DetallePedido",
+                "logistica.Entrega",
+                "logistica.Novedad",
+                "pagos.Pago",
+                "catalogo.Stock",
+                "usuarios.Notificacion",
+            }
+
+            hay_diferencia = (
+                rem_total != loc_total
+                or rem_stats.get("max_pk") != loc_stats.get("max_pk")
+                or (ts_field and rem_stats.get("max_ts") != loc_stats.get("max_ts"))
+                or es_operativo_vivo
+            )
+            if not hay_diferencia:
+                continue
+
+            # Si solo hay filas nuevas con PK mayor y no cambió el timestamp de existentes,
+            # descargamos únicamente las filas nuevas; si es operativo vivo sin cambios de conteo,
+            # refrescamos solo los últimos 25 para mantener el ciclo ultra-rápido.
+            loc_max_pk = loc_stats.get("max_pk")
+            solo_nuevos = (
+                loc_max_pk is not None
+                and rem_total > loc_total
+                and (not ts_field or rem_stats.get("max_ts") == loc_stats.get("max_ts"))
+            )
+            qs = model._base_manager.using("remota").all()
+            if solo_nuevos:
+                qs = qs.filter(**{f"{pk_field}__gt": loc_max_pk})
+            elif es_operativo_vivo and rem_total == loc_total and rem_stats.get("max_pk") == loc_max_pk:
+                qs = qs.order_by(f"-{pk_field}")[:25]
+
+            update_fields = [
+                f.attname for f in model._meta.concrete_fields if f.attname != pk_field
+            ]
+            copiados_tabla = 0
+            for obj in qs:
                 try:
-                    rem_stats = model._base_manager.using("remota").aggregate(**agg_kwargs)
-                    loc_stats = model._base_manager.using("local").aggregate(**agg_kwargs)
-                except Exception as exc:
-                    logger.debug("Celador omitió %s al comparar: %s", model._meta.label, exc)
+                    valores = _valores_para_base(obj, "local")
+                    clon = model(**valores)
+                    model._base_manager.using("local").bulk_create(
+                        [clon],
+                        update_conflicts=bool(update_fields),
+                        unique_fields=[pk_field] if update_fields else None,
+                        update_fields=update_fields or None,
+                    )
+                    copiados_tabla += 1
+                except Exception:
                     continue
 
-                rem_total = rem_stats.get("total") or 0
-                loc_total = loc_stats.get("total") or 0
-                if rem_total == 0:
-                    continue
-
-                # Modelos operativos clave sin timestamp explícito: refrescar los últimos 25 registros
-                # para propagar cambios de estado (ej. pendiente -> autorizado -> en_ruta -> entregado).
-                es_operativo_vivo = model._meta.label in {
-                    "pedidos.Pedido",
-                    "pedidos.DetallePedido",
-                    "logistica.Entrega",
-                    "logistica.Novedad",
-                    "pagos.Pago",
-                    "catalogo.Stock",
-                    "usuarios.Notificacion",
-                }
-
-                hay_diferencia = (
-                    rem_total != loc_total
-                    or rem_stats.get("max_pk") != loc_stats.get("max_pk")
-                    or (ts_field and rem_stats.get("max_ts") != loc_stats.get("max_ts"))
-                    or es_operativo_vivo
-                )
-                if not hay_diferencia:
-                    continue
-
-                # Si solo hay filas nuevas con PK mayor y no cambió el timestamp de existentes,
-                # descargamos únicamente las filas nuevas; si es operativo vivo sin cambios de conteo,
-                # refrescamos solo los últimos 25 para mantener el ciclo ultra-rápido.
-                loc_max_pk = loc_stats.get("max_pk")
-                solo_nuevos = (
-                    loc_max_pk is not None
-                    and rem_total > loc_total
-                    and (not ts_field or rem_stats.get("max_ts") == loc_stats.get("max_ts"))
-                )
-                qs = model._base_manager.using("remota").all()
-                if solo_nuevos:
-                    qs = qs.filter(**{f"{pk_field}__gt": loc_max_pk})
-                elif es_operativo_vivo and rem_total == loc_total and rem_stats.get("max_pk") == loc_max_pk:
-                    qs = qs.order_by(f"-{pk_field}")[:25]
-
-                update_fields = [
-                    f.attname for f in model._meta.concrete_fields if f.attname != pk_field
-                ]
-                copiados_tabla = 0
-                for obj in qs:
-                    valores = _concrete_field_values(obj)
-                    try:
-                        clon = model(**valores)
-                        model._base_manager.using("local").bulk_create(
-                            [clon],
-                            update_conflicts=bool(update_fields),
-                            unique_fields=[pk_field] if update_fields else None,
-                            update_fields=update_fields or None,
-                        )
-                        copiados_tabla += 1
-                    except Exception:
-                        continue
-
-                if copiados_tabla:
-                    tablas_actualizadas += 1
-                    registros_descargados += copiados_tabla
-        finally:
-            if is_sqlite:
-                with local_conn.cursor() as cursor:
-                    cursor.execute("PRAGMA foreign_keys = ON;")
+            if copiados_tabla:
+                tablas_actualizadas += 1
+                registros_descargados += copiados_tabla
     finally:
         _sync_state.running = False
 

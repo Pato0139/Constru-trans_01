@@ -61,6 +61,8 @@ def index_ayuda(request):
 @login_required
 def lista_guias(request, categoria_id=None):
     """Lista de guías de edición."""
+    if getattr(request.user, "rol", "") == "cliente":
+        return redirect("ayuda:index")
     guias = GuiaEdicion.objects.filter(activo=True)
     categoria = None
 
@@ -81,6 +83,8 @@ def lista_guias(request, categoria_id=None):
 @login_required
 def detalle_guia(request, guia_id):
     """Detalle de una guía de edición con sus pasos."""
+    if getattr(request.user, "rol", "") == "cliente":
+        return redirect("ayuda:index")
     guia = get_object_or_404(GuiaEdicion, id=guia_id, activo=True)
     pasos = guia.pasos.all()
 

@@ -70,6 +70,7 @@ urlpatterns = [
     path("bd/cambiar/", views.cambiar_modo_bd, name="cambiar_modo_bd"),
     path("bd/sincronizar/", views.sincronizar_bd_local_view, name="sincronizar_bd_local"),
     path("backup/descargar/", views.descargar_backup_db, name="descargar_backup"),
+    path("backup/restaurar/", views.restaurar_backup_db, name="restaurar_backup"),
     # recuperar contraseña
     path(
         "recuperar/",
@@ -81,7 +82,7 @@ urlpatterns = [
     ),
     path(
         "recuperar/enviado/",
-        auth_views.PasswordResetDoneView.as_view(template_name="usuarios/password_enviado.html"),
+        views.CustomPasswordResetDoneView.as_view(),
         name="password_reset_done",
     ),
     path(

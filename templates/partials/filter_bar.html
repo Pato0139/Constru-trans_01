@@ -16,6 +16,11 @@
                     class="form-control form-control-sm bg-surface text-main filter-input"
                     data-filter-label="{{ field.label|default:'' }}" placeholder="{{ field.placeholder }}"
                     value="{{ field.value|default:'' }}">
+                {% elif field.type == 'number' %}
+                <input type="number" name="{{ field.name }}" min="{{ field.min }}" step="{{ field.step }}" max="{{ field.max }}"
+                    class="form-control form-control-sm bg-surface text-main filter-input"
+                    aria-label="{{ field.label }}" data-filter-label="{{ field.label }}"
+                    placeholder="{{ field.placeholder }}" value="{{ field.value|default_if_none:'' }}">
                 {% elif field.type == 'date' %}
                 <input type="date" name="{{ field.name }}"
                     class="form-control form-control-sm bg-surface text-main filter-input"

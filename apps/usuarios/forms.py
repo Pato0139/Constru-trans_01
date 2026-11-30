@@ -2,6 +2,7 @@ import logging
 import re
 import smtplib
 import unicodedata
+from urllib.parse import urlsplit
 
 import requests
 from django import forms
@@ -9,7 +10,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, get_connection
 from django.core.validators import FileExtensionValidator
 from django.db.models import Q
 from django.template import loader
@@ -279,7 +280,7 @@ class CustomPasswordResetForm(PasswordResetForm):
         criterio = Q(email__iexact=email) | Q(username__iexact=email)
         qs_local = list(User.objects.filter(criterio, is_active=True).using("default"))
         qs_remota = []
-        if "remota" in settings.DATABASES and conexion_remota_disponible():
+        if not getattr(settings, "OFFLINE_MODE", False) and "remota" in settings.DATABASES and conexion_remota_disponible():
             try:
                 qs_remota = list(User.objects.filter(criterio, is_active=True).using("remota"))
             except Exception as exc:
@@ -312,6 +313,25 @@ class CustomPasswordResetForm(PasswordResetForm):
         to_email,
         html_email_template_name=None,
     ):
+        if getattr(settings, "OFFLINE_MODE", False):
+            # El enlace queda exclusivamente en la consola del servidor local.
+            # No usar Resend ni SMTP aunque haya credenciales configuradas.
+            subject = loader.render_to_string(subject_template_name, context)
+            body = loader.render_to_string(email_template_name, context)
+            message = EmailMultiAlternatives(
+                "[RECUPERACIÓN LOCAL] " + "".join(subject.splitlines()),
+                "MODO OFFLINE: no se envió ningún correo.\n"
+                "Para la demostración local, abre el siguiente enlace desde el navegador.\n\n" + body,
+                from_email,
+                [to_email],
+                connection=get_connection("django.core.mail.backends.console.EmailBackend"),
+            )
+            return message.send(fail_silently=False)
+
+        if settings.PASSWORD_RESET_PUBLIC_ORIGIN:
+            origin = urlsplit(settings.PASSWORD_RESET_PUBLIC_ORIGIN)
+            context = {**context, "protocol": origin.scheme, "domain": origin.netloc}
+
         api_key = settings.RESEND_API_KEY.strip()
         sender = settings.RESEND_FROM_EMAIL.strip()
         subject = loader.render_to_string(subject_template_name, context)

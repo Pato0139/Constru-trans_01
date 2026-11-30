@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 from django import forms
+from django.db import router
 
 from config.forms_base import StrictModelForm
 from config.validators import texto_sin_simbolos
@@ -12,6 +15,28 @@ from .models import (
     Stock,
     UnidadMedida,
 )
+
+
+class FiltrosMaterialForm(forms.Form):
+    ESTADOS_STOCK = [
+        ("agotado", "Sin stock"),
+        ("bajo", "Stock bajo"),
+        ("disponible", "Stock disponible"),
+    ]
+    estado = forms.ChoiceField(choices=ESTADOS_PRODUCTO, required=False)
+    stock = forms.ChoiceField(choices=ESTADOS_STOCK, required=False)
+    precio_min = forms.DecimalField(required=False, min_value=0, max_digits=12, decimal_places=2)
+    precio_max = forms.DecimalField(required=False, min_value=0, max_digits=12, decimal_places=2)
+
+    def clean(self):
+        datos = super().clean()
+        minimo, maximo = datos.get("precio_min"), datos.get("precio_max")
+        if maximo and maximo % 1000 == 0:
+            maximo += Decimal("999.99")
+            datos["precio_max"] = maximo
+        if minimo is not None and maximo is not None and minimo > maximo:
+            self.add_error("precio_max", "El precio máximo debe ser igual o mayor que el mínimo.")
+        return datos
 
 
 class MaterialForm(StrictModelForm):
@@ -119,10 +144,12 @@ class MaterialForm(StrictModelForm):
             ),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, using=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.using = using or self.instance._state.db or router.db_for_write(MaterialConstruccion)
+        self.fields["tipo"].queryset = self.fields["tipo"].queryset.using(self.using)
 
-        self.fields["unidad_medida"].queryset = UnidadMedida.objects.filter(activa=True).order_by(
+        self.fields["unidad_medida"].queryset = UnidadMedida.objects.using(self.using).filter(activa=True).order_by(
             "orden", "nombre"
         )
         self.fields["unidad_medida"].empty_label = "-- Seleccione una unidad --"
@@ -146,7 +173,7 @@ class MaterialForm(StrictModelForm):
     def _marca_choices(self):
         """Lista de marcas permitidas: sugeridas + las ya registradas en el catálogo."""
         nombres = set(MARCAS_MATERIAL)
-        nombres.update(Marca.objects.values_list("nombre", flat=True))
+        nombres.update(Marca.objects.using(self.using).values_list("nombre", flat=True))
         if self.instance and self.instance.pk and self.instance.marca_id:
             nombres.add(self.instance.marca.nombre)
         opciones = [(nombre, nombre) for nombre in sorted(nombres, key=str.lower)]
@@ -177,8 +204,9 @@ class MaterialForm(StrictModelForm):
 
         marca_nombre = self.cleaned_data.get("marca_nombre") or ""
         if marca_nombre:
-            marca = Marca.objects.filter(nombre__iexact=marca_nombre).first()
-            material.marca = marca or Marca.objects.create(nombre=marca_nombre)
+            marcas = Marca.objects.using(self.using)
+            marca = marcas.filter(nombre__iexact=marca_nombre).first()
+            material.marca = marca or marcas.get_or_create(nombre=marca_nombre)[0]
         else:
             material.marca = None
 
@@ -189,14 +217,14 @@ class MaterialForm(StrictModelForm):
         if stock_value is not None:
             material.stock = stock_value
 
-        if commit:
-            material.save()
+        if not commit:
+            return material
+        material.save(using=self.using)
 
-        stock_value = self.cleaned_data.get("stock")
         ubicacion = self.cleaned_data.get("ubicacion", "")
 
         minimo_value = self.cleaned_data["stock_minimo"]
-        stock_obj, created = Stock.objects.get_or_create(
+        stock_obj, created = Stock.objects.using(self.using).get_or_create(
             material=material,
             defaults={
                 "cantidad_actual": stock_value if stock_value is not None else 0,
@@ -215,7 +243,7 @@ class MaterialForm(StrictModelForm):
             stock_obj.ubicacion = ubicacion
             update_fields.append("ubicacion")
         if not created and update_fields:
-            stock_obj.save(update_fields=update_fields)
+            stock_obj.save(using=self.using, update_fields=update_fields)
 
         return material
 
