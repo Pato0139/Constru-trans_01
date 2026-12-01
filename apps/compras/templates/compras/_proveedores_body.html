@@ -41,9 +41,9 @@
         <div class="d-flex justify-content-center align-items-center gap-2">
             <!-- Ver Perfil / Catálogo -->
             <a href="{% url 'compras:perfil_proveedor' p.codigo_proveedor %}"
-               class="btn btn-sm btn-outline-info rounded-pill px-3"
-               title="Ver perfil y catálogo">
-                <i class="bi bi-eye"></i>
+               class="btn-action btn-action--view"
+               title="Ver perfil y catálogo" aria-label="Ver perfil y catálogo">
+                <i class="bi bi-eye" aria-hidden="true"></i>
             </a>
             <!-- Gestionar el catálogo ofrecido -->
             <a href="{% url 'compras:crear_compra' %}?proveedor={{ p.codigo_proveedor }}"

@@ -45,6 +45,55 @@ window.AppAjaxNavigation = (() => {
     let activeRequest = null;
     let pageScopedListeners = [];
 
+    const listFilters = '#userTabsContent [id^="filter-"], form[data-preserve-list-filters] :is(input, select)[name]';
+
+    function tableKey(element, index) {
+        return element.id || element.tBodies[0]?.id || element.closest('[role="tabpanel"]')?.id || index;
+    }
+
+    function captureListState() {
+        const content = document.querySelector(contentSelector);
+        const $ = window.jQuery;
+        if (!content || !$?.fn.dataTable) return null;
+
+        const tables = new Map();
+        content.querySelectorAll('table').forEach((element, index) => {
+            if (!$.fn.dataTable.isDataTable(element)) return;
+            const table = $(element).DataTable();
+            tables.set(tableKey(element, index), {
+                page: table.page.info(),
+                order: table.order(),
+                search: table.search(),
+                columnSearch: table.columns().search().toArray()
+            });
+        });
+        if (!tables.size) return null;
+
+        return {
+            tables,
+            filters: new Map(Array.from(content.querySelectorAll(listFilters), (field) => [
+                field.id || field.name, field.value
+            ])),
+            scrollY: window.scrollY
+        };
+    }
+
+    function restoreListTables(content, state) {
+        const $ = window.jQuery;
+        content.querySelectorAll('table').forEach((element, index) => {
+            const saved = state.tables.get(tableKey(element, index));
+            if (!saved || saved.page.serverSide || !$.fn.dataTable.isDataTable(element)) return;
+            const table = $(element).DataTable();
+            table.page.len(saved.page.length).order(saved.order).search(saved.search);
+            table.columns().every(function (column) {
+                if (column < saved.columnSearch.length) this.search(saved.columnSearch[column]);
+            });
+            table.draw();
+            const page = Math.min(saved.page.page, Math.max(0, table.page.info().pages - 1));
+            if (page !== table.page()) table.page(page).draw('page');
+        });
+    }
+
     document.head.querySelectorAll('style').forEach((style) => {
         style.dataset.ajaxNavigationStyle = 'true';
     });
@@ -292,17 +341,21 @@ window.AppAjaxNavigation = (() => {
         });
     }
 
-    async function renderResponse(response, requestedUrl, replaceHistory) {
+    async function renderResponse(response, requestedUrl, replaceHistory, listState) {
         const html = await response.text();
         const nextDocument = new DOMParser().parseFromString(html, 'text/html');
         const currentContent = document.querySelector(contentSelector);
         const nextContent = nextDocument.querySelector(contentSelector);
         const currentShell = document.body.dataset.ajaxShell;
         const nextShell = nextDocument.body.dataset.ajaxShell;
+        const destination = new URL(response.url || requestedUrl.href, window.location.href);
+        const sameList = listState && destination.pathname === window.location.pathname
+            && destination.origin === window.location.origin
+            && destination.search === window.location.search;
 
         const isRenderableStatus = response.ok || response.status === 400 || response.status === 422;
         if (!isRenderableStatus || !currentContent || !nextContent || !currentShell || currentShell !== nextShell ||
-            !canNavigateTo(new URL(response.url || requestedUrl.href, window.location.href))) {
+            !canNavigateTo(destination)) {
             window.location.assign(response.url || requestedUrl.href);
             return false;
         }
@@ -342,7 +395,18 @@ window.AppAjaxNavigation = (() => {
         currentContent.replaceWith(nextContent);
         if (typeof cleanupOldStyles === 'function') cleanupOldStyles();
 
-        const destination = new URL(response.url || requestedUrl.href, window.location.href);
+        if (sameList) {
+            nextContent.querySelectorAll(listFilters).forEach((field) => {
+                const value = listState.filters.get(field.id || field.name);
+                if (value !== undefined) field.value = value;
+            });
+            nextContent.querySelectorAll('table').forEach((element, index) => {
+                const saved = listState.tables.get(tableKey(element, index))?.page;
+                if (!saved?.serverSide) return;
+                element.dataset.resumeTableStart = saved.start;
+                element.dataset.resumeTableLength = saved.length;
+            });
+        }
         if (lockHistory) {
             lockedUrl = destination.href;
             window.history.replaceState({ appHistoryLock: true }, '', destination);
@@ -364,8 +428,9 @@ window.AppAjaxNavigation = (() => {
             window.AppPageLifecycle.finishNavigation();
         }
 
+        if (sameList) restoreListTables(nextContent, listState);
         currentContent.removeAttribute('aria-busy');
-        window.scrollTo({ top: 0, behavior: 'instant' });
+        window.scrollTo({ top: sameList ? listState.scrollY : 0, behavior: 'instant' });
         return true;
     }
 
@@ -381,6 +446,11 @@ window.AppAjaxNavigation = (() => {
         activeRequest = new AbortController();
         const requestController = activeRequest;
         const headers = { 'X-App-Navigation': 'true' };
+        const listState = (options.method === 'POST' || options.listState)
+            ? (options.listState || captureListState()) : null;
+        if (options.method === 'POST' && listState) {
+            headers['X-App-List-Location'] = window.location.pathname + window.location.search;
+        }
         const fetchOptions = {
             method: options.method || 'GET',
             headers,
@@ -408,7 +478,7 @@ window.AppAjaxNavigation = (() => {
                 if (data.message && window.Swal) {
                     Swal.fire({ icon: 'success', text: data.message, toast: true, position: 'top-end', timer: 3000, showConfirmButton: false });
                 }
-                await navigate(window.location.href, { replaceHistory: true });
+                await navigate(window.location.href, { replaceHistory: true, listState });
                 return;
             }
 
@@ -416,7 +486,8 @@ window.AppAjaxNavigation = (() => {
             const rendered = await renderResponse(
                 response,
                 destination,
-                options.replaceHistory || fetchOptions.method !== 'GET'
+                options.replaceHistory || fetchOptions.method !== 'GET',
+                listState
             );
             renderingResponse = false;
             if (!rendered) return;

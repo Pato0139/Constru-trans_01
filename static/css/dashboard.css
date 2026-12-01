@@ -417,7 +417,6 @@ body {
 .main-content {
     padding: 1rem !important;
     padding-top: 6.75rem !important;
-    transition: all 0.3s ease;
     flex: 1 1 auto;
     min-width: 0;
     height: 100vh;
@@ -859,6 +858,19 @@ html body .conductores-list-table > tbody > tr:hover > * {
 
 .btn-action i {
     font-size: 1rem;
+}
+
+.btn-action.btn-action--view {
+    border-color: var(--color-primary) !important;
+}
+
+.btn-action--view i {
+    font-size: 1.125rem;
+}
+
+.btn-action--view:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
 }
 
 /* --- RESPONSIVE FORMS --- */

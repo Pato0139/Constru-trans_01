@@ -31,12 +31,12 @@
         <div class="dropdown" id="navbarNotifDropdown"
             data-notif-endpoint="{% url 'usuarios:notificaciones_estado_json' %}">
             <button
-                class="btn btn-dark-premium rounded-circle position-relative d-flex align-items-center justify-content-center navbar-icon-btn"
+                class="btn btn-dark-premium navbar-notif-btn"
                 id="navbarNotifBtn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-boundary="viewport" aria-expanded="false"
-                aria-label="Ver notificaciones" title="Ver notificaciones">
-                <i class="bi bi-bell fs-5 opacity-75"></i>
+                aria-label="Ver notificaciones" aria-describedby="navbarNotifBadge" title="Ver notificaciones">
+                <i class="bi bi-bell" aria-hidden="true"></i>
                 <span id="navbarNotifBadge"
-                    class="badge rounded-pill bg-danger navbar-notif-badge {% if not notif_unread_count %}d-none{% endif %}">
+                    class="navbar-notif-badge {% if not notif_unread_count %}d-none{% endif %}">
                     {% if notif_unread_count > 99 %}99+{% else %}{{ notif_unread_count|default:0 }}{% endif %}
                 </span>
             </button>

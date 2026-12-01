@@ -31,8 +31,8 @@
         {% endif %}
     </td>
     <td class="py-3 px-3 text-center">
-        <a href="{% url 'clientes:detalle_cliente' cliente.id %}" class="btn btn-sm btn-outline-secondary border-0 text-white" title="Ver Perfil">
-            <i class="bi bi-eye fs-5"></i>
+        <a href="{% url 'clientes:detalle_cliente' cliente.id %}" class="btn-action btn-action--view" title="Ver Perfil" aria-label="Ver Perfil">
+            <i class="bi bi-eye" aria-hidden="true"></i>
         </a>
         <a href="{% url 'clientes:editar_cliente' cliente.id %}" class="btn btn-sm btn-outline-secondary border-0 text-warning" title="Editar">
             <i class="bi bi-pencil fs-5"></i>

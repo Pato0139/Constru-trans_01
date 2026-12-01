@@ -127,13 +127,13 @@
                             {% elif pedido.estado == "entregado" %}
                             <span class="badge bg-success-subtle text-success rounded-pill px-3">Entregado</span>
                             {% else %}
-                            <span class="badge bg-secondary-subtle text-muted rounded-pill px-3">{{ pedido.estado|title }}</span>
+                            <span class="badge bg-secondary-subtle text-muted rounded-pill px-3">{{ pedido.get_estado_display }}</span>
                             {% endif %}
                         </td>
                         <td class="py-3 px-3 fw-bold text-white">{{ pedido.total|currency }}</td>
                         <td class="py-3 px-3 text-center">
-                            <a href="{% url 'pedidos:ver_pedido_admin' pedido.id %}" class="btn btn-sm btn-outline-secondary border-0 text-white" title="Ver Detalles">
-                                <i class="bi bi-eye fs-5"></i>
+                            <a href="{% url 'pedidos:ver_pedido_admin' pedido.id %}" class="btn-action btn-action--view" title="Ver Detalles" aria-label="Ver Detalles">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
                             </a>
                         </td>
                     </tr>

@@ -8,7 +8,7 @@
 {% block header_title %}Información del Pedido #CT-{{ orden.codigo_pedido }}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pedidos/detalle.css' %}?v=2.2">
+<link rel="stylesheet" href="{% static 'css/pedidos/detalle.css' %}?v=2.3">
 {% endblock %}
 
 {% block content %}
@@ -1198,8 +1198,8 @@
                         <h6 class="fw-800 text-accent text-uppercase small mb-3">
                             <i class="bi bi-box-seam-fill me-2"></i>Resumen de Materiales Solicitados
                         </h6>
-                        <div class="table-responsive rounded-3 border border-secondary border-opacity-25 mb-3">
-                            <table class="table materials-table align-middle text-white mb-0 no-datatable">
+                        <div class="table-responsive materials-summary rounded-3 border border-secondary border-opacity-25 mb-3">
+                            <table class="table materials-table align-middle text-white mb-0 no-datatable" role="table">
                                 <thead>
                                     <tr>
                                         <th>Material / Producto</th>
@@ -1217,9 +1217,9 @@
                                             <span class="badge bg-secondary bg-opacity-25 text-muted x-small">{{ item.material.unidad_medida.nombre }} ({{ item.material.unidad_medida.abreviatura }})</span>
                                             {% endif %}
                                         </td>
-                                        <td class="text-center fw-600">{{ item.cantidad }}</td>
-                                        <td class="text-end text-muted small">{{ item.precio_unitario|currency }}</td>
-                                        <td class="text-end fw-700 text-accent">{{ item.subtotal|currency }}</td>
+                                        <td class="text-center fw-600"><span class="materials-mobile-label">Cantidad</span><span>{{ item.cantidad }}</span></td>
+                                        <td class="text-end text-muted small"><span class="materials-mobile-label">Precio unitario</span><span>{{ item.precio_unitario|currency }}</span></td>
+                                        <td class="text-end fw-700 text-accent"><span class="materials-mobile-label">Subtotal</span><span>{{ item.subtotal|currency }}</span></td>
                                     </tr>
                                     {% empty %}
                                     <tr>

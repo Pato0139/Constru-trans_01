@@ -25,9 +25,9 @@
     </td>
     <td class="text-center">
         <div class="d-flex justify-content-center gap-2">
-            <a href="{% url 'pedidos:ver_pedido_admin' pedido.codigo_pedido %}" class="btn-action"
-                title="Ver Detalle del Pedido">
-                <i class="bi bi-eye"></i>
+            <a href="{% url 'pedidos:ver_pedido_admin' pedido.codigo_pedido %}" class="btn-action btn-action--view"
+                title="Ver Detalle del Pedido" aria-label="Ver Detalle del Pedido">
+                <i class="bi bi-eye" aria-hidden="true"></i>
             </a>
             {% if pedido.estado == 'pendiente' %}
                 {% if not pedido.pago_actual or pedido.pago_actual.estado == 'rechazado' %}

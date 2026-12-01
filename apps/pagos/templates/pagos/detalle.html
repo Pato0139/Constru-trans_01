@@ -229,8 +229,8 @@
                     </a>
                     {% endif %}
                 {% endif %}
-                <a href="{% url 'pedidos:ver_pedido_admin' pedido.codigo_pedido %}" class="btn btn-outline-warning rounded-pill px-4 small fw-700">
-                    <i class="bi bi-eye me-1"></i> Ver Pedido
+                <a href="{% url 'pedidos:ver_pedido_admin' pedido.codigo_pedido %}" class="btn-action btn-action--view" aria-label="Ver Pedido" title="Ver Pedido">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
                 </a>
             </div>
         </div>

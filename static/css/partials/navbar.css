@@ -91,26 +91,55 @@
     letter-spacing: -0.5px;
     color: var(--color-text);
 }
-.navbar-notif-badge {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    left: auto;
-    z-index: 2;
+.app-navbar .navbar-notif-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 18px;
-    width: auto;
-    height: 18px;
-    min-height: 18px;
-    padding: 0 4px !important;
-    font-size: 0.65rem;
+    gap: 0.3rem;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.navbar-notif-btn .bi-bell {
+    font-size: 1.125rem;
+    line-height: 1;
+}
+.navbar-notif-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.125rem;
+    min-height: 1.125rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: #b42330;
+    color: #fff;
+    font-size: 0.75rem;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
     white-space: nowrap;
-    transform: none !important;
-    pointer-events: none;
+}
+[data-theme="light"] .app-navbar .navbar-notif-btn {
+    background: var(--color-surface);
+    border-color: #a7b6c8;
+    color: #334155;
+}
+[data-theme="light"] .app-navbar .navbar-notif-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: #edf3fa;
+    border-color: #647b99;
+    color: #1e293b;
+}
+[data-theme="light"] .navbar-notif-badge {
+    background: #ffebee;
+    color: #931b2b;
+    box-shadow: inset 0 0 0 1px #e7a7af;
+}
+[data-theme="accessibility"] .navbar-notif-badge {
+    color: #000;
+    background: #ffd600;
 }
 .navbar-dropdown {
 	width: 28rem;

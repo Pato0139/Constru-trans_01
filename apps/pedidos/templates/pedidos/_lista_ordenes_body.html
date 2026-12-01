@@ -37,7 +37,7 @@
         {% elif orden.estado == "entregado" %}
         <span class="badge-tipo u-inline-a9b2e7691f">Entregado</span>
         {% else %}
-        <span class="badge-tipo u-inline-ebad2c140e">{{ orden.estado|title }}</span>
+        <span class="badge-tipo u-inline-ebad2c140e">{{ orden.get_estado_display }}</span>
         {% endif %}
     </td>
     <td class="text-center text-muted small">
@@ -45,9 +45,9 @@
     </td>
     <td class="text-center">
         <div class="d-flex justify-content-center gap-2">
-            <a href="{% url 'pedidos:ver_pedido_admin' orden.id %}" class="btn-action"
-                title="Ver Detalles">
-                <i class="bi bi-eye"></i>
+            <a href="{% url 'pedidos:ver_pedido_admin' orden.id %}" class="btn-action btn-action--view"
+                title="Ver Detalles" aria-label="Ver Detalles">
+                <i class="bi bi-eye" aria-hidden="true"></i>
             </a>
             {% if not orden.conductor %}
             <a href="{% url 'pedidos:crear_entrega' orden.id %}" class="btn-action text-success"

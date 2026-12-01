@@ -211,7 +211,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <td class="p-4 align-middle text-muted">{{ u.user.email }}</td>
                         <td class="p-4 align-middle">
                             <span class="badge {% if u.estado == 'activo' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} rounded-pill px-3">
-                                {{ u.estado|title }}
+                                {{ u.get_estado_display }}
                             </span>
                         </td>
                         <td class="p-4 align-middle">
@@ -311,7 +311,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <td class="p-4 align-middle text-muted">{{ cliente.user.email }}</td>
                         <td class="p-4 align-middle">
                             <span class="badge {% if cliente.estado == 'activo' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} rounded-pill px-3">
-                                {{ cliente.estado|title }}
+                                {{ cliente.get_estado_display }}
                             </span>
                         </td>
                         <td class="p-4 align-middle">
@@ -404,7 +404,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <td class="p-4 align-middle text-muted">{{ conductor.user.email }}</td>
                         <td class="p-4 align-middle">
                             <span class="badge {% if conductor.estado == 'activo' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} rounded-pill px-3">
-                                {{ conductor.estado|title }}
+                                {{ conductor.get_estado_display }}
                             </span>
                         </td>
                         <td class="p-4 align-middle">
@@ -502,7 +502,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <td class="p-4 align-middle text-muted">{{ admin.user.email }}</td>
                         <td class="p-4 align-middle">
                             <span class="badge {% if admin.estado == 'activo' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} rounded-pill px-3">
-                                {{ admin.estado|title }}
+                                {{ admin.get_estado_display }}
                             </span>
                         </td>
                         <td class="p-4 align-middle">

@@ -64,8 +64,8 @@
     </td>
     <td class="col-acciones">
         <div class="conductor-actions-wrap">
-            <a href="{% url 'usuarios:detalle_conductor' conductor.id %}" class="btn btn-sm btn-outline-info rounded-circle p-2" title="Ver Detalle" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;">
-                <i class="bi bi-eye"></i>
+            <a href="{% url 'usuarios:detalle_conductor' conductor.id %}" class="btn-action btn-action--view" title="Ver Detalle" aria-label="Ver Detalle">
+                <i class="bi bi-eye" aria-hidden="true"></i>
             </a>
             <a href="{% url 'usuarios:editar_conductor' conductor.id %}" class="btn btn-sm btn-outline-warning rounded-circle p-2" title="Editar Conductor" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;">
                 <i class="bi bi-pencil"></i>

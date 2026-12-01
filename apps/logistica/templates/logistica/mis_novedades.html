@@ -124,12 +124,12 @@
                                 <i class="bi bi-chat-left-text"></i>
                             </a>
                             {% if user.rol == 'conductor' %}
-                            <a href="{% url 'usuarios:detalle_entrega_conductor' nov.entrega.id_entrega %}" class="btn btn-sm btn-outline-info" title="Ver Detalle del Envío">
-                                <i class="bi bi-eye"></i>
+                            <a href="{% url 'usuarios:detalle_entrega_conductor' nov.entrega.id_entrega %}" class="btn-action btn-action--view" title="Ver Detalle del Envío" aria-label="Ver Detalle del Envío">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
                             </a>
                             {% else %}
-                            <a href="{% url 'pedidos:ver_pedido_admin' nov.entrega.pedido.codigo_pedido %}" class="btn btn-sm btn-outline-info" title="Ver Pedido">
-                                <i class="bi bi-eye"></i>
+                            <a href="{% url 'pedidos:ver_pedido_admin' nov.entrega.pedido.codigo_pedido %}" class="btn-action btn-action--view" title="Ver Pedido" aria-label="Ver Pedido">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
                             </a>
                             {% endif %}
                         </div>

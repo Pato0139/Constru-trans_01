@@ -161,27 +161,6 @@ small { font-size: var(--font-size-sm); }
   font-size: 20px;
 }
 
-/* Indicador visual para tablas desplazables */
-.table-responsive.is-scrollable {
-  position: relative;
-}
-
-.table-responsive.is-scrollable::after {
-  content: '← Desliza horizontalmente →';
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: absolute;
-  bottom: -2rem;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 0.75rem;
-  color: rgba(245, 158, 11, 0.8);
-  white-space: nowrap;
-  pointer-events: none;
-  font-weight: 500;
-}
-
 /* Tablas con scroll horizontal - comportamiento más fluido */
 .table-responsive,
 .table-container {

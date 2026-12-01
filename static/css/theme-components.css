@@ -565,16 +565,22 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex-wrap: wrap;
-    gap: 0.22rem;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
     max-width: 100%;
     padding: 0.2rem 0.55rem;
     line-height: 1.25;
     text-align: center;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
+    text-wrap: balance;
     vertical-align: middle;
-    font-size: 0.76rem;
+    font-family: var(--font-main, inherit);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
 }
 
 .badge.bg-warning-subtle:not(.rounded-circle),
@@ -595,7 +601,7 @@
     max-width: 100% !important;
     width: max-content;
     white-space: normal !important;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
 }
 
 .badge.bg-warning-subtle > i:first-child,
@@ -613,6 +619,7 @@
 .badge-tipo > i:first-child,
 .badge-order-status > i:first-child {
     margin-inline-end: 0 !important;
+    flex-shrink: 0;
 }
 
 /* Tamaño uniforme global para todas las burbujas/badges de estado dentro de tablas */
@@ -627,14 +634,43 @@ table td[data-label="Estado logístico"] .badge:not(.rounded-circle),
     align-items: center;
     justify-content: center;
     gap: 0.35rem;
-    width: 13.25rem;
+    width: max-content;
     max-width: 100%;
     min-height: 2.05rem;
-    padding: 0.35rem 0.85rem !important;
+    padding: 0.35rem clamp(0.4rem, 1vw, 0.65rem) !important;
     text-align: center;
     line-height: 1.2;
-    white-space: nowrap;
+    flex-wrap: nowrap;
+    white-space: normal !important;
+    overflow-wrap: normal;
+    word-break: normal;
+    text-wrap: balance;
     box-sizing: border-box;
+    font-family: var(--font-main, inherit);
+    font-size: 0.8rem !important;
+    font-weight: 700;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+}
+
+/* Las cápsulas tienen un ancho uniforme en tablas y se contraen con la celda. */
+.table td .badge:not(.rounded-circle):is(
+    .bg-success, .bg-success-subtle, .bg-danger, .bg-danger-subtle,
+    .bg-warning, .bg-warning-subtle, .bg-info, .bg-info-subtle,
+    .bg-primary, .bg-primary-subtle, .bg-secondary, .bg-secondary-subtle
+),
+.table td .badge-order-status,
+.table td .badge-tipo:is(
+    .badge-tipo-pendiente, .badge-tipo-warning, .badge-tipo-info, .badge-tipo-success,
+    .badge-tipo-entregado, .badge-tipo-danger, .badge-tipo-cancelado, .badge-tipo-en-ruta
+),
+.table td .driver-status-badge,
+.table td .status-badge-uniform {
+    width: 13.25rem;
+    max-width: 100%;
+    border-radius: 999px !important;
+    flex-wrap: nowrap;
+    hyphens: none;
 }
 
 .badge.bg-warning-subtle,
@@ -825,7 +861,8 @@ table td > .badge.bg-secondary:not(.rounded-circle) {
 .badge-tipo-success:not(:has(i)):not(:has(svg))::before,
 .badge-tipo-cancelado:not(:has(i)):not(:has(svg))::before,
 .badge-tipo-danger:not(:has(i)):not(:has(svg))::before,
-.badge-tipo-en-ruta:not(:has(i)):not(:has(svg))::before {
+.badge-tipo-en-ruta:not(:has(i)):not(:has(svg))::before,
+.badge-order-status:not(:has(i)):not(:has(svg))::before {
     display: inline-grid;
     width: 0.9rem;
     height: 0.9rem;

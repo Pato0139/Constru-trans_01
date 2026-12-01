@@ -6,11 +6,13 @@
     <td class="py-3 px-4 text-muted">{{ v.capacidad }}</td>
     <td class="py-3 px-4">
         {% if v.estado == 'disponible' %}
-        <span class="badge bg-success-subtle text-success px-3">Disponible</span>
+        <span class="badge bg-success-subtle">{{ v.get_estado_display }}</span>
         {% elif v.estado == 'en_ruta' %}
-        <span class="badge bg-warning-subtle text-warning px-3">En Ruta</span>
+        <span class="badge bg-warning-subtle">{{ v.get_estado_display }}</span>
+        {% elif v.estado == 'mantenimiento' %}
+        <span class="badge bg-warning-subtle">{{ v.get_estado_display }}</span>
         {% else %}
-        <span class="badge bg-danger-subtle text-danger px-3">{{ v.estado|title }}</span>
+        <span class="badge bg-danger-subtle">{{ v.get_estado_display }}</span>
         {% endif %}
     </td>
     <td class="py-3 px-4">

@@ -20,6 +20,12 @@ window.AppAjaxTable = (() => {
         const table = $(selector);
         if (!table.length) return null;
 
+        const element = table[0];
+        const initialLength = Number(element.dataset.resumeTableLength) || pageLength;
+        const initialStart = Number(element.dataset.resumeTableStart) || 0;
+        delete element.dataset.resumeTableLength;
+        delete element.dataset.resumeTableStart;
+
         table.on('xhr.dt', function (_event, _settings, json, xhr) {
             if (json !== null) return;
             AppHTTP.showError(xhr?.responseJSON?.error || 'No se pudieron cargar los datos de la tabla');
@@ -32,7 +38,8 @@ window.AppAjaxTable = (() => {
             responsive: true,
             searching: false,
             ordering: false,
-            pageLength,
+            pageLength: initialLength,
+            displayStart: initialStart,
             lengthMenu: [10, 25, 50],
             ajax: {
                 url,

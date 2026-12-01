@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlsplit
 
 from django.http import HttpResponseForbidden
 from django.shortcuts import render
@@ -24,6 +25,38 @@ from config.superadmin_lock import es_superadmin_global
 from config.utils import conexion_remota_disponible
 
 logger = logging.getLogger(__name__)
+
+
+class ListActionRedirectMiddleware:
+    """Keep list filters when an AJAX POST redirects back to the same list."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        source = request.headers.get("X-App-List-Location")
+        if request.method != "POST" or not source or response.status_code not in {302, 303}:
+            return response
+
+        try:
+            current = urlsplit(source)
+            destination = urlsplit(response.get("Location", ""))
+        except ValueError:
+            return response
+        if (
+            not current.netloc
+            and not current.scheme
+            and current.query
+            and destination.path.startswith("/")
+            and not destination.path.startswith("//")
+            and not destination.scheme
+            and not destination.netloc
+            and current.path == destination.path
+            and not destination.query
+        ):
+            response["Location"] = destination._replace(query=current.query).geturl()
+        return response
 
 
 BLOCKED_PATH_WHITELIST = (

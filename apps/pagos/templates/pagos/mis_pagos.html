@@ -57,8 +57,8 @@
                     </td>
                     <td class="text-center">
                         <div class="d-inline-flex justify-content-center align-items-center gap-2">
-                            <a href="{% url 'pagos:detalle_pago' p.id %}" class="btn-action" title="Ver Detalle del Pago">
-                                <i class="bi bi-eye"></i>
+                            <a href="{% url 'pagos:detalle_pago' p.id %}" class="btn-action btn-action--view" title="Ver Detalle del Pago" aria-label="Ver Detalle del Pago">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
                             </a>
                             {% if p.comprobante %}
                             <a href="{% url 'pagos:ver_comprobante_pago' p.id %}" target="_blank" rel="noopener" class="btn-action text-info" title="Ver comprobante adjunto">

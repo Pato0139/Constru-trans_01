@@ -424,25 +424,3 @@ $(document).on('click', '.confirm-delete-btn', function(e) {
 /* =====================================================================
    Detección de Tablas Desplazables en Móviles
    ===================================================================== */
-
-/**
- * Detecta si una tabla es desplazable horizontalmente en móviles
- * y añade una clase para indicar al usuario que puede desplazarse
- */
-function initTableScrollability() {
-    const tableResponsives = document.querySelectorAll('.table-responsive');
-
-    tableResponsives.forEach(container => {
-        container.classList.toggle('is-scrollable', container.scrollWidth > container.clientWidth);
-    });
-
-}
-
-// Inicializar al cargar la página
-window.AppPageLifecycle.onPageLoad(initTableScrollability);
-window.addEventListener('resize', initTableScrollability, { passive: true });
-
-// Reinicializar después de que DataTables redibuje las tablas
-$(document).on('draw.dt', function() {
-    initTableScrollability();
-});

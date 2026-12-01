@@ -142,12 +142,12 @@
                     <td class="text-center">
                         <div class="d-inline-flex gap-1 align-items-center">
                             <!-- Gestionar / Atender Seguimiento -->
-                            <a href="{% url 'logistica:agregar_seguimiento' nov.id_novedad %}" class="btn btn-sm btn-outline-warning" title="Ver novedad y seguimientos">
-                                <i class="bi bi-eye-fill"></i>
+                            <a href="{% url 'logistica:agregar_seguimiento' nov.id_novedad %}" class="btn-action btn-action--view" title="Ver novedad y seguimientos" aria-label="Ver novedad y seguimientos">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
                             </a>
                             <!-- Ver Pedido Admin -->
-                            <a href="{% url 'pedidos:ver_pedido_admin' nov.entrega.pedido.codigo_pedido %}" class="btn btn-sm btn-outline-info" title="Ver Pedido">
-                                <i class="bi bi-eye"></i>
+                            <a href="{% url 'pedidos:ver_pedido_admin' nov.entrega.pedido.codigo_pedido %}" class="btn-action btn-action--view" title="Ver Pedido" aria-label="Ver Pedido">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
                             </a>
                         </div>
                     </td>

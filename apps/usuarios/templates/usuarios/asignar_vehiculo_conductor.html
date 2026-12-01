@@ -37,7 +37,7 @@
                     {% if conductor.estado == 'activo' %}
                         <span class="badge rounded-pill bg-success px-3 py-1">Activo</span>
                     {% else %}
-                        <span class="badge rounded-pill bg-secondary px-3 py-1">{{ conductor.estado|capfirst }}</span>
+                        <span class="badge rounded-pill bg-secondary px-3 py-1">{{ conductor.get_estado_display }}</span>
                     {% endif %}
                 </div>
             </div>

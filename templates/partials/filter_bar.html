@@ -1,6 +1,7 @@
 <div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
     <form id="filterForm" action="." method="GET" class="w-100 standard-filter-form"
           {% if form_data_ajax %}data-ajax-filter-form="true"{% endif %}
+          {% if preserve_list_filters %}data-preserve-list-filters{% endif %}
           {% if tbody_id %}data-tbody-id="{{ tbody_id }}"{% endif %}>
 
         <div class="standard-filter-layout">

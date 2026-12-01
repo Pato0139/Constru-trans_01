@@ -1,18 +1,18 @@
 {% load humanize %}
 {% for pago in pagos %}
 <tr>
-    <td class="fw-bold">#{{ pago.id }}</td>
-    <td>
+    <td class="fw-bold" data-label="ID pago">#{{ pago.id }}</td>
+    <td data-label="Pedido">
         <a href="{% url 'pedidos:ver_pedido_admin' pago.pedido.codigo_pedido %}" class="text-accent text-decoration-none fw-bold">
             #CT-{{ pago.pedido.codigo_pedido }}
         </a>
     </td>
-    <td>
+    <td data-label="Cliente">
         {{ pago.pedido.cliente_usuario.nombres }} {{ pago.pedido.cliente_usuario.apellidos }}
     </td>
-    <td>${{ pago.monto|floatformat:0|intcomma }}</td>
-    <td>{{ pago.get_metodo_display }}</td>
-    <td>
+    <td data-label="Monto">${{ pago.monto|floatformat:0|intcomma }}</td>
+    <td data-label="Método">{{ pago.get_metodo_display }}</td>
+    <td data-label="Estado">
         {% if pago.estado == 'aprobado' %}
         <span class="badge bg-success-subtle text-success">Aprobado</span>
         {% elif pago.estado == 'rechazado' %}
@@ -29,11 +29,11 @@
         <span class="badge bg-warning-subtle text-warning">Pendiente de revisión</span>
         {% endif %}
     </td>
-    <td>{{ pago.fecha_registro|date:"d/m/Y h:i A" }}</td>
-    <td>
+    <td data-label="Fecha">{{ pago.fecha_registro|date:"d/m/Y h:i A" }}</td>
+    <td data-label="Acciones">
         <div class="d-flex gap-1 flex-wrap">
-            <a href="{% url 'pagos:detalle_pago' pago.pk %}" class="btn btn-sm btn-outline-info" aria-label="Ver detalle del pago" data-tooltip="Ver detalle del pago">
-                <i class="bi bi-eye"></i> Ver Detalle
+            <a href="{% url 'pagos:detalle_pago' pago.pk %}" class="btn-action btn-action--view" aria-label="Ver detalle del pago" data-tooltip="Ver detalle del pago" title="Ver Detalle">
+                <i class="bi bi-eye" aria-hidden="true"></i>
             </a>
         </div>
     </td>

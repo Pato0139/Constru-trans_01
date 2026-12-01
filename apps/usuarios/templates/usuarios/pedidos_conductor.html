@@ -117,8 +117,8 @@
                     <td class="text-center">
                         <div class="d-inline-flex gap-2 align-items-center justify-content-center">
                             <!-- Ver Detalle (integra ruta, iniciar/finalizar entrega, vehículo y materiales) -->
-                            <a href="{% url 'usuarios:detalle_entrega_conductor' entrega.id_entrega %}" class="btn btn-sm btn-outline-info" title="Ver detalle y gestionar entrega" aria-label="Ver detalle y gestionar entrega">
-                                <i class="bi bi-eye"></i>
+                            <a href="{% url 'usuarios:detalle_entrega_conductor' entrega.id_entrega %}" class="btn-action btn-action--view" title="Ver detalle y gestionar entrega" aria-label="Ver detalle y gestionar entrega">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
                             </a>
 
                             <!-- Reportar Novedad -->

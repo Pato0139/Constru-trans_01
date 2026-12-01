@@ -86,9 +86,9 @@ window.AppPageLifecycle.onPageLoad(function () {
                 width: '7%',
                 render: function (data) {
                     const activo = data === 'activo';
-                    const color = activo ? '#10b981' : '#64748b';
+                    const tono = activo ? 'success' : 'danger';
                     const texto = activo ? 'Activo' : 'Inactivo';
-                    return `<span class="d-inline-block rounded-circle" style="width:10px;height:10px;background:${color}" title="${texto}" aria-label="${texto}"></span>`;
+                    return `<span class="badge bg-${tono}-subtle">${texto}</span>`;
                 }
             },
             {
