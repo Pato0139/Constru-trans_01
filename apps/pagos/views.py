@@ -26,7 +26,7 @@ from apps.pagos.models import Factura, Pago, PagoFactura
 from apps.pagos.pdf import render_factura_pdf
 from apps.pedidos.forms_pagos import PagoRegistroForm, PagoRevisionForm
 from apps.pedidos.models import Pedido
-from apps.pedidos.utils import eliminar_pedidos_checkout_incompletos
+from apps.pedidos.utils import reservar_stock_pedido, revertir_stock_pedido
 from apps.usuarios.views import admin_required
 from config.db_utils import select_for_update_if_supported
 from config.security import (
@@ -226,13 +226,17 @@ def registrar_pago_pedido(request, pedido_id):
     if request.method == "POST":
         form = PagoRegistroForm(request.POST, request.FILES, instance=pago)
         if form.is_valid():
-            using = router.db_for_write(Pago, instance=pago)
+            using = pedido._state.db or router.db_for_write(Pago, instance=pago)
             try:
                 with transaction.atomic(using=using):
                     # Bloquear el pedido para evitar condiciones de carrera por envíos repetidos
                     pedido_bloqueado = select_for_update_if_supported(
                         Pedido.objects.using(using), using
                     ).get(pk=pedido.pk)
+                    if pedido_bloqueado.estado != Pedido.PENDIENTE:
+                        raise ValidationError("Este pedido ya no admite registrar un pago.")
+                    if _monto_pedido(pedido_bloqueado) != monto_pedido:
+                        raise ValidationError("El total cambió. Vuelve a abrir el pedido y verifica el importe.")
                     pago_existente = select_for_update_if_supported(
                         Pago.objects.using(using).filter(pedido=pedido_bloqueado), using
                     ).first()
@@ -248,6 +252,7 @@ def registrar_pago_pedido(request, pedido_id):
                             else redirect("clientes:mis_pedidos")
                         )
 
+                    reservar_stock_pedido(pedido_bloqueado, using=using)
                     era_rechazado = bool(
                         pago_existente
                         and (
@@ -269,7 +274,9 @@ def registrar_pago_pedido(request, pedido_id):
                     if pago_existente:
                         instancia_pago = pago_existente
                         instancia_pago.metodo = form.cleaned_data["metodo"]
-                        if form.cleaned_data.get("comprobante"):
+                        if instancia_pago.metodo == Pago.METODO_CONTRAENTREGA:
+                            instancia_pago.comprobante = None
+                        elif form.cleaned_data.get("comprobante"):
                             instancia_pago.comprobante = form.cleaned_data["comprobante"]
                     else:
                         instancia_pago = form.save(commit=False)
@@ -383,19 +390,6 @@ def registrar_pago_pedido(request, pedido_id):
                 request.session["pago_completado_reciente"] = True
                 return redirect("clientes:mis_pedidos")
             except ValidationError as exc:
-                if pago is None and form.cleaned_data.get("metodo") in Pago.METODOS_CON_COMPROBANTE:
-                    eliminados = eliminar_pedidos_checkout_incompletos(
-                        using=pedido._state.db or using,
-                        pedido_id=pedido.codigo_pedido,
-                        usuario=usuario,
-                    )
-                    if eliminados:
-                        messages.error(
-                            request,
-                            f"No se pudo detectar un comprobante válido. El pedido #{pedido.codigo_pedido} "
-                            "fue eliminado y el inventario devuelto. Crea el pedido nuevamente y adjunta el comprobante.",
-                        )
-                        return redirect("clientes:mis_pedidos")
                 for error in exc.messages:
                     messages.error(request, error)
             except Exception as exc:
@@ -587,8 +581,8 @@ def revisar_pago_pedido(request, pk):
         try:
             with transaction.atomic(using=using):
                 # Bloqueo para evitar doble revisión concurrente.
-                pago = select_for_update_if_supported(Pago.objects.using(using), using).get(pk=pago.pk)
                 pedido = select_for_update_if_supported(Pedido.objects.using(using), using).get(pk=pago.pedido_id)
+                pago = select_for_update_if_supported(Pago.objects.using(using), using).get(pk=pago.pk)
                 if pago.estado != Pago.PENDIENTE:
                     messages.error(request, "Este pago ya fue revisado y no puede volver a cambiarse.")
                     return redirect("pagos:detalle_pago", pk=pago.pk)
@@ -685,6 +679,7 @@ def revisar_pago_pedido(request, pk):
                             using=using,
                         )
                     else:
+                        revertir_stock_pedido(pedido, revisor, "Rechazo de pago", using=using)
                         if pedido.estado in (
                             Pedido.AUTORIZADO_DESPACHO,
                             Pedido.VEHICULO_ASIGNADO,

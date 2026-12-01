@@ -3,6 +3,7 @@ from datetime import timedelta
 from io import BytesIO
 
 import qrcode
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F
@@ -50,8 +51,12 @@ def filtrar_pedidos_con_pago_recibido(pedidos, *, limite=None):
 
 
 def revertir_stock_pedido(orden, usuario, motivo_prefijo="Cancelación", using=None):
+    if not orden.stock_reservado:
+        return
     db_alias = using if using else ("remota" if debe_usar_bd_remota() else "default")
-    detalles = list(orden.detalles.using(db_alias).all())
+    detalles = list(orden.detalles.using(db_alias).order_by("material_id"))
+    if not detalles:
+        return
     materiales = MaterialConstruccion.objects.using(db_alias).in_bulk(
         {detalle.material_id for detalle in detalles}
     )
@@ -81,6 +86,39 @@ def revertir_stock_pedido(orden, usuario, motivo_prefijo="Cancelación", using=N
             pedido=orden,
             usuario=usuario,
         )
+    orden.stock_reservado = False
+    orden.save(using=db_alias, update_fields=["stock_reservado"])
+
+
+def reservar_stock_pedido(orden, *, using):
+    """Reserva en la misma transacción que valida y registra el pago."""
+    if orden.stock_reservado:
+        return
+    detalles = list(orden.detalles.using(using).select_related("material").order_by("material_id"))
+    if not detalles:
+        raise ValidationError("Agrega materiales al pedido antes de registrar el pago.")
+
+    for detalle in detalles:
+        material = detalle.material
+        stock = select_for_update_if_supported(Stock.objects.using(using), using).filter(
+            material_id=detalle.material_id,
+        ).first()
+        if not material.activo or material.estado != "activo":
+            raise ValidationError(f"{material.nombre} ya no está disponible. Edita el pedido.")
+        if not stock or stock.cantidad_actual < detalle.cantidad:
+            raise ValidationError(f"Stock insuficiente para {material.nombre}. Edita el pedido.")
+        stock.cantidad_actual -= detalle.cantidad
+        stock.save(using=using, update_fields=["cantidad_actual"])
+        MovimientoInventario.objects.using(using).create(
+            material=material,
+            tipo_movimiento="salida",
+            cantidad=detalle.cantidad,
+            observacion=f"Reserva por pago del pedido #{orden.codigo_pedido}",
+            pedido=orden,
+            usuario_id=orden.usuario_id,
+        )
+    orden.stock_reservado = True
+    orden.save(using=using, update_fields=["stock_reservado"])
 
 
 def liberar_vehiculo_pedido(orden):
@@ -100,7 +138,7 @@ def eliminar_pedidos_checkout_incompletos(*, using=None, pedido_id=None, usuario
 
     db_alias = using or ("remota" if debe_usar_bd_remota() else "default")
     limite = timezone.now() - timedelta(minutes=30)
-    pedidos = Pedido.objects.using(db_alias).filter(estado=Pedido.PENDIENTE)
+    pedidos = Pedido.objects.using(db_alias).filter(estado=Pedido.PENDIENTE, stock_reservado=True)
     if pedido_id is not None:
         pedidos = pedidos.filter(codigo_pedido=pedido_id)
     else:
@@ -113,7 +151,7 @@ def eliminar_pedidos_checkout_incompletos(*, using=None, pedido_id=None, usuario
                 pedido = select_for_update_if_supported(
                     Pedido.objects.using(db_alias), db_alias
                 ).filter(codigo_pedido=codigo).first()
-                if not pedido or pedido.estado != Pedido.PENDIENTE:
+                if not pedido or pedido.estado != Pedido.PENDIENTE or not pedido.stock_reservado:
                     continue
                 if pedido_id is None and pedido.fecha_solicitud > limite:
                     continue
@@ -126,16 +164,7 @@ def eliminar_pedidos_checkout_incompletos(*, using=None, pedido_id=None, usuario
                     if not pago.requiere_comprobante():
                         continue
                     if pago.comprobante and pago.comprobante.name:
-                        try:
-                            if pago.comprobante.storage.exists(pago.comprobante.name):
-                                continue
-                        except Exception:
-                            if pedido_id is None:
-                                logger.warning(
-                                    "No se pudo comprobar el archivo del pago del pedido #%s; se conserva para reintento.",
-                                    pedido.codigo_pedido,
-                                )
-                                continue
+                        continue
 
                 collector = Collector(using=db_alias)
                 collector.collect([pedido])

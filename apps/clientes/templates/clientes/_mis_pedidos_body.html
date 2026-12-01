@@ -11,6 +11,8 @@
         <span class="badge-tipo badge-tipo-cancelado" style="background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35);">
             <i class="bi bi-exclamation-triangle-fill me-1"></i>Pendiente de corrección de pago
         </span>
+        {% elif pedido.estado == "pendiente" and not pedido.pago_actual %}
+        <span class="badge-tipo badge-tipo-pendiente">Pendiente de pago</span>
         {% elif pedido.estado == "pendiente" %}
         <span class="badge-tipo badge-tipo-pendiente">{{ pedido.estado_gestion_display }}</span>
         {% elif pedido.estado == "autorizado_despacho" %}
@@ -30,9 +32,9 @@
                 <i class="bi bi-eye" aria-hidden="true"></i>
             </a>
             {% if pedido.estado == 'pendiente' %}
-                {% if not pedido.pago_actual or pedido.pago_actual.estado == 'rechazado' %}
+                {% if not pedido.pago_actual or pedido.pago_actual.estado == 'rechazado' or pedido.pago_actual.estado == 'pendiente' and pedido.pago_actual.metodo != 'contraentrega' and not pedido.pago_actual.comprobante %}
                 <a href="{% url 'pagos:registrar_pago_pedido' pedido.codigo_pedido %}" class="btn-action text-success"
-                    title="{% if pedido.pago_actual and pedido.pago_actual.estado == 'rechazado' %}Corregir y reenviar comprobante{% else %}Registrar pago{% endif %}">
+                    title="{% if pedido.pago_actual and pedido.pago_actual.estado == 'rechazado' %}Corregir y reenviar comprobante{% else %}Continuar al pago{% endif %}">
                     <i class="bi bi-wallet2"></i>
                 </a>
                 {% elif pedido.pago_actual %}

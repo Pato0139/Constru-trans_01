@@ -115,6 +115,7 @@ class Pedido(TransicionMixin, models.Model):
     fecha_toma_entrega = models.DateTimeField(null=True, blank=True)
     fecha_entrega_real = models.DateTimeField(null=True, blank=True)
     sincronizado = models.BooleanField(default=False)
+    stock_reservado = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["-fecha_solicitud"]

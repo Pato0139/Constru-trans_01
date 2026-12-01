@@ -69,27 +69,32 @@ def eliminar_detalle(request, id):
     if orden.estado != Pedido.PENDIENTE:
         messages.error(request, "Solo se pueden modificar pedidos pendientes.")
         return redirect("pedidos:ver_pedido_admin", id=orden.codigo_pedido)
-    db_alias = "remota" if debe_usar_bd_remota() else "default"
+    db_alias = orden._state.db or ("remota" if debe_usar_bd_remota() else "default")
 
-    with transaction.atomic():
-        with transaction.atomic(using=db_alias):
+    with transaction.atomic(using=db_alias):
+        orden = select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias).get(pk=orden.pk)
+        if orden.estado != Pedido.PENDIENTE:
+            messages.error(request, "Solo se pueden modificar pedidos pendientes.")
+            return redirect("pedidos:ver_pedido_admin", id=orden.codigo_pedido)
+        detalle = get_object_or_404(orden.detalles.using(db_alias), pk=detalle.pk)
+        if orden.stock_reservado:
             stock_obj = select_for_update_if_supported(Stock.objects.using(db_alias), db_alias).get(
                 material=detalle.material
             )
             stock_obj.cantidad_actual = F("cantidad_actual") + detalle.cantidad
             stock_obj.save(using=db_alias)
 
-        MovimientoInventario.objects.create(
-            material=detalle.material,
-            tipo_movimiento="entrada",
-            cantidad=detalle.cantidad,
-            observacion=f"Eliminación detalle pedido #{orden.codigo_pedido}",
-            pedido=orden,
-            usuario=request.user,
-        )
+            MovimientoInventario.objects.using(db_alias).create(
+                material=detalle.material,
+                tipo_movimiento="entrada",
+                cantidad=detalle.cantidad,
+                observacion=f"Eliminación detalle pedido #{orden.codigo_pedido}",
+                pedido=orden,
+                usuario=request.user,
+            )
 
-        detalle.delete()
-        orden.calcular_total()
+        detalle.delete(using=db_alias)
+        orden.calcular_total(using=db_alias)
 
     messages.success(request, "Material eliminado de la orden.")
     return redirect("pedidos:agregar_materiales", id=orden.codigo_pedido)
@@ -141,17 +146,18 @@ def agregar_materiales(request, id):
                 detalle.full_clean(exclude=["pedido", "material"])
                 detalle.save()
 
-            stock_obj.cantidad_actual = F("cantidad_actual") - cantidad
-            stock_obj.save()
+            if orden.stock_reservado:
+                stock_obj.cantidad_actual = F("cantidad_actual") - cantidad
+                stock_obj.save()
 
-            MovimientoInventario.objects.create(
-                material=material,
-                tipo_movimiento="salida",
-                cantidad=cantidad,
-                observacion=f"Agregado a pedido #{orden.codigo_pedido}",
-                pedido=orden,
-                usuario=request.user,
-            )
+                MovimientoInventario.objects.create(
+                    material=material,
+                    tipo_movimiento="salida",
+                    cantidad=cantidad,
+                    observacion=f"Agregado a pedido #{orden.codigo_pedido}",
+                    pedido=orden,
+                    usuario=request.user,
+                )
 
             orden.calcular_total()
             messages.success(request, f"Se agregaron {cantidad} de {material.nombre}")
@@ -728,7 +734,7 @@ def ver_pedido_admin(request, id):
                     )
                     messages.warning(
                         request,
-                        f"El pedido #{orden.codigo_pedido} ha sido cancelado y el stock devuelto.",
+                        f"El pedido #{orden.codigo_pedido} ha sido cancelado.",
                     )
                 except ValidationError as exc:
                     _mensajes_error(request, exc)
@@ -1038,13 +1044,16 @@ def crear_entrega(request, orden_id):
 def eliminar_orden(request, id):
     orden = get_object_or_404(Pedido, codigo_pedido=id)
     order_id = orden.codigo_pedido
-    db_alias = "remota" if debe_usar_bd_remota() else "default"
+    db_alias = orden._state.db or ("remota" if debe_usar_bd_remota() else "default")
 
     try:
         with transaction.atomic(using=db_alias):
+            orden = select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias).get(pk=orden.pk)
             if orden.estado not in (Pedido.ENTREGADO, Pedido.CANCELADO):
                 revertir_stock_pedido(orden, request.user, "Eliminación", using=db_alias)
             liberar_vehiculo_pedido(orden)
+            orden.estado = Pedido.CANCELADO
+            orden.save(using=db_alias, update_fields=["estado"])
     except DatabaseError as exc:
         logger.error("Error BD al limpiar pedido %s: %s", order_id, exc)
         messages.error(request, "No fue posible eliminar el pedido por un error de base de datos.")
@@ -1061,8 +1070,6 @@ def eliminar_orden(request, id):
         order_id,
         f"Pedido #{order_id} cancelado / inhabilitado por admin (sin eliminación física)",
     )
-    orden.estado = Pedido.CANCELADO
-    orden.save(using=db_alias, update_fields=["estado"])
     messages.success(request, f"Pedido #{order_id} cancelado e inhabilitado correctamente.")
     return redirect("pedidos:lista_pedidos_admin")
 

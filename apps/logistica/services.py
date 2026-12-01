@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.logistica.models import ConductorVehiculo, Entrega, Novedad, Vehiculo
 from apps.pagos.models import Pago
 from apps.pedidos.models import Pedido
-from apps.pedidos.utils import liberar_vehiculo_pedido, revertir_stock_pedido
+from apps.pedidos.utils import liberar_vehiculo_pedido, reservar_stock_pedido, revertir_stock_pedido
 from apps.usuarios.models import Conductor, Notificacion, Usuario
 from config.db_utils import select_for_update_if_supported
 
@@ -574,6 +574,7 @@ def autorizar_despacho_por_pago(pedido, usuario_admin=None, exigir_detalles=True
             using=db_alias,
         )
         if pedido_bloqueado.estado == Pedido.PENDIENTE:
+            reservar_stock_pedido(pedido_bloqueado, using=db_alias)
             pedido_bloqueado.transicionar(Pedido.AUTORIZADO_DESPACHO)
             pedido_bloqueado.save(using=db_alias, update_fields=["estado"])
 

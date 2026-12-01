@@ -457,6 +457,9 @@ class FlujoPagosPedidosCancelacionesTests(TestCase):
         self.assertEqual(self.pedido.estado, Pedido.PENDIENTE)
         self.assertIsNotNone(pago.fecha_limite_correccion)
         self.assertFalse(pago.plazo_correccion_vencido)
+        self.stock.refresh_from_db()
+        self.assertFalse(self.pedido.stock_reservado)
+        self.assertEqual(self.stock.cantidad_actual, 100)
 
         # Simulamos que transcurrieron 12 horas y 5 minutos desde la revisión
         Pago.objects.filter(pk=pago.pk).update(

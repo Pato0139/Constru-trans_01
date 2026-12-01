@@ -1,7 +1,9 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalogo.models import Catalogo, MaterialConstruccion, Stock, UnidadMedida
 from apps.clientes.models import Cliente
@@ -113,7 +115,8 @@ class CrearPedidoFlujoTests(TestCase):
         self.assertEqual(pago.estado, Pago.PENDIENTE)
         self.assertEqual(pago.monto, Decimal("78000.00"))
         self.assertFalse(pago.comprobante)
-        self.assertEqual(self.stock.cantidad_actual, 19997)
+        self.assertFalse(pedido.stock_reservado)
+        self.assertEqual(self.stock.cantidad_actual, 20000)
 
     def test_flujo_completo_pedido_y_pago(self):
         """Flujo completo: cliente crea pedido -> registra pago -> admin y cliente ven el estado."""
@@ -139,12 +142,31 @@ class CrearPedidoFlujoTests(TestCase):
         self.assertEqual(pedido.estado, "pendiente")
         self.stock.refresh_from_db()
         self.material.refresh_from_db()
-        self.assertEqual(self.stock.cantidad_actual, 15000)
-        self.assertEqual(self.material.stock, 15000)
+        self.assertFalse(pedido.stock_reservado)
+        self.assertEqual(self.stock.cantidad_actual, 20000)
+        self.assertEqual(self.material.stock, 20000)
+
+        Pedido.objects.filter(pk=pedido.pk).update(
+            fecha_solicitud=timezone.now() - timedelta(hours=1)
+        )
+        lista = self.client.get(reverse("clientes:mis_pedidos"))
+        self.assertContains(lista, "Pendiente de pago")
+        self.assertTrue(Pedido.objects.filter(pk=pedido.pk).exists())
+
+        url_pago = reverse("pagos:registrar_pago_pedido", args=[pedido.codigo_pedido])
+        self.stock.cantidad_actual = 4000
+        self.stock.save(update_fields=["cantidad_actual"])
+        pago_sin_stock = self.client.post(url_pago, {"metodo": "contraentrega"})
+        self.assertContains(pago_sin_stock, "Stock insuficiente")
+        self.assertFalse(Pago.objects.filter(pedido=pedido).exists())
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.cantidad_actual, 4000)
+        self.stock.cantidad_actual = 20000
+        self.stock.save(update_fields=["cantidad_actual"])
 
         # 2. Cliente registra el pago
         response_pago = self.client.post(
-            reverse("pagos:registrar_pago_pedido", args=[pedido.codigo_pedido]),
+            url_pago,
             data={
                 "metodo": "contraentrega",
             },
@@ -155,6 +177,15 @@ class CrearPedidoFlujoTests(TestCase):
         self.assertIsNotNone(pago)
         self.assertEqual(pago.estado, "pendiente")
         self.assertEqual(pago.monto, Decimal("130000000.00"))
+        pedido.refresh_from_db()
+        self.stock.refresh_from_db()
+        self.material.refresh_from_db()
+        self.assertTrue(pedido.stock_reservado)
+        self.assertEqual(self.stock.cantidad_actual, 15000)
+        self.assertEqual(self.material.stock, 15000)
+        self.client.post(url_pago, {"metodo": "contraentrega"})
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.cantidad_actual, 15000)
 
         # 3. Cliente ve el pedido en su panel como "Pendiente"
         response_cliente = self.client.get(reverse("clientes:mis_pedidos"))

@@ -1386,9 +1386,17 @@ button.nav-link-premium:focus {
     width: 4px; 
 }
 
+.sidebar-custom .nav-container::-webkit-scrollbar-track {
+    background: var(--sidebar-bg);
+}
+
 .nav-container::-webkit-scrollbar-thumb { 
     background: var(--color-border); 
     border-radius: 10px; 
+}
+
+.sidebar-custom .nav-container::-webkit-scrollbar-thumb {
+    border: 1px solid var(--sidebar-bg);
 }
 
 /* --- Selector base de datos (Local / Remoto) --- */

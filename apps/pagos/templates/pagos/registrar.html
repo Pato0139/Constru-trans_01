@@ -56,8 +56,8 @@
                             {% for choice in form.metodo %}
                             {% if choice.data.value %}
                             <div class="col-sm-6">
-                                <label for="metodo_{{ choice.data.value }}" class="payment-option position-relative p-3 rounded-3 border d-flex align-items-center justify-content-between w-100 {% if choice.data.selected or forloop.first and not form.metodo.value %}is-selected{% endif %}" data-metodo="{{ choice.data.value }}" aria-pressed="{% if choice.data.selected or forloop.first and not form.metodo.value %}true{% else %}false{% endif %}">
-                                    <input type="radio" name="{{ form.metodo.html_name }}" id="metodo_{{ choice.data.value }}" value="{{ choice.data.value }}" {% if choice.data.selected or forloop.first and not form.metodo.value %}checked{% endif %} required>
+                                <label for="metodo_{{ choice.data.value }}" class="payment-option position-relative p-3 rounded-3 border d-flex align-items-center justify-content-between w-100 {% if choice.data.selected %}is-selected{% endif %}" data-metodo="{{ choice.data.value }}">
+                                    <input type="radio" name="{{ form.metodo.html_name }}" id="metodo_{{ choice.data.value }}" value="{{ choice.data.value }}" {% if choice.data.selected %}checked{% endif %} required>
                                     <div class="d-flex align-items-center gap-3">
                                         <div class="payment-icon-wrapper rounded-3 d-flex align-items-center justify-content-center">
                                             {% if choice.data.value == 'nequi' %}
@@ -231,6 +231,11 @@
         width: 1px;
         height: 1px;
         margin: 0;
+    }
+
+    .payment-option:focus-within {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
     }
 
     .payment-icon-wrapper {
@@ -407,8 +412,8 @@
 
         var userRol = formPago.dataset.esAdmin === 'true' ? 'admin' : 'cliente';
         var comprobanteRequiredError = document.getElementById('comprobante-required-error');
-    var paymentOptions = document.querySelectorAll('.payment-option');
-        var metodoRadios = document.querySelectorAll('input[name="metodo"]');
+        var paymentOptions = formPago.querySelectorAll('.payment-option');
+        var metodoRadios = formPago.querySelectorAll('input[name="metodo"]');
         var cuentaSection = document.getElementById('cuenta-section');
         var numeroCuenta = document.getElementById('numero-cuenta');
         var bancoNombreBadge = document.getElementById('banco-nombre-badge');
@@ -444,10 +449,10 @@
         }
 
         function actualizarEstadoBotonEnvio() {
-            var metodoSeleccionado = document.querySelector('input[name="metodo"]:checked');
+            var metodoSeleccionado = formPago.querySelector('input[name="metodo"]:checked');
             var metodo = metodoSeleccionado ? metodoSeleccionado.value : '';
             var esContraentrega = (metodo === 'contraentrega');
-            var puedeEnviar = esContraentrega || tieneComprobanteSeleccionado();
+            var puedeEnviar = Boolean(metodo) && (esContraentrega || tieneComprobanteSeleccionado());
 
             if (submitBtn) {
                 submitBtn.disabled = !puedeEnviar;
@@ -458,7 +463,7 @@
         }
 
         function actualizarComprobantePorMetodo() {
-            var metodoSeleccionado = document.querySelector('input[name="metodo"]:checked');
+            var metodoSeleccionado = formPago.querySelector('input[name="metodo"]:checked');
             var metodo = metodoSeleccionado ? metodoSeleccionado.value : '';
             var esContraentrega = (metodo === 'contraentrega');
 
@@ -467,7 +472,6 @@
                 var radio = option.querySelector('input[type="radio"]');
                 var isChecked = radio ? radio.checked : false;
                 option.classList.toggle('is-selected', isChecked);
-                option.setAttribute('aria-pressed', isChecked ? 'true' : 'false');
             });
 
             if (userRol === 'admin') {
@@ -482,14 +486,14 @@
                     contraentregaAlert.classList.add('d-none');
                 }
                 if (comprobanteBadge) {
-                    comprobanteBadge.textContent = esContraentrega ? 'No requerido' : 'Obligatorio';
+                    comprobanteBadge.textContent = !metodo ? 'Elige un método' : (esContraentrega ? 'No requerido' : 'Obligatorio');
                     comprobanteBadge.className = esContraentrega
                         ? 'badge bg-secondary-subtle text-warning border border-warning border-opacity-25 fw-semibold'
                         : 'badge bg-danger-subtle text-danger border border-danger border-opacity-25 fw-semibold';
                 }
                 if (comprobanteInput) {
-                    comprobanteInput.disabled = esContraentrega;
-                    comprobanteInput.required = !esContraentrega;
+                    comprobanteInput.disabled = !metodo || esContraentrega;
+                    comprobanteInput.required = Boolean(metodo) && !esContraentrega;
                 }
                 actualizarEstadoBotonEnvio();
                 return;
@@ -515,7 +519,10 @@
             }
 
             if (comprobanteBadge) {
-                if (esContraentrega) {
+                if (!metodo) {
+                    comprobanteBadge.textContent = 'Elige un método';
+                    comprobanteBadge.className = 'badge bg-secondary-subtle fw-semibold';
+                } else if (esContraentrega) {
                     comprobanteBadge.textContent = 'No requerido';
                     comprobanteBadge.className = 'badge bg-secondary-subtle text-warning border border-warning border-opacity-25 fw-semibold';
                 } else {
@@ -525,15 +532,15 @@
             }
 
             if (transferenciaAlert) {
-                transferenciaAlert.classList.toggle('d-none', esContraentrega);
+                transferenciaAlert.classList.toggle('d-none', !metodo || esContraentrega);
             }
             if (contraentregaAlert) {
                 contraentregaAlert.classList.toggle('d-none', !esContraentrega);
             }
 
             if (comprobanteInput) {
-                comprobanteInput.disabled = esContraentrega;
-                comprobanteInput.required = !esContraentrega;
+                comprobanteInput.disabled = !metodo || esContraentrega;
+                comprobanteInput.required = Boolean(metodo) && !esContraentrega;
                 comprobanteInput.classList.remove('is-invalid', 'is-valid');
                 if (esContraentrega) {
                     comprobanteInput.value = '';
@@ -550,44 +557,8 @@
             actualizarEstadoBotonEnvio();
         }
 
-        paymentOptions.forEach(function(card) {
-            card.addEventListener('click', function(e) {
-                if (e.target && e.target.closest('input[type="radio"]')) {
-                    return;
-                }
-                var radio = card.querySelector('input[type="radio"]');
-                if (!radio) return;
-                metodoRadios.forEach(function(item) {
-                    item.checked = false;
-                });
-                radio.checked = true;
-                radio.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-
-            card.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    var radio = card.querySelector('input[type="radio"]');
-                    if (!radio) return;
-                    metodoRadios.forEach(function(item) {
-                        item.checked = false;
-                    });
-                    radio.checked = true;
-                    radio.dispatchEvent(new Event('change', { bubbles: true }));
-                }
-            });
-        });
-
         metodoRadios.forEach(function(radio) {
-            radio.addEventListener('change', function() {
-                paymentOptions.forEach(function(option) {
-                    var optRadio = option.querySelector('input[type="radio"]');
-                    var isSelected = !!(optRadio && optRadio.checked);
-                    option.classList.toggle('is-selected', isSelected);
-                    option.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-                });
-                actualizarComprobantePorMetodo();
-            });
+            radio.addEventListener('change', actualizarComprobantePorMetodo);
         });
 
         // Botón copiar cuenta
@@ -661,7 +632,7 @@
         }
 
         formPago.addEventListener('submit', function(e) {
-            var metodoSeleccionado = document.querySelector('input[name="metodo"]:checked');
+            var metodoSeleccionado = formPago.querySelector('input[name="metodo"]:checked');
             var metodo = metodoSeleccionado ? metodoSeleccionado.value : '';
             if (metodo !== 'contraentrega' && !tieneComprobanteSeleccionado()) {
                 e.preventDefault();
@@ -694,11 +665,8 @@
     });
 
     if (window.AppPageLifecycle && typeof window.AppPageLifecycle.onPageLoad === 'function') {
-        window.AppPageLifecycle.onPageLoad(initPaymentOptions);
-    }
-    document.addEventListener('app:page-loaded', initPaymentOptions);
-
-    if (document.readyState === 'loading') {
+        window.AppPageLifecycle.onPageLoad(initPaymentOptions, { once: true });
+    } else if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initPaymentOptions);
     } else {
         initPaymentOptions();

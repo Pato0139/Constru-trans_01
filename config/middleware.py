@@ -1,8 +1,9 @@
 import logging
 from urllib.parse import urlsplit
 
+from django.contrib.auth import logout
 from django.http import HttpResponseForbidden
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import Resolver404, resolve
 
 from config.db_preference import (
@@ -299,6 +300,10 @@ class RoleNamespaceMiddleware:
 
             app_name = (match.app_name or match.namespace or "") if match else ""
             url_name = match.url_name if match else None
+            es_panel_de_rol = (app_name, url_name) in {
+                ("usuarios", "panel_conductor"),
+                ("clientes", "panel_cliente"),
+            }
             perms_extra = _URLNAMES_BY_ROLE_EXTRA.get(app_name, {})
             allowed_roles_url = perms_extra.get(url_name)
             if not allowed_roles_url and app_name == "usuarios":
@@ -314,6 +319,7 @@ class RoleNamespaceMiddleware:
                     request,
                     ip,
                     user_role,
+                    cerrar_sesion=es_panel_de_rol,
                     detalle={
                         "causa": "namespace_restringido",
                         "namespace": namespace,
@@ -353,6 +359,7 @@ class RoleNamespaceMiddleware:
                         request,
                         ip,
                         user_role,
+                        cerrar_sesion=es_panel_de_rol,
                         detalle={
                             "causa": "url_restringida",
                             "app_name": app_name,
@@ -371,7 +378,7 @@ class RoleNamespaceMiddleware:
         return self.get_response(request)
 
     @staticmethod
-    def _violacion(request, ip, user_role, detalle):
+    def _violacion(request, ip, user_role, detalle, *, cerrar_sesion=False):
         try:
             registrar_warning(ip)
         except Exception:
@@ -398,7 +405,7 @@ class RoleNamespaceMiddleware:
         except Exception:
             pass
         try:
-            return _respuesta_no_autorizada(
+            response = _respuesta_no_autorizada(
                 request,
                 detalles={
                     "rol_usuario": user_role,
@@ -409,9 +416,19 @@ class RoleNamespaceMiddleware:
             logger.error(
                 "_respuesta_no_autorizada no renderizó (¿template no encontrado?): %s", exc
             )
-            return HttpResponseForbidden(
+            response = HttpResponseForbidden(
                 "Acceso no autorizado. Intento registrado en el sistema de seguridad."
             )
+
+        if cerrar_sesion:
+            try:
+                logout(request)
+            except Exception:
+                logger.exception("No se pudo cerrar la sesión tras un acceso a un panel restringido.")
+                return response
+            if response.get("X-IP-Blocked") != "1":
+                return redirect("usuarios:login")
+        return response
 
 
 class DatabasePreferenceMiddleware:
@@ -543,6 +560,5 @@ class SessionVersionMiddleware:
         if user and user.is_authenticated:
             session_ver = request.session.get("session_version", 0)
             if hasattr(user, "session_version") and session_ver != user.session_version:
-                from django.contrib.auth import logout
                 logout(request)
         return response

@@ -19,6 +19,7 @@ from apps.catalogo.models import Catalogo, Stock, UnidadMedida
 from apps.catalogo.models import MaterialConstruccion as Material
 from apps.pagos.models import Pago
 from apps.pedidos.models import DetallePedido, Pedido
+from apps.pedidos.utils import revertir_stock_pedido
 from apps.usuarios.models import Usuario
 from apps.usuarios.utils import contiene_solo_numeros
 from config.db_preference import debe_usar_bd_remota
@@ -666,6 +667,7 @@ def crear_pedido(request):
                     direccion_origen="Bodega Central",
                     direccion_destino=direccion,
                     estado="pendiente",
+                    stock_reservado=False,
                     fecha_entrega_programada=fecha_entrega if fecha_entrega else None,
                 )
 
@@ -705,9 +707,6 @@ def crear_pedido(request):
                         cantidad=cantidad,
                         precio_unitario=precio_unitario,
                     )
-
-                    stock_obj.cantidad_actual = F("cantidad_actual") - cantidad
-                    stock_obj.save(using=db_alias)
 
                 nuevo_pedido.calcular_total(using=db_alias)
                 if nuevo_pedido.total < MONTO_MINIMO_PEDIDO:
@@ -929,7 +928,11 @@ def editar_pedido(request, id):
                     )
                     return redirect("clientes:mis_pedidos")
 
-                for detalle in pedido.detalles.using(db_alias).all():
+                detalles_reservados = (
+                    pedido.detalles.using(db_alias).order_by("material_id")
+                    if pedido.stock_reservado else ()
+                )
+                for detalle in detalles_reservados:
                     try:
                         stock_obj = select_for_update_if_supported(
                             Stock.objects.using(db_alias),
@@ -967,8 +970,9 @@ def editar_pedido(request, id):
                         precio_unitario=material.precio,
                     )
 
-                    stock_obj.cantidad_actual = F("cantidad_actual") - cantidad
-                    stock_obj.save(using=db_alias)
+                    if pedido.stock_reservado:
+                        stock_obj.cantidad_actual = F("cantidad_actual") - cantidad
+                        stock_obj.save(using=db_alias)
                     total_general += material.precio * cantidad
 
                 pedido.direccion_destino = direccion
@@ -998,6 +1002,8 @@ def editar_pedido(request, id):
                     )
                     pago.monto = pedido.total
                     if pago.metodo != Pago.METODO_CONTRAENTREGA:
+                        actor = usuario_remoto if db_alias == "remota" else usuario
+                        revertir_stock_pedido(pedido, actor, "Cambio de importe", using=db_alias)
                         # El comprobante anterior ya no representa el nuevo total.
                         pago.comprobante = None
                         pago.estado = Pago.PENDIENTE
@@ -1138,7 +1144,7 @@ def cancelar_pedido(request, id):
 
         messages.warning(
             request,
-            f"Pedido #{pedido.codigo_pedido} ha sido cancelado y el stock ha sido devuelto.",
+            f"Pedido #{pedido.codigo_pedido} ha sido cancelado.",
         )
     except Exception:
         logger.exception("Error al cancelar el pedido %s", id)
