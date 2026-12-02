@@ -120,7 +120,7 @@ def as_list(value):
     return list(value)
 
 
-DEBUG = env("DEBUG", default=True)
+DEBUG = env("DEBUG", default=False)
 ALLOWED_HOSTS = as_list(env("ALLOWED_HOSTS", default=DEFAULT_LOCAL_HOSTS))
 if not ALLOWED_HOSTS:
     ALLOWED_HOSTS = DEFAULT_LOCAL_HOSTS

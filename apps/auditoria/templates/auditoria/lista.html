@@ -147,6 +147,15 @@
         box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25) !important;
     }
 
+    .auditoria-filter-btn {
+        white-space: nowrap !important;
+        min-width: 105px !important;
+    }
+
+    .auditoria-table-full {
+        width: 100% !important;
+    }
+
     /* Separación adecuada entre la barra de controles (Mostrar 10 / Buscar) y la cabecera de la tabla */
     .dt-controls-header {
         margin-bottom: 0 !important;
@@ -300,14 +309,14 @@
                 </div>
                 <div class="col-12 col-sm-12 col-md-6 col-xl-auto d-flex gap-2 align-items-end pt-1">
                     <button type="submit"
-                        class="btn btn-sm btn-primary px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center text-nowrap"
-                        style="white-space: nowrap !important; min-width: 105px !important;" aria-label="Filtrar"
+                        class="btn btn-sm btn-primary px-3 py-2 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center text-nowrap auditoria-filter-btn"
+                        aria-label="Filtrar"
                         title="Aplicar filtros">
                         <i class="bi bi-funnel-fill me-1"></i>Filtrar
                     </button>
                     <a href="{% url 'auditoria:lista_historial' %}"
-                        class="btn btn-sm btn-outline-secondary px-3 py-2 fw-bold d-inline-flex align-items-center justify-content-center text-nowrap"
-                        style="white-space: nowrap !important; min-width: 105px !important;" title="Limpiar filtros">
+                        class="btn btn-sm btn-outline-secondary px-3 py-2 fw-bold d-inline-flex align-items-center justify-content-center text-nowrap auditoria-filter-btn"
+                        title="Limpiar filtros">
                         <i class="bi bi-arrow-counterclockwise me-1"></i>Limpiar
                     </a>
                 </div>
@@ -319,8 +328,7 @@
     <div class="card auditoria-table-card shadow-sm">
         <div class="card-body p-0">
             <div class="table-responsive w-100">
-                <table class="table table-hover mb-0 w-100 no-datatable" id="tabla-historial"
-                    style="width: 100% !important;">
+                <table class="table table-hover mb-0 w-100 no-datatable auditoria-table-full" id="tabla-historial">
                     <thead>
                         <tr>
                             <th class="text-nowrap col-id">ID</th>

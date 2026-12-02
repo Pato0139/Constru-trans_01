@@ -9,6 +9,8 @@ for file in ROOT.rglob("*.html"):
     if (
         ".git" in file.parts
         or "venv" in file.parts
+        or ".venv" in file.parts
+        or "site-packages" in file.parts
         or "__pycache__" in file.parts
         or file.name == "reporte_rubrica.html"
     ):

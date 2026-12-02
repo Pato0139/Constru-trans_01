@@ -1,7 +1,19 @@
 import json
 import logging
+import re
 import tempfile
 from pathlib import Path
+
+_SQL_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _safe_identifier(connection, name: str, allowed_set=None) -> str:
+    """Valida que un identificador SQL provenga del esquema conocido y lo escapa con quote_name."""
+    if not isinstance(name, str) or not _SQL_IDENT_RE.match(name):
+        raise ValueError(f"Identificador SQL inválido: {name!r}")
+    if allowed_set is not None and name not in allowed_set:
+        raise ValueError(f"Identificador SQL fuera de la lista permitida: {name!r}")
+    return connection.ops.quote_name(name)
 
 from django.apps import apps
 from django.conf import settings
@@ -245,9 +257,14 @@ class Command(BaseCommand):
             permission_model._meta.db_table,
             content_type_model._meta.db_table,
         ]
-        with connections["local"].cursor() as cursor:
+        connection = connections["local"]
+        valid_tables = set(connection.introspection.table_names())
+        with connection.cursor() as cursor:
             for table in dict.fromkeys(tables_to_clear):
-                cursor.execute(f'DELETE FROM "{table}"')
+                if table not in valid_tables:
+                    continue
+                safe_tbl = _safe_identifier(connection, table, valid_tables)
+                cursor.execute("DELETE FROM " + safe_tbl)
 
     @staticmethod
     def _repair_empty_migration_history():
@@ -278,7 +295,7 @@ class Command(BaseCommand):
         if connection.vendor != "sqlite":
             return
 
-        qn = connection.ops.quote_name
+        valid_tables = set(connection.introspection.table_names())
         nulled = 0
         deleted = 0
 
@@ -297,15 +314,18 @@ class Command(BaseCommand):
                     cols_to_null = {}
 
                     for table, rowid, _parent, fkid in violations:
+                        if table not in valid_tables:
+                            continue
+                        safe_tbl = _safe_identifier(connection, table, valid_tables)
                         if table not in fk_cols_cache:
-                            cursor.execute(f"PRAGMA foreign_key_list({qn(table)})")
+                            cursor.execute("PRAGMA foreign_key_list(" + safe_tbl + ")")
                             fk_map = {}
                             for row in cursor.fetchall():
                                 # (id, seq, table, from, to, on_update, on_delete, match)
                                 fk_map.setdefault(row[0], []).append(row[3])
                             fk_cols_cache[table] = fk_map
 
-                            cursor.execute(f"PRAGMA table_info({qn(table)})")
+                            cursor.execute("PRAGMA table_info(" + safe_tbl + ")")
                             # (cid, name, type, notnull, dflt_value, pk)
                             notnull_cache[table] = {
                                 info[1]: bool(info[3]) for info in cursor.fetchall()
@@ -320,19 +340,18 @@ class Command(BaseCommand):
                             rows_to_delete.setdefault(table, set()).add(rowid)
 
                     for (table, col), rowids in cols_to_null.items():
+                        safe_tbl = _safe_identifier(connection, table, valid_tables)
+                        safe_col = _safe_identifier(connection, col, set(notnull_cache.get(table, {}).keys()))
                         placeholders = ",".join("%s" for _ in rowids)
-                        cursor.execute(
-                            f"UPDATE {qn(table)} SET {qn(col)} = NULL WHERE rowid IN ({placeholders})",
-                            list(rowids),
-                        )
+                        sql = "UPDATE " + safe_tbl + " SET " + safe_col + " = NULL WHERE rowid IN (" + placeholders + ")"
+                        cursor.execute(sql, list(rowids))
                         nulled += cursor.rowcount
 
                     for table, rowids in rows_to_delete.items():
+                        safe_tbl = _safe_identifier(connection, table, valid_tables)
                         placeholders = ",".join("%s" for _ in rowids)
-                        cursor.execute(
-                            f"DELETE FROM {qn(table)} WHERE rowid IN ({placeholders})",
-                            list(rowids),
-                        )
+                        sql = "DELETE FROM " + safe_tbl + " WHERE rowid IN (" + placeholders + ")"
+                        cursor.execute(sql, list(rowids))
                         deleted += cursor.rowcount
         finally:
             if disabled:
