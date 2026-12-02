@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 #  CONSTRU-TRANS - Instalador para Windows (PowerShell)
 #  Uso:  .\setup\setup_windows.ps1 [-Dev] [-Seed] [-ResetDb]
 #  Configura el entorno virtual, instala dependencias y prepara la base de datos.
@@ -229,20 +229,23 @@ if ($ResetDb -and (Test-Path $sqlite)) {
     Write-Warn "Base anterior apartada en: $(Split-Path -Leaf $respaldo)"
 }
 
-$envDatabaseUrlPrevio = $env:DATABASE_URL
+$envOfflinePrevio = $env:OFFLINE_MODE
+$envCeladorPrevio = $env:DISABLE_CELADOR_AUTO
 try {
-    $env:DATABASE_URL = ""
+    # En PowerShell, asignar "" a $env:DATABASE_URL elimina la variable y .env la recarga.
+    # OFFLINE_MODE=1 garantiza que el paso local no toque Neon ni se quede colgado en red.
+    $env:OFFLINE_MODE = "1"
+    $env:DISABLE_CELADOR_AUTO = "1"
 
     Write-Host "[INFO] Verificando la configuracion de Django..." -ForegroundColor Gray
     & $venvPython manage.py check
     if ($LASTEXITCODE -ne 0) { Write-Err "La configuracion de Django no es valida."; exit 1 }
     Write-Ok "Configuracion correcta"
 
-    Write-Host "[INFO] Aplicando migraciones..." -ForegroundColor Gray
-    $salida = & $venvPython manage.py migrate --noinput 2>&1
-    & $venvPython manage.py migrate --database=local --noinput 2>&1 | Out-Null
+    Write-Host "[INFO] Aplicando migraciones locales (SQLite)..." -ForegroundColor Gray
+    $salida = & $venvPython manage.py migrate --database=default --noinput 2>&1
     if ($LASTEXITCODE -ne 0) {
-        $salida | Select-Object -Last 4 | ForEach-Object { Write-Host $_ -ForegroundColor Gray }
+        $salida | Select-Object -Last 6 | ForEach-Object { Write-Host $_ -ForegroundColor Gray }
         if (($salida -join " ") -match "already exists") {
             Write-Warn "La base local quedo a medias entre dos versiones del esquema."
             Write-Warn "Solucion:  .\setup\setup_windows.ps1 -ResetDb"
@@ -263,14 +266,20 @@ try {
         Write-Ok "Base de datos local lista"
     }
 } finally {
-    if ($null -eq $envDatabaseUrlPrevio) { Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue }
-    else { $env:DATABASE_URL = $envDatabaseUrlPrevio }
+    if ($null -eq $envOfflinePrevio) { Remove-Item Env:OFFLINE_MODE -ErrorAction SilentlyContinue }
+    else { $env:OFFLINE_MODE = $envOfflinePrevio }
+    if ($null -eq $envCeladorPrevio) { Remove-Item Env:DISABLE_CELADOR_AUTO -ErrorAction SilentlyContinue }
+    else { $env:DISABLE_CELADOR_AUTO = $envCeladorPrevio }
 }
 
 if ($contenido -match '^\s*DATABASE_URL=.+') {
-    Write-Host "[INFO] DATABASE_URL definida: se aplicaran tambien las migraciones remotas." -ForegroundColor Gray
-    & $venvPython manage.py migrate --database=remota --noinput 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { Write-Ok "Base remota actualizada" } else { Write-Warn "No se pudo migrar la base remota; el trabajo local continua normal." }
+    Write-Host "[INFO] DATABASE_URL definida: verificando migraciones remotas (Neon)..." -ForegroundColor Gray
+    $env:DISABLE_CELADOR_AUTO = "1"
+    & $venvPython manage.py migrate --database=remota --noinput --verbosity=1
+    $remCode = $LASTEXITCODE
+    if ($null -eq $envCeladorPrevio) { Remove-Item Env:DISABLE_CELADOR_AUTO -ErrorAction SilentlyContinue }
+    else { $env:DISABLE_CELADOR_AUTO = $envCeladorPrevio }
+    if ($remCode -eq 0) { Write-Ok "Base remota actualizada" } else { Write-Warn "No se pudo migrar la base remota; el trabajo local continua normal." }
 }
 
 # ---------- [5/6] DATOS DE PRUEBA ---------------------------
