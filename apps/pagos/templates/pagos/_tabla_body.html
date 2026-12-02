@@ -12,6 +12,7 @@
     </td>
     <td data-label="Monto">${{ pago.monto|floatformat:0|intcomma }}</td>
     <td data-label="Método">{{ pago.get_metodo_display }}</td>
+    <td data-label="Fecha">{{ pago.fecha_registro|date:"d/m/Y h:i A" }}</td>
     <td data-label="Estado">
         {% if pago.estado == 'aprobado' %}
         <span class="badge bg-success-subtle text-success">Aprobado</span>
@@ -29,7 +30,6 @@
         <span class="badge bg-warning-subtle text-warning">Pendiente de revisión</span>
         {% endif %}
     </td>
-    <td data-label="Fecha">{{ pago.fecha_registro|date:"d/m/Y h:i A" }}</td>
     <td data-label="Acciones">
         <div class="d-flex gap-1 flex-wrap">
             <a href="{% url 'pagos:detalle_pago' pago.pk %}" class="btn-action btn-action--view" aria-label="Ver detalle del pago" data-tooltip="Ver detalle del pago" title="Ver Detalle">

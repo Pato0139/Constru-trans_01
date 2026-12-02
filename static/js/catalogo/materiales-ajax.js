@@ -4,7 +4,6 @@
 
 window.AppPageLifecycle.onPageLoad(function () {
     const form = document.querySelector('.standard-filter-bar form');
-    const materialInput = form?.querySelector('[name="material"]');
     const clearBtn = form?.querySelector('.filter-clear-btn');
     const tableEl = document.getElementById('tablaMateriales');
 
@@ -116,9 +115,7 @@ window.AppPageLifecycle.onPageLoad(function () {
         if (count) count.textContent = `${page.recordsDisplay} registros`;
     });
 
-    let pendingReload;
     function applyFilters() {
-        clearTimeout(pendingReload);
         if (!form.reportValidity()) return;
         const nuevosFiltros = valores();
         const maximo = Number(nuevosFiltros.precio_max);
@@ -137,12 +134,6 @@ window.AppPageLifecycle.onPageLoad(function () {
         event.preventDefault();
         applyFilters();
     });
-    materialInput?.addEventListener('input', function () {
-        clearTimeout(pendingReload);
-        pendingReload = setTimeout(applyFilters, 300);
-    });
-    campos.filter(campo => campo.matches('select, input[type="number"]'))
-        .forEach(campo => campo.addEventListener('change', applyFilters));
 
     clearBtn?.addEventListener('click', function (event) {
         event.preventDefault();

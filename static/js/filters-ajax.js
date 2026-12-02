@@ -39,9 +39,7 @@
     function isAjaxRequest(form) {
         if (!form || form.dataset.noAjaxFilter === 'true') return false;
         if (_isManagedByMaterialesAjax(form)) return false;
-        const ajaxFlag = form.dataset.ajaxFilterForm;
-        if (ajaxFlag === 'true' || ajaxFlag === '1') return true;
-        return Boolean(findTargetTbody(form));
+        return form.dataset.ajaxFilterForm === 'true' || Boolean(form.dataset.tbodyId);
     }
 
     function _replaceTbodySafe(tbody, newInnerHtml) {
@@ -185,18 +183,16 @@
 
     function bindStandardAutoFilter(form) {
         if (!form || form.dataset.autoBindDone === '1') return;
-        if (_isManagedByMaterialesAjax(form)) return;
+        if (!isAjaxRequest(form)) return;
         form.dataset.autoBindDone = '1';
 
-        const useAjax = isAjaxRequest(form);
         const tbody = findTargetTbody(form);
-        const DEBOUNCE_MS = 320;
-
-        let timer = null;
+        if (!tbody) return;
         let currentQueryString = window.location.search || '';
         let abortController = null;
-
-        const fields = form.querySelectorAll('input.filter-input, select.filter-select, input[name="q"], select[name]');
+        const fields = Array.from(form.elements).filter(field =>
+            field.name && field.matches(FILTER_CONTROLS)
+        );
 
         function buildUrl() {
             const formData = new FormData(form);
@@ -223,16 +219,18 @@
             }
         }
 
-        async function applyAjaxFilter() {
-            if (timer) { clearTimeout(timer); timer = null; }
+        async function applyAjaxFilter(updateHistory = true) {
             const { full, qs } = buildUrl();
-            if (qs === currentQueryString) return;
-            currentQueryString = qs;
+            if (updateHistory && qs === currentQueryString) {
+                abortController?.abort();
+                return;
+            }
 
             const savedFocus = saveFocus();
 
             if (abortController) abortController.abort();
-            abortController = new AbortController();
+            const request = new AbortController();
+            abortController = request;
 
             if (tbody) {
                 tbody.style.opacity = '0.45';
@@ -244,10 +242,11 @@
                     method: 'GET',
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
                     credentials: 'same-origin',
-                    signal: abortController.signal,
+                    signal: request.signal,
                 });
                 if (!res.ok) throw new Error('Status ' + res.status);
                 const html = await res.text();
+                if (request.signal.aborted) return;
                 if (tbody) {
                     if (typeof global.cleanupOrphanTooltips === 'function') {
                         global.cleanupOrphanTooltips();
@@ -280,10 +279,8 @@
                         _replaceTbodySafe(tbody, html);
                     }
                 }
-                const currentSearch = window.location.search || '';
-                if (qs === currentSearch) {
-                    history.replaceState(null, '', full);
-                } else {
+                currentQueryString = qs;
+                if (updateHistory && qs !== window.location.search) {
                     history.pushState(null, '', full);
                 }
                 reinjectTooltips();
@@ -298,80 +295,35 @@
                     return;
                 }
             } finally {
-                if (tbody) tbody.style.opacity = '';
-                restoreFocus(savedFocus, form);
-            }
-        }
-
-        function submitFullPage() {
-            if (timer) { clearTimeout(timer); timer = null; }
-            const { qs } = buildUrl();
-            if (qs === currentQueryString) return;
-            currentQueryString = qs;
-            if (form.requestSubmit) form.requestSubmit(); else form.submit();
-        }
-
-        function scheduleApply() {
-            if (timer) clearTimeout(timer);
-            timer = setTimeout(useAjax ? applyAjaxFilter : submitFullPage, DEBOUNCE_MS);
-        }
-
-        function immediateApply() {
-            useAjax ? applyAjaxFilter() : submitFullPage();
-        }
-
-        fields.forEach((field) => {
-            const tag = field.tagName;
-            if (tag === 'SELECT') {
-                field.addEventListener('change', immediateApply);
-            } else if (tag === 'INPUT') {
-                const type = (field.type || 'text').toLowerCase();
-                if (type === 'date' || type === 'number') {
-                    field.addEventListener('change', immediateApply);
+                if (abortController === request) {
+                    abortController = null;
+                    tbody.style.opacity = '';
+                    restoreFocus(savedFocus, form);
                 }
-                field.addEventListener('input', scheduleApply);
             }
-        });
-
-        form.addEventListener('submit', function (e) {
-            if (useAjax) {
-                e.preventDefault();
-                applyAjaxFilter();
-            }
-        });
-
-        // Interceptar botón "Limpiar filtros" para limpiar y recargar solo la tabla sin refrescar toda la página
-        const clearLink =
-            form.querySelector('.filter-clear-btn, .ct-clear-btn') ||
-            (form.closest('.filter-bar-card') && form.closest('.filter-bar-card').querySelector('a.filter-clear-btn, a.ct-clear-btn'));
-        if (clearLink && useAjax && clearLink.tagName === 'A') {
-            clearLink.addEventListener('click', function (e) {
-                e.preventDefault();
-                fields.forEach(function (field) {
-                    if (field.tagName === 'SELECT' || field.tagName === 'INPUT') {
-                        field.value = '';
-                        if (field.tagName === 'SELECT') {
-                            field.dispatchEvent(new Event('change', { bubbles: false }));
-                        }
-                    }
-                });
-                _updateClearBtnState(form, clearLink);
-                applyAjaxFilter();
-            });
         }
+
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            applyAjaxFilter();
+        });
+
+        const clearLink = form.querySelector('.filter-clear-btn, .ct-clear-btn');
+        clearLink?.addEventListener('click', function (event) {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            resetFilterFields(fields);
+            applyAjaxFilter();
+        });
 
         global.addEventListener('popstate', function () {
             if (!form.isConnected) return;
-            currentQueryString = window.location.search || '';
-            const sp = new URLSearchParams(window.location.search);
-            fields.forEach((field) => {
-                const name = field.name;
-                if (!name) return;
-                const val = sp.get(name);
-                if (val !== null) field.value = val;
-                else if (field.tagName === 'SELECT' || field.tagName === 'INPUT') field.value = '';
+            const params = new URLSearchParams(window.location.search);
+            fields.forEach(field => {
+                field.value = params.get(field.name) || '';
+                field.dispatchEvent(new Event('change'));
             });
-            if (useAjax) applyAjaxFilter(); else submitFullPage();
+            applyAjaxFilter(false);
         });
     }
 
@@ -546,47 +498,120 @@
         }, true);
     }
 
-    function enhanceFilterBar(card) {
-        if (!card || card.dataset.ctFilterEnhanced === '1') return;
-        const form = card.querySelector('form') || card;
-        const controls = Array.from(
-            form.querySelectorAll('input[type="text"], input[type="search"], input[type="date"], input[type="number"], select')
-        ).filter(function (el) {
-            return !el.classList.contains('d-none') && (el.offsetParent !== null || Boolean(el.closest('.tab-pane')));
+    const FILTER_CONTROLS = 'input:not([type]), input[type="text"], input[type="search"], input[type="date"], input[type="month"], input[type="number"], select';
+    const FILTER_CARDS = '.filter-bar-card, .filter-card-container, [data-filter-panel]';
+    const FIELD_LABELS = {
+        q: 'Búsqueda', id_pedido: 'Código de pedido', email: 'Correo electrónico',
+        estado: 'Estado', rol: 'Rol', metodo: 'Método de pago', stock: 'Stock',
+        precio_min: 'Mínimo', precio_max: 'Máximo', categoria: 'Categoría', fecha: 'Fecha',
+        fecha_inicio: 'Desde', fecha_fin: 'Hasta', desde: 'Desde', hasta: 'Hasta',
+        tipo: 'Tipo', anio: 'Año', mes: 'Mes', modulo: 'Módulo', accion: 'Acción',
+    };
+    let nextFilterId = 0;
+
+    function resetFilterFields(fields) {
+        fields.forEach(field => {
+            field.value = '';
+            field.dispatchEvent(new Event('change'));
         });
+    }
+
+    function createFilterField(field) {
+        const label = field.labels?.[0] || field.parentElement.querySelector('label');
+        const priceLabel = ['precio_min', 'precio_max'].includes(field.name) && FIELD_LABELS[field.name];
+        const labelText = priceLabel || field.dataset.filterLabel || label?.textContent.trim() ||
+            FIELD_LABELS[field.name] || field.placeholder ||
+            field.getAttribute('aria-label') || field.name || 'Búsqueda';
+        if (!field.id) field.id = 'ct-filter-' + ++nextFilterId;
+        const item = document.createElement('div');
+        item.className = 'ct-filter-field';
+        const caption = document.createElement('label');
+        caption.className = 'ct-filter-caption';
+        caption.htmlFor = field.id;
+        caption.textContent = labelText.replace(/\.{2,}$|…$/, '');
+        item.appendChild(caption);
+
+        const wrap = document.createElement('div');
+        wrap.className = 'ct-field-box';
+        const icon = document.createElement('i');
+        icon.className = 'bi ' + _inferFieldMeta(field).icon + ' ct-field-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        wrap.append(icon, field);
+        item.appendChild(wrap);
+        return item;
+    }
+
+    function formatAction(button, label, icon) {
+        button.classList.add('btn', 'ct-filter-button');
+        button.setAttribute('aria-label', label);
+        const glyph = document.createElement('i');
+        glyph.className = 'bi ' + icon;
+        glyph.setAttribute('aria-hidden', 'true');
+        const caption = document.createElement('span');
+        caption.textContent = label;
+        button.replaceChildren(glyph, caption);
+    }
+
+    function enhanceFilterBar(card) {
+        if (card.dataset.ctFilterEnhanced === '1') return;
+        const form = card.matches('form') ? card : card.querySelector('form') || card;
+        const controls = Array.from(form.querySelectorAll(FILTER_CONTROLS)).filter(field =>
+            !field.closest('.d-none, [hidden]')
+        );
         if (!controls.length) return;
+
+        const isForm = form.matches('form');
+        const primary = controls.find(field => field.name === 'q') ||
+            controls.find(field => field.matches('input:not([type]), input[type="text"], input[type="search"]'));
+        const oldChildren = Array.from(form.children).filter(child => !child.matches('input[type="hidden"]'));
+        const grid = document.createElement('div');
+        grid.className = 'ct-filter-grid';
+        grid.classList.toggle('ct-filter-grid--single', controls.length === 1);
+        const groups = [
+            { label: 'Precio', names: ['precio_min', 'precio_max'] },
+            { label: 'Rango de fechas', names: ['fecha_inicio', 'fecha_fin'] },
+            { label: 'Rango de fechas', names: ['desde', 'hasta'] },
+        ].filter(group => group.names.every(name => controls.some(field => field.name === name)));
+        grid.classList.toggle('ct-filter-grid--price', groups.some(group => group.names[0] === 'precio_min'));
+
+        let applyBtn = form.querySelector('button[type="submit"], button[data-filter-apply]');
+        if (!applyBtn) {
+            applyBtn = document.createElement('button');
+            applyBtn.type = isForm ? 'submit' : 'button';
+        }
+
+        let clearBtn = form.querySelector(
+            '.filter-clear-btn, .ct-clear-btn, [id^="clear-filters"], [id^="btn-limpiar"], [title^="Limpiar"]'
+        );
+        if (!clearBtn) {
+            clearBtn = document.createElement(isForm ? 'a' : 'button');
+            if (isForm) clearBtn.href = form.getAttribute('action') || window.location.pathname;
+            else clearBtn.type = 'button';
+        }
 
         card.dataset.ctFilterEnhanced = '1';
         card.classList.add('ct-filter-enhanced');
-
-        // Ocultar etiquetas legadas "FILTROS:" dentro de col-auto
-        card.querySelectorAll('.col-auto').forEach(function (col) {
-            if (col.querySelector('.bi-funnel, .bi-funnel-fill') && !col.querySelector('input, select, button, a')) {
-                col.classList.add('ct-legacy-label');
-            }
-        });
-
-        // 1. Envolver cada control con un ícono discreto, sin etiquetas que repitan el placeholder.
+        form.classList.add('ct-filter-form');
+        const groupedFields = new Map();
         controls.forEach(function (el) {
-            if (el.closest('.ct-field-box')) return;
-            const ig = el.closest('.input-group');
-            if (ig) {
-                ig.querySelectorAll('.input-group-text').forEach(function (addon) {
-                    addon.classList.add('d-none');
-                });
-                ig.classList.remove('input-group', 'input-group-sm');
+            const field = createFilterField(el);
+            const wrap = field.querySelector('.ct-field-box');
+            if (el === primary) field.classList.add('ct-filter-primary');
+            const group = groups.find(item => item.names.includes(el.name));
+            if (group) {
+                if (!groupedFields.has(group)) {
+                    const fieldset = document.createElement('fieldset');
+                    fieldset.className = 'ct-filter-group';
+                    const legend = document.createElement('legend');
+                    legend.textContent = group.label;
+                    fieldset.appendChild(legend);
+                    grid.appendChild(fieldset);
+                    groupedFields.set(group, fieldset);
+                }
+                groupedFields.get(group).appendChild(field);
+            } else {
+                grid.appendChild(field);
             }
-            const meta = _inferFieldMeta(el);
-            const wrap = document.createElement('div');
-            wrap.className = 'ct-field-box';
-
-            const ico = document.createElement('i');
-            ico.className = 'bi ' + meta.icon + ' ct-field-icon';
-            ico.setAttribute('aria-hidden', 'true');
-
-            el.parentNode.insertBefore(wrap, el);
-            wrap.appendChild(ico);
-            wrap.appendChild(el);
 
             if (el.tagName === 'SELECT' && (el.name || el.id || '').toLowerCase().includes('estado')) {
                 const statusDot = document.createElement('span');
@@ -612,41 +637,66 @@
                 el.addEventListener('change', syncStatusStyle);
                 syncStatusStyle();
             }
-            _attachInputSanitizer(el);
+            if (card.matches('.filter-bar-card, .filter-card-container') && !card.matches('form')) {
+                _attachInputSanitizer(el);
+            }
         });
 
-        // 2. Mejorar botón limpiar filtros (enlaces o botones #clear-filters*)
-        const clearBtn =
-            card.querySelector('.filter-clear-btn') ||
-            card.querySelector('button[id^="clear-filters"]') ||
-            card.querySelector('a[title*="Limpiar"], a[aria-label*="Limpiar"], button[title*="Limpiar"]');
-        if (clearBtn) {
-            clearBtn.classList.add('ct-clear-btn');
-            if (!clearBtn.textContent.trim() || clearBtn.textContent.trim().toLowerCase() === 'limpiar') {
-                clearBtn.innerHTML = '<i class="bi bi-eraser"></i><span>Limpiar filtros</span>';
-            }
-            _updateClearBtnState(form, clearBtn);
-            controls.forEach(function (el) {
-                el.addEventListener('input', function () { _updateClearBtnState(form, clearBtn); });
-                el.addEventListener('change', function () { _updateClearBtnState(form, clearBtn); });
-            });
-        }
+        const actions = document.createElement('div');
+        actions.className = 'ct-filter-actions';
+        clearBtn.classList.add('filter-clear-btn', 'ct-clear-btn');
+        formatAction(clearBtn, 'Limpiar filtros', 'bi-eraser');
+        formatAction(applyBtn, card.dataset.filterApplyLabel || 'Aplicar filtros', 'bi-funnel');
+        applyBtn.classList.add('ct-filter-button--apply');
+        actions.append(clearBtn, applyBtn);
+        oldChildren.forEach(child => {
+            if (child.parentElement === form) child.remove();
+        });
+        form.append(grid, actions);
 
-        // 3. El filtro desplegable es la única fuente de selección de estado.
-        if (card.previousElementSibling && card.previousElementSibling.classList.contains('ct-quick-filters')) {
-            card.previousElementSibling.remove();
+        const syncClear = () => _updateClearBtnState(form, clearBtn);
+        controls.forEach(field => {
+            field.addEventListener('input', syncClear);
+            field.addEventListener('change', syncClear);
+        });
+        syncClear();
+
+        if (!isForm) {
+            const container = card.closest('.tab-pane') || document;
+            const table = card.dataset.filterTable
+                ? document.getElementById(card.dataset.filterTable)
+                : container.querySelector('table');
+            const searchable = controls.filter(field => field.dataset.filterColumn !== undefined);
+            const apply = () => {
+                if (!table || !global.$?.fn?.dataTable?.isDataTable(table)) return;
+                const dataTable = global.$(table).DataTable();
+                searchable.forEach(field => {
+                    dataTable.column(Number(field.dataset.filterColumn)).search(field.value);
+                });
+                dataTable.draw();
+            };
+            applyBtn.addEventListener('click', apply);
+            clearBtn.addEventListener('click', () => {
+                resetFilterFields(controls);
+                apply();
+            });
+            form.addEventListener('keydown', event => {
+                if (event.key === 'Enter' && event.target.matches('input')) {
+                    event.preventDefault();
+                    apply();
+                }
+            });
         }
     }
 
     function initAll(scope) {
         const root = scope || document;
-        root.querySelectorAll('.ct-quick-filters').forEach(function (strip) { strip.remove(); });
-        const forms = root.querySelectorAll(
-            'form[data-ajax-filter-form="true"], form[data-tbody-id], form#filterForm, form.standard-filter-form, form.ajax-filter-form, .filter-bar-card form, .filter-card-container form'
-        );
-        forms.forEach(bindStandardAutoFilter);
-        const cards = root.querySelectorAll('.filter-bar-card, .filter-card-container');
-        cards.forEach(enhanceFilterBar);
+        root.querySelectorAll('.ct-quick-filters').forEach(strip => strip.remove());
+        root.querySelectorAll(FILTER_CARDS).forEach(card => {
+            if (!card.parentElement.closest(FILTER_CARDS)) enhanceFilterBar(card);
+        });
+        root.querySelectorAll('form[data-ajax-filter-form="true"], form[data-tbody-id]')
+            .forEach(bindStandardAutoFilter);
     }
 
     if (global.AppPageLifecycle && typeof global.AppPageLifecycle.onPageLoad === 'function') {

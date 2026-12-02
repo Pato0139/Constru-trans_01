@@ -22,7 +22,8 @@
                 Encuentra guías rápidas, descarga el manual de tu rol y resuelve dudas frecuentes sobre la plataforma.
             </p>
 
-            <form id="ayudaSearchForm" method="get" action="{% url 'ayuda:index' %}" class="ayuda-search-box" role="search">
+            <form id="ayudaSearchForm" method="get" action="{% url 'ayuda:index' %}"
+                class="ayuda-search-box" role="search" data-filter-panel data-filter-apply-label="Buscar">
                 <div class="ayuda-search-box__field">
                     <i class="bi bi-search ayuda-search-box__icon" aria-hidden="true"></i>
                     <input
@@ -30,7 +31,8 @@
                         name="q"
                         id="ayudaSearchInput"
                         value="{{ query_inicial|default:'' }}"
-                        class="ayuda-search-box__input"
+                        class="ayuda-search-box__input form-control"
+                        data-filter-label="Buscar en la ayuda"
                         placeholder="Buscar tema: pedidos, pagos, inventario, vehículos, modo local..."
                         autocomplete="off"
                     >

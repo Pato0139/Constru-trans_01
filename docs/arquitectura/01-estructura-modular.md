@@ -25,7 +25,7 @@ Constru-trans_01/
 │   ├── migrations/
 │   ├── templates/
 │   └── tests/
-├── clientes/                     # App: Clientes VIP
+├── clientes/                     # App: Clientes
 │   ├── models.py
 │   ├── views.py
 │   ├── urls.py

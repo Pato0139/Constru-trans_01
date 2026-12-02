@@ -23,13 +23,11 @@ erDiagram
         blob foto_perfil
     }
 
-    ClienteVIP {
+    Cliente {
         int id PK
         int usuario_id FK
         string nombre_empresa
         string direccion_principal
-        boolean es_vip
-        date fecha_vip
     }
 
     EPS {
@@ -238,7 +236,7 @@ erDiagram
     %% ==============================
 
     %% Relaciones de Usuario
-    Usuario ||--o| ClienteVIP : "perfil_cliente"
+    Usuario ||--o| Cliente : "perfil_cliente"
     Usuario ||--o| Conductor : "perfil_conductor"
     Usuario ||--o{ Notificacion : "notificaciones"
     Usuario ||--o{ Pedido : "pedidos"
@@ -288,7 +286,6 @@ erDiagram
 
 | Elemento | Cambio |
 |----------|--------|
-| `Cliente` → `ClienteVIP` | Modelo real es ClienteVIP |
 | `EPS PK` | Es `codigo_eps` (string), no entero autoincremental |
 | `Vehiculo PK` | Es `id_vehiculo`, con alias `id` |
 | `Proveedor PK` | Es `codigo_proveedor` |

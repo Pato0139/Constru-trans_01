@@ -4,7 +4,7 @@ import socket
 
 from django.core.cache import cache
 from django.db import connections, router, transaction
-from django.db.utils import ConnectionDoesNotExist, OperationalError
+from django.db.utils import ProgrammingError
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +48,7 @@ def _host_port_from_database_url():
 
 def conexion_remota_disponible_cached():
     from django.conf import settings
+    from apps.clientes.models import Cliente
 
     if getattr(settings, "OFFLINE_MODE", False):
         return False
@@ -58,6 +59,11 @@ def conexion_remota_disponible_cached():
         return False
 
     conn = connections["remota"]
+    # El router puede consultar disponibilidad mientras una operación usa esta conexión.
+    # La comprobación de salud no debe cerrar ni interrumpir esa transacción.
+    if conn.in_atomic_block:
+        return conn.connection is not None and not conn.closed_in_transaction
+
     # Si no hay conexión abierta todavía, validar rápido por TCP antes de intentar psycopg2.
     if conn.connection is None:
         rapido = _socket_check_rapido(host, port, timeout=3.0)
@@ -69,9 +75,14 @@ def conexion_remota_disponible_cached():
             conn.close_if_unusable_or_obsolete()
             # Una conexión abierta puede quedar obsoleta al desconectar el equipo.
             with conn.cursor() as cursor:
-                cursor.execute("SELECT 1")
+                # Una conexión válida también debe poder consultar el esquema vigente.
+                tabla_cliente = conn.ops.quote_name(Cliente._meta.db_table)
+                cursor.execute(f"SELECT usuario_id FROM {tabla_cliente} LIMIT 1")
             return True
-        except (OperationalError, ConnectionDoesNotExist, Exception):
+        except ProgrammingError:
+            logger.warning("La base remota no tiene el esquema esperado de clientes.")
+            return False
+        except Exception:
             try:
                 conn.close()
             except Exception:

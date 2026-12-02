@@ -45,7 +45,7 @@
                                 placeholder="Buscar pedido, conductor, texto...">
                         </div>
                         <div class="standard-filter-field">
-                            <select name="rol" class="form-select form-select-sm bg-surface text-main filter-select">
+                            <select name="rol" data-filter-label="Origen" class="form-select form-select-sm bg-surface text-main filter-select">
                                 <option value="">Origen (Todos)</option>
                                 {% for val, label in roles_origen %}
                                 <option value="{{ val }}" {% if rol_actual == val %}selected{% endif %}>{{ label }}</option>

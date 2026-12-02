@@ -15,6 +15,11 @@ urlpatterns = [
     path("logout/", views.cerrar_sesion, name="logout"),
     # admin
     path("usuarios/", views.lista_usuarios, name="lista_usuarios"),
+    path(
+        "usuarios/<int:id>/reporte/<str:formato>/",
+        views.descargar_reporte_usuario,
+        name="descargar_reporte_usuario",
+    ),
     path("usuarios/crear/", views.crear_usuario, name="crear_usuario"),
     path("usuarios/eliminar/<int:id>/", views.eliminar_usuario, name="eliminar_usuario"),
     path(

@@ -10,6 +10,30 @@
     </td>
     <td class="p-3 text-muted small" data-label="Fecha">{{ p.fecha_solicitud|date:"d/m/Y h:i A" }}</td>
     <td class="p-3 text-muted small" data-label="Dirección de entrega">{{ p.direccion_destino|truncatechars:45 }}</td>
+    <td class="p-3 small" data-label="Conductor asignado">
+        {% if p.conductor_usuario %}
+        <div class="fw-semibold text-white">
+            <i class="bi bi-person-badge text-accent me-1"></i>{{ p.conductor_usuario.nombres }} {{ p.conductor_usuario.apellidos }}
+        </div>
+        {% if p.conductor_usuario.telefono %}
+        <div class="text-muted x-small">{{ p.conductor_usuario.telefono }}</div>
+        {% endif %}
+        {% else %}
+        <span class="text-muted fst-italic">Sin asignar</span>
+        {% endif %}
+    </td>
+    <td class="p-3 small" data-label="Vehículo asignado">
+        {% with veh=p.vehiculo_asignado_actual %}
+        {% if veh %}
+        <div class="fw-semibold text-white">
+            <i class="bi bi-truck-front text-info me-1"></i>{{ veh.placa }}
+        </div>
+        <div class="text-muted x-small">{{ veh.marca }} {{ veh.modelo }}</div>
+        {% else %}
+        <span class="text-muted fst-italic">Sin asignar</span>
+        {% endif %}
+        {% endwith %}
+    </td>
     <td class="p-3" data-label="Estado logístico">
         {% if p.requiere_correccion_pago %}
         <span class="badge bg-danger-subtle text-danger px-3">
@@ -42,30 +66,6 @@
         {% else %}
         <span class="badge bg-secondary-subtle text-light px-3">{{ p.get_estado_display }}</span>
         {% endif %}
-    </td>
-    <td class="p-3 small" data-label="Conductor asignado">
-        {% if p.conductor_usuario %}
-        <div class="fw-semibold text-white">
-            <i class="bi bi-person-badge text-accent me-1"></i>{{ p.conductor_usuario.nombres }} {{ p.conductor_usuario.apellidos }}
-        </div>
-        {% if p.conductor_usuario.telefono %}
-        <div class="text-muted x-small">{{ p.conductor_usuario.telefono }}</div>
-        {% endif %}
-        {% else %}
-        <span class="text-muted fst-italic">Sin asignar</span>
-        {% endif %}
-    </td>
-    <td class="p-3 small" data-label="Vehículo asignado">
-        {% with veh=p.vehiculo_asignado_actual %}
-        {% if veh %}
-        <div class="fw-semibold text-white">
-            <i class="bi bi-truck-front text-info me-1"></i>{{ veh.placa }}
-        </div>
-        <div class="text-muted x-small">{{ veh.marca }} {{ veh.modelo }}</div>
-        {% else %}
-        <span class="text-muted fst-italic">Sin asignar</span>
-        {% endif %}
-        {% endwith %}
     </td>
     <td class="p-3 text-center" data-label="Acciones">
         <div class="d-flex justify-content-center gap-2 flex-wrap">

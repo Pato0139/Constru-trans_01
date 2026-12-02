@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 User = get_user_model()
 from django.contrib.auth.views import PasswordResetDoneView, PasswordResetView
@@ -15,8 +15,8 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import DatabaseError, IntegrityError, transaction
-from django.db.models import F, Prefetch, Q, Sum
-from django.http import JsonResponse
+from django.db.models import F, Prefetch, Q, Sum, Value
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -53,6 +53,7 @@ from config.validators import telefono_validator
 from .captcha import generar_reto_captcha, validar_token_captcha, verificar_reto_captcha
 from .forms import CustomPasswordResetForm, FotoPerfilForm, LoginForm, RegistroForm
 from .models import Conductor, Notificacion, Usuario
+from .reportes import generar_reporte_usuario, generar_reporte_usuario_pdf
 from .utils import (
     contiene_solo_numeros,
     limpiar_documento,
@@ -82,7 +83,7 @@ def _verificar_token_remember(token, max_age=LOGIN_REMEMBER_SECONDS):
         return None, None
 
 def _buscar_qs_por_rol(rol, query=None):
-    qs = Usuario.objects.select_related("perfil_cliente").order_by("-id")
+    qs = Usuario.objects.order_by("-id")
     if rol is not None:
         qs = qs.filter(rol=rol)
     if query:
@@ -117,7 +118,8 @@ def _lista_usuarios_unificada_por_rol(rol, query=None):
     from django.conf import settings
     from django.core.cache import cache
 
-    qs_local = _buscar_qs_por_rol(rol, query).using("default")
+    qs = _buscar_qs_por_rol(rol, query)
+    qs_local = qs.using("default").annotate(origen_reporte=Value("default"))
     qs_remota = []
 
     preferencia_actual = get_db_preference()
@@ -138,7 +140,7 @@ def _lista_usuarios_unificada_por_rol(rol, query=None):
 
     if remota_disponible:
         try:
-            qs_remota = list(_buscar_qs_por_rol(rol, query).using("remota"))
+            qs_remota = list(qs.using("remota").annotate(origen_reporte=Value("remota")))
         except Exception:
             qs_remota = []
 
@@ -164,6 +166,36 @@ def lista_usuarios(request):
         "active_tab": active_tab,
     }
     return render(request, "usuarios/lista.html", context)
+
+
+@admin_required
+@require_GET
+def descargar_reporte_usuario(request, id, formato):
+    origen = request.GET.get("origen", "default")
+    if formato not in {"pdf", "excel"} or origen not in {"default", "remota"}:
+        raise Http404
+    if origen == "remota" and (
+        get_db_preference() == PREF_LOCAL or not conexion_remota_disponible()
+    ):
+        raise Http404
+
+    usuario = get_object_or_404(Usuario.objects.using(origen), pk=id)
+    if usuario.es_superadmin and not es_superadmin_global(request.user):
+        raise PermissionDenied
+
+    if formato == "pdf":
+        response = HttpResponse(content_type="application/pdf")
+        generar_reporte_usuario_pdf(usuario, response)
+        extension = "pdf"
+    else:
+        response = HttpResponse(
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        generar_reporte_usuario(usuario).save(response)
+        extension = "xlsx"
+    response["Content-Disposition"] = f'attachment; filename="reporte_usuario_{usuario.pk}.{extension}"'
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 def buscar_usuarios_generales(query=None):

@@ -53,10 +53,6 @@ class ClienteModelTests(TestCase):
         cliente = Cliente.objects.get(usuario=self.user)
         self.assertEqual(cliente.tipo_cliente, "persona")
 
-    def test_es_vip_default_false(self):
-        cliente = Cliente.objects.get(usuario=self.user)
-        self.assertFalse(cliente.es_vip)
-
     def test_ensure_for_user_rechaza_user_none(self):
         with self.assertRaises(ValueError):
             Cliente.ensure_for_user(None)

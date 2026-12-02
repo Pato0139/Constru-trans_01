@@ -159,15 +159,15 @@ table.table {
     width: 17% !important;
   }
 
-  .table-responsive>table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto)>thead>tr>th:nth-child(5) {
+  .table-responsive>table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto)>thead>tr>th:nth-child(7) {
     width: 14% !important;
   }
 
-  .table-responsive>table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto)>thead>tr>th:nth-child(6) {
+  .table-responsive>table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto)>thead>tr>th:nth-child(5) {
     width: 13% !important;
   }
 
-  .table-responsive>table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto)>thead>tr>th:nth-child(7) {
+  .table-responsive>table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto)>thead>tr>th:nth-child(6) {
     width: 13% !important;
   }
 
@@ -456,11 +456,11 @@ table.table {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "id estado"
+      "id id"
       "cliente cliente"
       "destino destino"
       "fecha fecha"
-      "acciones acciones";
+      "estado acciones";
     gap: 0.15rem 0.75rem;
     margin: 0 0 0.75rem;
     padding: 0.4rem 0.65rem;
@@ -504,15 +504,15 @@ table.table {
     grid-area: destino;
   }
 
-  .orders-list-row>td:nth-child(5) {
+  .orders-list-row>td:nth-child(7) {
     grid-area: estado;
   }
 
-  .orders-list-row>td:nth-child(6) {
+  .orders-list-row>td:nth-child(5) {
     grid-area: conductor;
   }
 
-  .orders-list-row>td:nth-child(7) {
+  .orders-list-row>td:nth-child(6) {
     grid-area: vehiculo;
   }
 
@@ -603,12 +603,12 @@ table.table {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
-      "id estado"
+      "id id"
       "cliente cliente"
       "fecha fecha"
       "destino destino"
       "conductor vehiculo"
-      "acciones acciones";
+      "estado acciones";
     gap: 0.15rem 0.9rem;
     margin: 0 0 0.75rem;
     padding: 0.45rem 0.75rem;
@@ -652,15 +652,15 @@ table.table {
     grid-area: destino;
   }
 
-  .orders-list-row>td:nth-child(5) {
+  .orders-list-row>td:nth-child(7) {
     grid-area: estado;
   }
 
-  .orders-list-row>td:nth-child(6) {
+  .orders-list-row>td:nth-child(5) {
     grid-area: conductor;
   }
 
-  .orders-list-row>td:nth-child(7) {
+  .orders-list-row>td:nth-child(6) {
     grid-area: vehiculo;
   }
 
@@ -668,7 +668,7 @@ table.table {
     grid-area: acciones;
   }
 
-  .orders-list-row>td:nth-child(5) .badge {
+  .orders-list-row>td:nth-child(7) .badge {
     max-width: 100%;
     white-space: normal;
   }
@@ -712,7 +712,7 @@ table.table {
 
   .orders-list-table-container .orders-list-table tbody > .orders-list-row {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "id" "estado" "cliente" "fecha" "destino" "conductor" "vehiculo" "acciones";
+    grid-template-areas: "id" "cliente" "fecha" "destino" "conductor" "vehiculo" "estado" "acciones";
   }
 
   .orders-list-table-container .pagination {

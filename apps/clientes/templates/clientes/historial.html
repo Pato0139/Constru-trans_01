@@ -60,10 +60,8 @@
                     class="form-control form-control-sm bg-surface text-white" value="{{ fecha }}">
             </div>
             <div class="col-auto ms-auto d-flex gap-2">
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-limpiar-historial" {% if not has_filters %}disabled{% endif %}
-                    title="Limpiar filtros">
-                    <i class="bi bi-x-circle"></i> Limpiar
-                </button>
+                <button type="submit" class="btn btn-sm btn-primary">Aplicar filtros</button>
+                <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar filtros">Limpiar filtros</a>
             </div>
         </form>
     </div>
@@ -131,54 +129,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
-(function () {
-    var form = document.getElementById('filtros-historial');
-    if (!form) return;
-
-    var debounceTimer = null;
-
-    function submitForm() {
-        form.submit();
-    }
-
-    function debounceSubmit(ms) {
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(submitForm, ms || 300);
-    }
-
-    var textInput = form.querySelector('input[type="text"]');
-    if (textInput) {
-        textInput.addEventListener('input', function () {
-            debounceSubmit(300);
-        });
-    }
-
-    var selectEstado = form.querySelector('select[name="estado"]');
-    if (selectEstado) {
-        selectEstado.addEventListener('change', function () {
-            submitForm();
-        });
-    }
-
-    var dateInput = form.querySelector('input[type="date"]');
-    if (dateInput) {
-        dateInput.addEventListener('change', function () {
-            submitForm();
-        });
-    }
-
-    var btnLimpiar = document.getElementById('btn-limpiar-historial');
-    if (btnLimpiar) {
-        btnLimpiar.addEventListener('click', function () {
-            if (textInput) textInput.value = '';
-            if (selectEstado) selectEstado.value = '';
-            if (dateInput) dateInput.value = '';
-            submitForm();
-        });
-    }
-})();
-</script>
 
 <style>
     .fw-800 { font-weight: 800; }

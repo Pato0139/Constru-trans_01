@@ -104,75 +104,6 @@ main > .container-fluid > .row p.text-muted {
   margin-bottom: 0.75rem;
 }
 
-.filter-bar-card.ct-filter-enhanced .standard-filter-label,
-.filter-bar-card.ct-filter-enhanced .ct-legacy-label,
-.filter-bar-card.ct-filter-enhanced .form-label {
-  display: none !important;
-}
-
-.filter-bar-card.ct-filter-enhanced .card-body {
-  padding: 0 !important;
-}
-
-.filter-bar-card.ct-filter-enhanced .btn[type="submit"] {
-  min-height: 44px;
-  height: 44px;
-  border-radius: 10px !important;
-  padding: 0 1rem !important;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-}
-
-.filter-bar-card.ct-filter-enhanced .standard-filter-layout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 0.75rem;
-}
-
-.filter-bar-card.ct-filter-enhanced .standard-filter-field {
-  flex: 1 1 200px;
-  min-width: 170px;
-}
-
-/* Distribución uniforme en formularios Bootstrap .row (evita huecos antes de "Limpiar filtros") */
-.filter-bar-card.ct-filter-enhanced form.row {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  align-items: center !important;
-  gap: 0.75rem !important;
-  --bs-gutter-x: 0;
-  --bs-gutter-y: 0;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-}
-
-.filter-bar-card.ct-filter-enhanced form.row > [class*="col-"] {
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-}
-
-.filter-bar-card.ct-filter-enhanced form.row > [class*="col-"]:has(.ct-field-box) {
-  flex: 1 1 180px !important;
-  width: auto !important;
-  max-width: none !important;
-  min-width: 165px;
-}
-
-.filter-bar-card.ct-filter-enhanced form.row > [class*="col-"]:has(.ct-clear-btn),
-.filter-bar-card.ct-filter-enhanced form.row > [class*="col-"]:has(.filter-clear-btn) {
-  flex: 0 0 auto !important;
-  width: auto !important;
-  max-width: none !important;
-  margin-left: 0 !important;
-}
-
-.filter-bar-card.ct-filter-enhanced form.row > [class*="col-"]:has(.ct-legacy-label) {
-  display: none !important;
-}
-
 .ct-field-box {
   position: relative;
   width: 100%;
@@ -197,6 +128,7 @@ main > .container-fluid > .row p.text-muted {
 .ct-field-box .form-control,
 .ct-field-box .form-select {
   width: 100% !important;
+  min-width: 0;
   min-height: 44px !important;
   height: 44px;
   padding: 0.55rem 0.9rem 0.5rem 2.35rem !important;
@@ -269,14 +201,6 @@ main > .container-fluid > .row p.text-muted {
 }
 
 /* Botón Limpiar filtros con etiqueta clara y proporción equilibrada */
-.filter-bar-card.ct-filter-enhanced .standard-filter-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 0 0 auto;
-  margin-left: 0;
-}
-
 .filter-bar-card.ct-filter-enhanced .filter-clear-btn,
 .ct-clear-btn {
   width: auto !important;
@@ -497,51 +421,182 @@ main > .container-fluid > .row p.text-muted {
   }
 }
 
-@media (max-width: 767.98px) {
-  /* In a column flex layout, the old 160–200px flex-basis became a field
-     height, leaving huge blank gaps between the mobile filter controls. */
-  .filter-bar-card.ct-filter-enhanced .standard-filter-layout {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 0.65rem !important;
+.ct-filter-enhanced {
+  container-type: inline-size;
+}
+
+.ct-filter-enhanced .ct-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  align-items: end;
+  width: 100%;
+  gap: 0.65rem 0.75rem;
+}
+
+.ct-filter-enhanced .ct-filter-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ct-filter-grid > .ct-filter-primary,
+.ct-filter-grid > .ct-filter-group {
+  grid-column: span 2;
+}
+
+.ct-filter-grid--single > .ct-filter-primary {
+  grid-column: auto;
+}
+
+.ct-filter-field,
+.ct-filter-group {
+  min-width: 0;
+}
+
+.ct-filter-caption,
+.ct-filter-group legend {
+  display: block;
+  margin: 0 0 0.25rem;
+  color: var(--color-text, #e2e8f0);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+[data-theme="light"] :is(.ct-filter-caption, .ct-filter-group legend, .ct-filter-primary .ct-field-icon) {
+  color: var(--color-text, #334155);
+}
+
+.ct-filter-primary .ct-filter-caption {
+  font-weight: 750;
+}
+
+.ct-filter-primary .ct-field-icon {
+  color: var(--color-text, #e2e8f0);
+}
+
+.ct-filter-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0 0.45rem 0.35rem;
+  border: 1px solid var(--color-border, #64748b);
+  border-radius: 10px;
+}
+
+.ct-filter-group legend {
+  float: none;
+  width: auto;
+  padding-inline: 0.25rem;
+}
+
+.ct-filter-group .ct-filter-caption {
+  font-weight: 500;
+}
+
+.ct-filter-enhanced .ct-filter-form.row {
+  margin: 0 !important;
+}
+
+.ct-filter-enhanced .ct-filter-form.row > .ct-filter-grid {
+  margin: 0;
+  padding: 0;
+}
+
+.ct-filter-enhanced .ct-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border, #64748b);
+}
+
+.report-period__form.ct-filter-enhanced {
+  gap: 0;
+}
+
+.ayuda-search-box.ct-filter-enhanced {
+  display: block;
+}
+
+.ct-filter-enhanced .ct-filter-actions .ct-filter-button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  height: auto !important;
+  padding: 0.45rem 0.9rem !important;
+  border-radius: 10px !important;
+  font-size: 0.85rem !important;
+  font-weight: 650;
+  white-space: normal !important;
+  text-decoration: none;
+}
+
+.ct-filter-enhanced .ct-filter-actions .ct-filter-button--apply {
+  color: #fff !important;
+  background: #1d4ed8 !important;
+  border: 1px solid #1d4ed8 !important;
+}
+
+.ct-filter-enhanced .ct-filter-actions .ct-filter-button--apply:hover {
+  background: #1e40af !important;
+}
+
+.ct-filter-enhanced .ct-filter-actions .has-active-filters {
+  box-shadow: inset 0 0 0 1px #3b82f6;
+}
+
+.ct-filter-enhanced .ct-filter-button:focus-visible {
+  outline: 2px solid var(--color-text, #fff);
+  outline-offset: 2px;
+}
+
+@container (max-width: 38rem) {
+  .ct-filter-grid > .ct-filter-primary {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (min-width: 48rem) {
+  .ct-filter-enhanced .ct-filter-grid--price {
+    grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.9fr);
   }
 
-  .filter-bar-card.ct-filter-enhanced .standard-filter-field {
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    height: auto !important;
-    margin: 0 !important;
+  .ct-filter-grid--price > :is(.ct-filter-primary, .ct-filter-group) {
+    grid-column: auto;
   }
 
-  .filter-bar-card.ct-filter-enhanced .standard-filter-field > .ct-field-box,
-  .filter-bar-card.ct-filter-enhanced .standard-filter-field :is(.form-control, .form-select) {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
+  .ct-filter-grid--price > .ct-filter-field {
+    margin-bottom: calc(0.35rem + 1px);
+  }
+}
+
+@container (min-width: 38rem) and (max-width: 47.99rem) {
+  .ct-filter-enhanced .ct-filter-grid--price {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .filter-bar-card.ct-filter-enhanced .standard-filter-actions {
-    display: grid !important;
-    grid-template-columns: 44px minmax(0, 1fr);
-    width: 100% !important;
-    margin-left: 0;
+  .ct-filter-grid--price > :is(.ct-filter-primary, .ct-filter-group) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 23rem) {
+  .ct-filter-enhanced .ct-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .filter-bar-card.ct-filter-enhanced .standard-filter-actions > .btn[type="submit"] {
-    width: 44px !important;
-    min-width: 44px !important;
-    padding: 0 !important;
+  .ct-filter-grid > .ct-filter-group {
+    grid-column: 1 / -1;
   }
 
-  .filter-bar-card.ct-filter-enhanced .standard-filter-actions .filter-clear-btn {
-    width: 100% !important;
-    min-width: 0 !important;
-  }
-
-  .filter-bar-card.ct-filter-enhanced .filter-clear-btn,
-  .ct-clear-btn {
-    width: 100% !important;
+  .ct-filter-enhanced .ct-filter-actions .ct-filter-button {
+    flex: 1 1 8rem;
   }
 }

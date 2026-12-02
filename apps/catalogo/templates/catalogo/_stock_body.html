@@ -23,16 +23,16 @@
     <td class="py-3 px-4" data-label="Diferencia">
         {% if s.diferencia_stock_minimo %}<span class="text-warning">Faltan {{ s.diferencia_stock_minimo|intcomma }} {{ s.unidad_label }}</span>{% else %}<span class="text-muted">—</span>{% endif %}
     </td>
-    <td class="py-3 px-4" data-label="Estado alerta">
-        <span class="inventory-alert-badge inventory-alert-badge--{{ s.nivel_alerta }}">
-            {% if s.nivel_alerta == 'critico' %}Crítico{% elif s.nivel_alerta == 'bajo' %}Bajo{% else %}Suficiente{% endif %}
-        </span>
-    </td>
     <td class="py-3 px-4" data-label="Precio unitario">
         <span class="inventory-price">${{ s.material.precio|floatformat:0 }}</span>
     </td>
     <td class="py-3 px-4 u-inline-6e24079678" data-label="Ubicación">{{ s.ubicacion }}</td>
     <td class="py-3 px-4 text-muted small" data-label="Actualizado">{{ s.ultima_actualizacion|date:"d/m/Y h:i A" }}</td>
+    <td class="py-3 px-4" data-label="Estado alerta">
+        <span class="inventory-alert-badge inventory-alert-badge--{{ s.nivel_alerta }}">
+            {% if s.nivel_alerta == 'critico' %}Crítico{% elif s.nivel_alerta == 'bajo' %}Bajo{% else %}Suficiente{% endif %}
+        </span>
+    </td>
     <td class="py-3 px-4 text-center" data-label="Acciones">
         <a href="{% url 'catalogo:editar_stock' s.id %}" class="btn-action" title="Editar stock">
             <i class="bi bi-pencil-square"></i>

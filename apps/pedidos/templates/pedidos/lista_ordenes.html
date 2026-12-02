@@ -17,25 +17,25 @@
     </a>
 </div>
 
-<div class="card border-0 shadow-sm p-3 mb-4 filter-bar-card" data-aos="fade-down">
+<div class="card border-0 shadow-sm p-3 mb-4 filter-bar-card" data-aos="fade-down" data-filter-table="ordenes-table">
     <div class="row g-3 align-items-center">
         <div class="col-auto">
             <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
         </div>
         <div class="col-md-2">
-            <input type="text" id="filter-id" class="form-control form-control-sm bg-surface text-white filter-input"
+            <input type="text" id="filter-id" data-filter-column="0" class="form-control form-control-sm bg-surface text-white filter-input"
                 placeholder="ID Orden">
         </div>
         <div class="col-md-3">
-            <input type="text" id="filter-cliente"
+            <input type="text" id="filter-cliente" data-filter-column="1"
                 class="form-control form-control-sm bg-surface text-white filter-input" placeholder="Cliente">
         </div>
         <div class="col-md-3">
-            <input type="text" id="filter-destino"
+            <input type="text" id="filter-destino" data-filter-column="3"
                 class="form-control form-control-sm bg-surface text-white filter-input" placeholder="Destino">
         </div>
         <div class="col-md-2">
-            <select id="filter-estado" class="form-select form-select-sm bg-surface text-white filter-select">
+            <select id="filter-estado" data-filter-column="5" class="form-select form-select-sm bg-surface text-white filter-select">
                 <option value="">Estado (Todos)</option>
                 <option value="pendiente">Pendiente</option>
                 <option value="en_ruta">En ruta</option>
@@ -53,15 +53,15 @@
 
 <div class="table-container p-4">
     <div class="table-responsive">
-        <table class="table table-hover align-middle">
+        <table id="ordenes-table" class="table table-hover align-middle">
             <thead>
                 <tr>
                     <th class="text-center">ID</th>
                     <th>Cliente</th>
                     <th>Conductor</th>
                     <th>Destino</th>
-                    <th class="text-center">Estado</th>
                     <th class="text-center">Fecha</th>
+                    <th class="text-center">Estado</th>
                     <th class="text-center">Acciones</th>
                 </tr>
             </thead>
@@ -97,6 +97,9 @@
                         {% endif %}
                     </td>
                     <td class="text-muted small">{{ orden.direccion_destino|truncatechars:30 }}</td>
+                    <td class="text-center text-muted small">
+                        {{ orden.fecha|date:"d M, Y" }}
+                    </td>
                     <td class="text-center">
                         {% if orden.estado == "pendiente" %}
                         <span class="badge-tipo u-inline-2167e5ffe5">Pendiente</span>
@@ -107,9 +110,6 @@
                         {% else %}
                         <span class="badge-tipo u-inline-ebad2c140e">{{ orden.get_estado_display }}</span>
                         {% endif %}
-                    </td>
-                    <td class="text-center text-muted small">
-                        {{ orden.fecha|date:"d M, Y" }}
                     </td>
                     <td class="text-center">
                         <div class="d-flex justify-content-center gap-2">
@@ -171,35 +171,4 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        setTimeout(function () {
-            var tableEl = document.querySelector('.table-container .table');
-            if (tableEl && $.fn.DataTable.isDataTable(tableEl)) {
-                var table = $(tableEl).DataTable();
-                var FP = (window.FocusPreserver || {
-                    save: function(){return{el:document.activeElement,start:document.activeElement&&document.activeElement.selectionStart!==undefined?document.activeElement.selectionStart:null,end:document.activeElement&&document.activeElement.selectionEnd!==undefined?document.activeElement.selectionEnd:null};},
-                    restore: function(s){if(!s||!s.el)return;try{s.el.focus({preventScroll:true});}catch(_){try{s.el.focus();}catch(__){}}if(s.start!==null&&s.end!==null&&typeof s.el.setSelectionRange==='function'){try{s.el.setSelectionRange(s.start,s.end);}catch(_){}}},
-                    wrap: function(fn){var s=this.save();try{return fn();}finally{this.restore(s);}},
-                    debounce: function(fn,ms){var t=null;return function(){var c=this,a=arguments;if(t)clearTimeout(t);t=setTimeout(function(){fn.apply(c,a);t=null;},ms||350);};
-                });
-
-                var drawSearch = function (colIdx, val) {
-                    FP.wrap(function () { table.column(colIdx).search(val).draw(); });
-                };
-
-                $('#filter-id').on('input', FP.debounce(function () { drawSearch(0, this.value); }, 300));
-                $('#filter-cliente').on('input', FP.debounce(function () { drawSearch(1, this.value); }, 300));
-                $('#filter-destino').on('input', FP.debounce(function () { drawSearch(3, this.value); }, 300));
-                $('#filter-estado').on('change', function () { drawSearch(4, this.value); });
-
-                $('#clear-filters').on('click', function () {
-                    $('#filter-id, #filter-cliente, #filter-destino').val('');
-                    $('#filter-estado').val('');
-                    FP.wrap(function () { table.columns().search('').draw(); });
-                });
-            }
-        }, 150);
-    });
-</script>
 {% endblock %}

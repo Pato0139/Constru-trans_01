@@ -21,6 +21,7 @@
                 <input type="number" name="{{ field.name }}" min="{{ field.min }}" step="{{ field.step }}" max="{{ field.max }}"
                     class="form-control form-control-sm bg-surface text-main filter-input"
                     aria-label="{{ field.label }}" data-filter-label="{{ field.label }}"
+                    {% if price_help_id and field.name == 'precio_max' %}aria-describedby="{{ price_help_id }}"{% endif %}
                     placeholder="{{ field.placeholder }}" value="{{ field.value|default_if_none:'' }}">
                 {% elif field.type == 'date' %}
                 <input type="date" name="{{ field.name }}"

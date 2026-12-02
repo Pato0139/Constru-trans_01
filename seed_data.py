@@ -120,7 +120,6 @@ def seed():
                 "direccion_principal": f"Carrera {i} #10-{i}0, Tunja",
                 "direccion": f"Carrera {i} #10-{i}0, Tunja",
                 "tipo_cliente": "persona" if i <= 3 else "empresa",
-                "es_vip": i == 1,
                 "gasto_acumulado": Decimal(f"{i * 500000}"),
             },
         )

@@ -1,7 +1,11 @@
 from .base import *  # noqa: F401,F403
 
-DEBUG = True
-ALLOWED_HOSTS = ["*"]
+# El servidor local muestra errores genéricos, aunque el entorno tenga DEBUG=True.
+DEBUG = False
+WHITENOISE_USE_FINDERS = True
+SERVIR_MEDIA_LOCAL = True
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
 
 # El backend de correo (SMTP o consola) se toma de la configuración del proyecto
 # en .env. Así los enlaces de recuperación sí se envían durante el desarrollo.

@@ -50,18 +50,19 @@
             </div>
 
             <form method="get" action="{% url 'reportes:reportes_admin' %}"
-                id="form-consulta-mes" class="report-period__form">
+                id="form-consulta-mes" class="report-period__form" data-filter-panel data-filter-apply-label="Generar consulta">
                 <input type="hidden" name="consulta" value="fechas">
                 <input type="hidden" name="generar" value="1">
                 <div class="report-period__field">
                     {{ periodo_form.mes.label_tag }}
                     {{ periodo_form.mes }}
                 </div>
+                <a href="{% url 'reportes:reportes_admin' %}?consulta=fechas" class="filter-clear-btn">Limpiar filtros</a>
                 <button type="submit" class="btn btn-premium-gold report-period__submit">Generar consulta</button>
             </form>
 
             <form method="get" action="{% url 'reportes:reportes_admin' %}"
-                id="form-consulta-rango" class="report-period__form">
+                id="form-consulta-rango" class="report-period__form" data-filter-panel data-filter-apply-label="Generar consulta">
                 <input type="hidden" name="selector" value="rango">
                 <input type="hidden" name="consulta" value="fechas">
                 <input type="hidden" name="generar" value="1">
@@ -73,6 +74,7 @@
                     {{ periodo_form.hasta.label_tag }}
                     {{ periodo_form.hasta }}
                 </div>
+                <a href="{% url 'reportes:reportes_admin' %}?consulta=fechas&amp;selector=rango" class="filter-clear-btn">Limpiar filtros</a>
                 <button type="submit" class="btn btn-premium-gold report-period__submit">Generar consulta</button>
             </form>
         </fieldset>

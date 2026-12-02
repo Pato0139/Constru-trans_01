@@ -8,10 +8,10 @@
                 <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
             </div>
             <div class="col-md-3">
-                <input type="text" id="filter-usuario-gen" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario">
+                <input type="text" id="filter-usuario-gen" data-filter-column="0" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario">
             </div>
             <div class="col-md-2">
-                <select id="filter-rol-gen" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                <select id="filter-rol-gen" data-filter-column="1" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                     <option value="">Rol (Todos)</option>
                     <option value="admin">Admin</option>
                     <option value="cliente">Cliente</option>
@@ -19,10 +19,10 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <input type="text" id="filter-email-gen" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
+                <input type="text" id="filter-email-gen" data-filter-column="2" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
             </div>
             <div class="col-md-2">
-                <select id="filter-estado-gen" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                <select id="filter-estado-gen" data-filter-column="3" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                     <option value="">Estado (Todos)</option>
                     <option value="activo">Activo</option>
                     <option value="inactivo">Inactivo</option>
@@ -67,9 +67,6 @@
                                         <span class="badge bg-danger ms-1 u-inline-1ed2f53daf">ADMIN GLOBAL</span>
                                     {% endif %}
                                 </div>
-                                {% if u.rol == 'cliente' and u.perfil_cliente %}
-                                    <div class="text-info small fw-bold">{{ u.perfil_cliente.razon_social }}</div>
-                                {% endif %}
                                 <div class="text-muted small">Doc: {{ u.documento }}</div>
                             </div>
                         </div>
@@ -87,6 +84,7 @@
                     </td>
                     <td class="p-4 align-middle">
                         <div class="d-flex gap-2">
+                            {% include "usuarios/_acciones_reporte.html" with usuario_reporte=u %}
                             <a href="{% url 'usuarios:editar_usuario' u.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                 <i class="bi bi-pencil"></i>
                             </a>
@@ -125,13 +123,13 @@
                 <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
             </div>
             <div class="col-md-4">
-                <input type="text" id="filter-usuario-cli" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Cliente">
+                <input type="text" id="filter-usuario-cli" data-filter-column="0" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Cliente">
             </div>
             <div class="col-md-4">
-                <input type="text" id="filter-email-cli" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
+                <input type="text" id="filter-email-cli" data-filter-column="1" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
             </div>
             <div class="col-md-3">
-                <select id="filter-estado-cli" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                <select id="filter-estado-cli" data-filter-column="2" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                     <option value="">Estado (Todos)</option>
                     <option value="activo">Activo</option>
                     <option value="inactivo">Inactivo</option>
@@ -170,12 +168,7 @@
                             </div>
                             <div>
                                 <div class="fw-bold text-white">{{ cliente.nombres }} {{ cliente.apellidos }}</div>
-                                {% if cliente.rol == 'cliente' and cliente.perfil_cliente %}
-                                    <div class="text-info small fw-bold">{{ cliente.perfil_cliente.razon_social }}</div>
-                                    <div class="text-muted small">NIT: {{ cliente.perfil_cliente.nit_rut }}</div>
-                                {% else %}
-                                    <div class="text-muted small">Doc: {{ cliente.documento }}</div>
-                                {% endif %}
+                                <div class="text-muted small">Doc: {{ cliente.documento }}</div>
                             </div>
                         </div>
                     </td>
@@ -187,6 +180,7 @@
                     </td>
                     <td class="p-4 align-middle">
                         <div class="d-flex gap-2">
+                            {% include "usuarios/_acciones_reporte.html" with usuario_reporte=cliente %}
                             <a href="{% url 'usuarios:editar_usuario' cliente.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                 <i class="bi bi-pencil"></i>
                             </a>
@@ -223,13 +217,13 @@
                 <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
             </div>
             <div class="col-md-4">
-                <input type="text" id="filter-usuario-cond" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Conductor">
+                <input type="text" id="filter-usuario-cond" data-filter-column="0" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Conductor">
             </div>
             <div class="col-md-4">
-                <input type="text" id="filter-email-cond" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
+                <input type="text" id="filter-email-cond" data-filter-column="1" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
             </div>
             <div class="col-md-3">
-                <select id="filter-estado-cond" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                <select id="filter-estado-cond" data-filter-column="2" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                     <option value="">Estado (Todos)</option>
                     <option value="activo">Activo</option>
                     <option value="inactivo">Inactivo</option>
@@ -280,6 +274,7 @@
                     </td>
                     <td class="p-4 align-middle">
                         <div class="d-flex gap-2">
+                            {% include "usuarios/_acciones_reporte.html" with usuario_reporte=conductor %}
                             <a href="{% url 'usuarios:editar_usuario' conductor.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                 <i class="bi bi-pencil"></i>
                             </a>
@@ -316,13 +311,13 @@
                 <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
             </div>
             <div class="col-md-4">
-                <input type="text" id="filter-usuario-admin" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Admin">
+                <input type="text" id="filter-usuario-admin" data-filter-column="0" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Admin">
             </div>
             <div class="col-md-4">
-                <input type="text" id="filter-email-admin" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
+                <input type="text" id="filter-email-admin" data-filter-column="1" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
             </div>
             <div class="col-md-3">
-                <select id="filter-estado-admin" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                <select id="filter-estado-admin" data-filter-column="2" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                     <option value="">Estado (Todos)</option>
                     <option value="activo">Activo</option>
                     <option value="inactivo">Inactivo</option>
@@ -378,6 +373,7 @@
                     </td>
                     <td class="p-4 align-middle">
                         <div class="d-flex gap-2">
+                            {% include "usuarios/_acciones_reporte.html" with usuario_reporte=admin %}
                             {% if admin.user.username == 'Edward_Fonseca' %}
                                 {% if request.user.username == 'Edward_Fonseca' %}
                                     <a href="{% url 'usuarios:editar_usuario' admin.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">

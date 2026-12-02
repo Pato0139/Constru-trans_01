@@ -1,0 +1,10 @@
+{% if not usuario_reporte.es_superadmin or request.user.es_superadmin %}
+<a href="{% url 'usuarios:descargar_reporte_usuario' usuario_reporte.pk 'excel' %}?origen={{ usuario_reporte.origen_reporte|default:'default' }}"
+   class="btn btn-sm btn-action text-success" title="Generar reporte en Excel" aria-label="Generar reporte en Excel de {{ usuario_reporte.nombre_mostrar }}">
+    <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+</a>
+<a href="{% url 'usuarios:descargar_reporte_usuario' usuario_reporte.pk 'pdf' %}?origen={{ usuario_reporte.origen_reporte|default:'default' }}"
+   class="btn btn-sm btn-action text-danger" title="Generar reporte en PDF" aria-label="Generar reporte en PDF de {{ usuario_reporte.nombre_mostrar }}">
+    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+</a>
+{% endif %}

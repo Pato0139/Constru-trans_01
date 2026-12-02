@@ -7,22 +7,21 @@
  * @listens DOMContentLoaded
  */
 document.addEventListener('DOMContentLoaded', function() {
-    const searchForm = document.getElementById('searchForm');
-    const searchInput = searchForm && searchForm.querySelector('input[name="q"]');
-    if (searchForm && searchInput) {
-        let searchTimer;
-        searchInput.addEventListener('input', function(event) {
-            clearTimeout(searchTimer);
-            if (event.isComposing) return;
-            searchTimer = setTimeout(function() {
-                const currentQuery = new URLSearchParams(window.location.search).get('q') || '';
-                if (searchInput.value !== currentQuery) {
-                    if (searchForm.requestSubmit) searchForm.requestSubmit();
-                    else searchForm.submit();
-                }
-            }, 350);
-        });
+    const search = document.getElementById('searchForm');
+    const searchInput = search?.elements.q;
+    const clearSearch = document.getElementById('clearUserSearch');
+    if (searchInput && clearSearch) {
+        document.getElementById('userTabsContent')?.addEventListener('click', event => {
+            if (!event.target.closest('.ct-filter-actions [id^="clear-filters-"]')) return;
+            searchInput.value = '';
+            searchInput.dispatchEvent(new Event('input'));
+            if (new URLSearchParams(window.location.search).get('q')) {
+                event.stopPropagation();
+                window.location.assign(clearSearch.href);
+            }
+        }, true);
     }
+
     /**
      * Manejador de clic en pestañas para actualizar estado activo
      */
@@ -61,6 +60,8 @@ function updateActiveTab(tabName) {
     // Opcional: Actualizar la URL sin recargar la página para que si el usuario copia el link, mantenga la pestaña
     const url = new URL(window.location);
     url.searchParams.set('tab', tabName);
+    const clearSearch = document.getElementById('clearUserSearch');
+    if (clearSearch) clearSearch.href = '?tab=' + encodeURIComponent(tabName);
     window.history.pushState({}, '', url);
 
     /**

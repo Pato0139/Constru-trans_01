@@ -42,8 +42,8 @@
               <th>Total</th>
               <th>Pagado</th>
               <th>Por pagar</th>
-              <th>Estado</th>
               <th>Historial</th>
+              <th>Estado</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -56,6 +56,11 @@
               <td>${{ f.total }}</td>
               <td>${{ f.monto_pagado }}</td>
               <td class="fw-semibold text-danger">${{ f.saldo_pendiente }}</td>
+              <td>
+                <a href="{% url 'pagos:detalle_factura' f.pk %}" class="btn-action btn-action--view" aria-label="Ver" title="Ver">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                </a>
+              </td>
               <td>
                 {% if f.estado == "emitida" %}
                   <span class="badge bg-warning text-dark">Emitida</span>
@@ -70,11 +75,6 @@
                 {% else %}
                   <span class="badge bg-secondary">{{ f.get_estado_display }}</span>
                 {% endif %}
-              </td>
-              <td>
-                <a href="{% url 'pagos:detalle_factura' f.pk %}" class="btn-action btn-action--view" aria-label="Ver" title="Ver">
-                  <i class="bi bi-eye" aria-hidden="true"></i>
-                </a>
               </td>
               <td>
                 <a class="btn btn-sm btn-outline-primary me-1" href="{% url 'pagos:registrar_pago' f.pk %}">

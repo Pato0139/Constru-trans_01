@@ -30,11 +30,8 @@ class Cliente(models.Model):
         related_name="perfil_cliente",
     )
 
-    # Campos del MER (ClienteVIP)
     nombre_empresa = models.CharField(max_length=200, default="", blank=True, validators=[texto_sin_simbolos])
     direccion_principal = models.CharField(max_length=200, default="Por definir", validators=[texto_sin_simbolos])
-    es_vip = models.BooleanField(default=False)
-    fecha_vip = models.DateField(null=True, blank=True)
     gasto_acumulado = models.DecimalField(
         max_digits=12,
         decimal_places=2,
@@ -54,9 +51,9 @@ class Cliente(models.Model):
     fecha_registro = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = "cliente_vip"
-        verbose_name = "Cliente VIP"
-        verbose_name_plural = "Clientes VIP"
+        db_table = "cliente"
+        verbose_name = "Cliente"
+        verbose_name_plural = "Clientes"
         constraints = [
             models.CheckConstraint(
                 check=models.Q(gasto_acumulado__gte=0),
@@ -163,10 +160,6 @@ class Cliente(models.Model):
         if (not self.direccion_principal or self.direccion_principal == "Por definir") and self.direccion:
             self.direccion_principal = self.direccion
         super().save(*args, **kwargs)
-
-
-# Alias del MER: Cliente → ClienteVIP
-ClienteVIP = Cliente
 
 
 @receiver(post_save, sender="usuarios.Usuario")

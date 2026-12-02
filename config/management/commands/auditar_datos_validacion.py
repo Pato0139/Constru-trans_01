@@ -77,7 +77,7 @@ class Command(BaseCommand):
                 "Clientes con gasto acumulado negativo",
                 """
                 SELECT usuario_id, gasto_acumulado
-                FROM cliente_vip
+                FROM cliente
                 WHERE gasto_acumulado < 0;
                 """,
             ),
@@ -98,7 +98,7 @@ class Command(BaseCommand):
             for titulo, query in consultas:
                 # Comprobar si la tabla involucrada existe
                 tabla_en_query = None
-                for t in ["pedido", "factura", "pago_factura", "detalle_pago", "compra", "detalle_compra", "cliente_vip"]:
+                for t in ["pedido", "factura", "pago_factura", "detalle_pago", "compra", "detalle_compra", "cliente"]:
                     if f"from {t}" in query.lower():
                         tabla_en_query = t
                         break

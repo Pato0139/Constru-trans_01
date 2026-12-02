@@ -65,10 +65,8 @@
                 </select>
             </div>
             <div class="col-12 col-sm-6 col-lg-auto ms-auto d-flex gap-2 justify-content-end">
-                <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btn-limpiar-filtros" {% if not has_filters %}disabled{% endif %}
-                    title="Limpiar filtros">
-                    <i class="bi bi-arrow-counterclockwise"></i> Limpiar
-                </button>
+                <button type="submit" class="btn btn-sm btn-primary">Aplicar filtros</button>
+                <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar filtros">Limpiar filtros</a>
             </div>
         </form>
     </div>
@@ -95,52 +93,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
-(function () {
-    var form = document.getElementById('filtros-mis-pedidos');
-    if (!form) return;
-
-    var submitting = false;
-    var debounceTimer = null;
-
-    function submitForm() {
-        if (submitting) return;
-        submitting = true;
-        form.submit();
-    }
-
-    function debounceSubmit(ms) {
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(submitForm, ms || 300);
-    }
-
-    var textInputs = form.querySelectorAll('input[type="text"]');
-    for (var i = 0; i < textInputs.length; i++) {
-        textInputs[i].addEventListener('input', function () {
-            debounceSubmit(300);
-        });
-    }
-
-    var selects = form.querySelectorAll('select');
-    for (var j = 0; j < selects.length; j++) {
-        selects[j].addEventListener('change', function () {
-            submitForm();
-        });
-    }
-
-    var btnLimpiar = document.getElementById('btn-limpiar-filtros');
-    if (btnLimpiar) {
-        btnLimpiar.addEventListener('click', function () {
-            var inputs = form.querySelectorAll('input, select');
-            for (var m = 0; m < inputs.length; m++) {
-                inputs[m].value = '';
-            }
-            submitting = false;
-            form.submit();
-        });
-    }
-})();
-</script>
 {% if pago_completado %}
 <script>
 (function () {

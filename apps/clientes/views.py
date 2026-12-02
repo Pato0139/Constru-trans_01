@@ -1288,7 +1288,6 @@ def editar_cliente(request, id):
             "contacto_alternativo", cliente.contacto_alternativo
         )
         cliente.observaciones = request.POST.get("observaciones", cliente.observaciones)
-        cliente.es_vip = request.POST.get("es_vip") == "on"
 
         try:
             with transaction.atomic():

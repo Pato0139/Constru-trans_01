@@ -41,6 +41,7 @@ def materiales_lista(request):
         {
             "name": "tipo",
             "type": "select",
+            "label": "Categoría",
             "placeholder": "Todas las categorías",
             "value": tipo,
             "options": [
@@ -55,12 +56,15 @@ def materiales_lista(request):
     ]
 
     filtros_producto = FiltrosMaterialForm(request.GET)
-    for nombre, placeholder in (("estado", "Todos los estados"), ("stock", "Cualquier stock")):
+    for nombre, etiqueta, placeholder in (
+        ("estado", "Estado", "Todos los estados"),
+        ("stock", "Stock", "Cualquier stock"),
+    ):
         filter_fields.append({
             "name": nombre,
             "type": "select",
             "placeholder": placeholder,
-            "label": placeholder,
+            "label": etiqueta,
             "options": [
                 {"value": value, "label": label, "selected": value == filtros_producto[nombre].value()}
                 for value, label in filtros_producto.fields[nombre].choices

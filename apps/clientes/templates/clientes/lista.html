@@ -107,8 +107,8 @@
                     <tr class="clientes__table-head-row">
                         <th class="py-3 px-3 text-muted small text-uppercase fw-bold clientes__table-head-cell">ID Pedido</th>
                         <th class="py-3 px-3 text-muted small text-uppercase fw-bold clientes__table-head-cell">Fecha</th>
-                        <th class="py-3 px-3 text-muted small text-uppercase fw-bold clientes__table-head-cell">Estado</th>
                         <th class="py-3 px-3 text-muted small text-uppercase fw-bold clientes__table-head-cell">Total</th>
+                        <th class="py-3 px-3 text-muted small text-uppercase fw-bold clientes__table-head-cell">Estado</th>
                         <th class="py-3 px-3 text-muted small text-uppercase fw-bold text-center clientes__table-head-cell">Acción</th>
                     </tr>
                 </thead>
@@ -117,6 +117,7 @@
                     <tr class="clientes__table-body-row">
                         <td class="py-3 px-3 fw-bold text-warning">#CT-{{ pedido.id }}</td>
                         <td class="py-3 px-3 text-muted">{{ pedido.fecha_solicitud|date:"d M, Y" }}</td>
+                        <td class="py-3 px-3 fw-bold text-white">{{ pedido.total|currency }}</td>
                         <td class="py-3 px-3">
                             {% if pedido.estado == "pendiente" %}
                             <span class="badge bg-warning-subtle text-warning rounded-pill px-3">{{ pedido.estado_gestion_display }}</span>
@@ -130,7 +131,6 @@
                             <span class="badge bg-secondary-subtle text-muted rounded-pill px-3">{{ pedido.get_estado_display }}</span>
                             {% endif %}
                         </td>
-                        <td class="py-3 px-3 fw-bold text-white">{{ pedido.total|currency }}</td>
                         <td class="py-3 px-3 text-center">
                             <a href="{% url 'pedidos:ver_pedido_admin' pedido.id %}" class="btn-action btn-action--view" title="Ver Detalles" aria-label="Ver Detalles">
                                 <i class="bi bi-eye" aria-hidden="true"></i>

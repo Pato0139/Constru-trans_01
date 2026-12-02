@@ -33,13 +33,6 @@
             <span class="text-muted small">Sin perfil</span>
         {% endif %}
     </td>
-    <td class="col-estado">
-        {% if conductor.estado == 'activo' and conductor.conductor_profile.estado == 'activo' %}
-            <span class="badge rounded-pill bg-success px-3 py-1">Activo</span>
-        {% else %}
-            <span class="badge rounded-pill bg-danger px-3 py-1">Inactivo</span>
-        {% endif %}
-    </td>
     <td class="col-vehiculo">
         {% if conductor.vehiculo_asignado_obj %}
             <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-2 py-1 text-nowrap">
@@ -60,6 +53,13 @@
             </span>
         {% else %}
             <span class="badge rounded-pill bg-secondary px-2 py-1 text-nowrap">0 activos</span>
+        {% endif %}
+    </td>
+    <td class="col-estado">
+        {% if conductor.estado == 'activo' and conductor.conductor_profile.estado == 'activo' %}
+            <span class="badge rounded-pill bg-success px-3 py-1">Activo</span>
+        {% else %}
+            <span class="badge rounded-pill bg-danger px-3 py-1">Inactivo</span>
         {% endif %}
     </td>
     <td class="col-acciones">

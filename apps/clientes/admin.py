@@ -11,10 +11,9 @@ class ClienteAdmin(admin.ModelAdmin):
         "tipo_cliente",
         "nombre_empresa",
         "nit",
-        "es_vip",
         "gasto_acumulado",
     )
-    list_filter = ("tipo_cliente", "es_vip", "fecha_registro")
+    list_filter = ("tipo_cliente", "fecha_registro")
     search_fields = (
         "usuario__nombres",
         "usuario__apellidos",

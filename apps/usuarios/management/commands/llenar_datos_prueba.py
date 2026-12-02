@@ -34,7 +34,6 @@ class Command(BaseCommand):
             ("Cliente Nombres 3 Apellidos 3", "3012345678"),
             ("Cliente Nombres 4 Apellidos 4", "3023456789"),
             ("Cliente Nombres 5 Apellidos 5", "3034567890"),
-            ("Cliente Frecuente", "3045678901"),
             ("Ing. Roberto Torres", "3056789012"),
             ("Lucia Perez", "3107890123"),
             ("Andres Rodriguez", "3118901234"),

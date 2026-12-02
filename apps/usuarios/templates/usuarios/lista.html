@@ -9,84 +9,7 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'js/usuarios/lista.js' %}?v=1.1"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    setTimeout(function() {
-        var FP = (window.FocusPreserver || {
-            save: function(){return{el:document.activeElement,start:document.activeElement&&document.activeElement.selectionStart!==undefined?document.activeElement.selectionStart:null,end:document.activeElement&&document.activeElement.selectionEnd!==undefined?document.activeElement.selectionEnd:null};},
-            restore: function(s){if(!s||!s.el)return;try{s.el.focus({preventScroll:true});}catch(_){try{s.el.focus();}catch(__){}}if(s.start!==null&&s.end!==null&&typeof s.el.setSelectionRange==='function'){try{s.el.setSelectionRange(s.start,s.end);}catch(_){}}},
-            wrap: function(fn){var s=this.save();try{return fn();}finally{this.restore(s);}},
-            debounce: function(fn,ms){var t=null;return function(){var c=this,a=arguments;if(t)clearTimeout(t);t=setTimeout(function(){fn.apply(c,a);t=null;},ms||350);};}
-        });
-
-        var generalTableEl = document.querySelector('#general .table');
-        if (generalTableEl && $.fn.DataTable.isDataTable(generalTableEl)) {
-            var tableGen = $(generalTableEl).DataTable();
-            var drawGen = function (colIdx, val) { FP.wrap(function () { tableGen.column(colIdx).search(val).draw(); }); };
-
-            $('#filter-usuario-gen').on('input', FP.debounce(function () { drawGen(0, this.value); }, 300));
-            $('#filter-rol-gen').on('change', function () { drawGen(1, this.value); });
-            $('#filter-email-gen').on('input', FP.debounce(function () { drawGen(2, this.value); }, 300));
-            $('#filter-estado-gen').on('change', function () { drawGen(3, this.value); });
-
-            $('#clear-filters-gen').on('click', function () {
-                $('#filter-usuario-gen, #filter-email-gen').val('');
-                $('#filter-rol-gen, #filter-estado-gen').val('');
-                FP.wrap(function () { tableGen.columns().search('').draw(); });
-            });
-        }
-
-        var clientesTableEl = document.querySelector('#clientes .table');
-        if (clientesTableEl && $.fn.DataTable.isDataTable(clientesTableEl)) {
-            var tableCli = $(clientesTableEl).DataTable();
-            var drawCli = function (colIdx, val) { FP.wrap(function () { tableCli.column(colIdx).search(val).draw(); }); };
-
-            $('#filter-usuario-cli').on('input', FP.debounce(function () { drawCli(0, this.value); }, 300));
-            $('#filter-email-cli').on('input', FP.debounce(function () { drawCli(1, this.value); }, 300));
-            $('#filter-estado-cli').on('change', function () { drawCli(2, this.value); });
-
-            $('#clear-filters-cli').on('click', function () {
-                $('#filter-usuario-cli, #filter-email-cli').val('');
-                $('#filter-estado-cli').val('');
-                FP.wrap(function () { tableCli.columns().search('').draw(); });
-            });
-        }
-
-        var condTableEl = document.querySelector('#conductores .table');
-        if (condTableEl && $.fn.DataTable.isDataTable(condTableEl)) {
-            var tableCond = $(condTableEl).DataTable();
-            var drawCond = function (colIdx, val) { FP.wrap(function () { tableCond.column(colIdx).search(val).draw(); }); };
-
-            $('#filter-usuario-cond').on('input', FP.debounce(function () { drawCond(0, this.value); }, 300));
-            $('#filter-email-cond').on('input', FP.debounce(function () { drawCond(1, this.value); }, 300));
-            $('#filter-estado-cond').on('change', function () { drawCond(2, this.value); });
-
-            $('#clear-filters-cond').on('click', function () {
-                $('#filter-usuario-cond, #filter-email-cond').val('');
-                $('#filter-estado-cond').val('');
-                FP.wrap(function () { tableCond.columns().search('').draw(); });
-            });
-        }
-
-        var adminTableEl = document.querySelector('#admin .table');
-        if (adminTableEl && $.fn.DataTable.isDataTable(adminTableEl)) {
-            var tableAdmin = $(adminTableEl).DataTable();
-            var drawAdmin = function (colIdx, val) { FP.wrap(function () { tableAdmin.column(colIdx).search(val).draw(); }); };
-
-            $('#filter-usuario-admin').on('input', FP.debounce(function () { drawAdmin(0, this.value); }, 300));
-            $('#filter-email-admin').on('input', FP.debounce(function () { drawAdmin(1, this.value); }, 300));
-            $('#filter-estado-admin').on('change', function () { drawAdmin(2, this.value); });
-
-            $('#clear-filters-admin').on('click', function () {
-                $('#filter-usuario-admin, #filter-email-admin').val('');
-                $('#filter-estado-admin').val('');
-                FP.wrap(function () { tableAdmin.columns().search('').draw(); });
-            });
-        }
-    }, 150);
-});
-</script>
+<script src="{% static 'js/usuarios/lista.js' %}?v=1.2"></script>
 {% endblock %}
 
 {% block content %}
@@ -94,16 +17,18 @@ document.addEventListener('DOMContentLoaded', function() {
 <div class="mb-4 d-flex justify-content-between align-items-center">
     <h2 class="fw-bold text-white mb-0">Gestión de Usuarios</h2>
     <div class="d-flex gap-3 align-items-center">
-        <form method="GET" action="{% url 'usuarios:lista_usuarios' %}" class="position-relative" id="searchForm">
-            <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 u-inline-9bca4b1fbc"></i>
-            <input type="text" name="q" value="{{ query|default:'' }}" class="form-control usuario-search-input" placeholder="Buscar usuario...">
-            <input type="hidden" name="tab" id="activeTabInput" value="{{ active_tab|default:'general' }}">
-        </form>
         <a href="{% url 'usuarios:crear_usuario' %}" class="btn btn-premium px-4 fw-bold u-inline-b581529032" aria-label="Agregar usuario" data-tooltip="Agregar usuario" title="Agregar usuario">
             <i class="bi bi-plus-lg me-2"></i> Nuevo
         </a>
     </div>
 </div>
+
+<form method="GET" action="{% url 'usuarios:lista_usuarios' %}" class="filter-bar-card mb-3" id="searchForm" data-filter-panel data-filter-apply-label="Buscar usuarios">
+    <input type="text" name="q" data-filter-label="Buscar en todos los usuarios" value="{{ query|default:'' }}" class="form-control" placeholder="Buscar usuario...">
+    <input type="hidden" name="tab" id="activeTabInput" value="{{ active_tab|default:'general' }}">
+    <button type="submit" class="btn btn-sm btn-primary">Aplicar filtros</button>
+    <a href="?tab={{ active_tab|default:'general' }}" class="filter-clear-btn" id="clearUserSearch">Limpiar filtros</a>
+</form>
 
 <div class="mb-4">
     <ul class="nav nav-pills gap-3" id="userTabs" role="tablist">
@@ -137,10 +62,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
                 </div>
                 <div class="col-md-3">
-                    <input type="text" id="filter-usuario-gen" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario">
+                    <input type="text" id="filter-usuario-gen" data-filter-column="0" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario">
                 </div>
                 <div class="col-md-2">
-                    <select id="filter-rol-gen" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                    <select id="filter-rol-gen" data-filter-column="1" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                         <option value="">Rol (Todos)</option>
                         <option value="admin">Admin</option>
                         <option value="cliente">Cliente</option>
@@ -148,10 +73,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <input type="text" id="filter-email-gen" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
+                    <input type="text" id="filter-email-gen" data-filter-column="2" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
                 </div>
                 <div class="col-md-2">
-                    <select id="filter-estado-gen" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                    <select id="filter-estado-gen" data-filter-column="3" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                         <option value="">Estado (Todos)</option>
                         <option value="activo">Activo</option>
                         <option value="inactivo">Inactivo</option>
@@ -196,9 +121,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                             <span class="badge bg-danger ms-1 u-inline-1ed2f53daf">ADMIN GLOBAL</span>
                                         {% endif %}
                                     </div>
-                                    {% if u.rol == 'cliente' and u.perfil_cliente %}
-                                        <div class="text-info small fw-bold">{{ u.perfil_cliente.razon_social }}</div>
-                                    {% endif %}
                                     <div class="text-muted small">Doc: {{ u.documento }}</div>
                                 </div>
                             </div>
@@ -216,6 +138,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         </td>
                         <td class="p-4 align-middle">
                             <div class="d-flex gap-2">
+                                {% include "usuarios/_acciones_reporte.html" with usuario_reporte=u %}
                                 <a href="{% url 'usuarios:editar_usuario' u.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                     <i class="bi bi-pencil"></i>
                                 </a>
@@ -254,13 +177,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
                 </div>
                 <div class="col-md-4">
-                    <input type="text" id="filter-usuario-cli" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Cliente">
+                    <input type="text" id="filter-usuario-cli" data-filter-column="0" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Cliente">
                 </div>
                 <div class="col-md-4">
-                    <input type="text" id="filter-email-cli" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
+                    <input type="text" id="filter-email-cli" data-filter-column="1" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
                 </div>
                 <div class="col-md-3">
-                    <select id="filter-estado-cli" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                    <select id="filter-estado-cli" data-filter-column="2" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                         <option value="">Estado (Todos)</option>
                         <option value="activo">Activo</option>
                         <option value="inactivo">Inactivo</option>
@@ -299,12 +222,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 </div>
                                 <div>
                                     <div class="fw-bold text-white">{{ cliente.nombres }} {{ cliente.apellidos }}</div>
-                                    {% if cliente.rol == 'cliente' and cliente.perfil_cliente %}
-                                        <div class="text-info small fw-bold">{{ cliente.perfil_cliente.razon_social }}</div>
-                                        <div class="text-muted small">NIT: {{ cliente.perfil_cliente.nit_rut }}</div>
-                                    {% else %}
-                                        <div class="text-muted small">Doc: {{ cliente.documento }}</div>
-                                    {% endif %}
+                                    <div class="text-muted small">Doc: {{ cliente.documento }}</div>
                                 </div>
                             </div>
                         </td>
@@ -316,6 +234,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         </td>
                         <td class="p-4 align-middle">
                             <div class="d-flex gap-2">
+                                {% include "usuarios/_acciones_reporte.html" with usuario_reporte=cliente %}
                                 <a href="{% url 'usuarios:editar_usuario' cliente.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                     <i class="bi bi-pencil"></i>
                                 </a>
@@ -352,13 +271,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
                 </div>
                 <div class="col-md-4">
-                    <input type="text" id="filter-usuario-cond" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Conductor">
+                    <input type="text" id="filter-usuario-cond" data-filter-column="0" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Conductor">
                 </div>
                 <div class="col-md-4">
-                    <input type="text" id="filter-email-cond" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
+                    <input type="text" id="filter-email-cond" data-filter-column="1" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
                 </div>
                 <div class="col-md-3">
-                    <select id="filter-estado-cond" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                    <select id="filter-estado-cond" data-filter-column="2" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                         <option value="">Estado (Todos)</option>
                         <option value="activo">Activo</option>
                         <option value="inactivo">Inactivo</option>
@@ -409,6 +328,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         </td>
                         <td class="p-4 align-middle">
                             <div class="d-flex gap-2">
+                                {% include "usuarios/_acciones_reporte.html" with usuario_reporte=conductor %}
                                 <a href="{% url 'usuarios:editar_usuario' conductor.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                     <i class="bi bi-pencil"></i>
                                 </a>
@@ -445,13 +365,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
                 </div>
                 <div class="col-md-4">
-                    <input type="text" id="filter-usuario-admin" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Admin">
+                    <input type="text" id="filter-usuario-admin" data-filter-column="0" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Usuario / Admin">
                 </div>
                 <div class="col-md-4">
-                    <input type="text" id="filter-email-admin" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
+                    <input type="text" id="filter-email-admin" data-filter-column="1" class="form-control form-control-sm bg-dark text-white u-inline-b872edfb4c" placeholder="Email">
                 </div>
                 <div class="col-md-3">
-                    <select id="filter-estado-admin" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
+                    <select id="filter-estado-admin" data-filter-column="2" class="form-select form-select-sm bg-dark text-white u-inline-b872edfb4c">
                         <option value="">Estado (Todos)</option>
                         <option value="activo">Activo</option>
                         <option value="inactivo">Inactivo</option>
@@ -507,6 +427,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         </td>
                         <td class="p-4 align-middle">
                             <div class="d-flex gap-2">
+                                {% include "usuarios/_acciones_reporte.html" with usuario_reporte=admin %}
                                 {% if admin.user.username == 'Edward_Fonseca' %}
                                     {% if request.user.username == 'Edward_Fonseca' %}
                                         <a href="{% url 'usuarios:editar_usuario' admin.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">

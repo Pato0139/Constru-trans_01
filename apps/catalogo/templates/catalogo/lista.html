@@ -33,14 +33,15 @@
         </a>
     </div>
 
-    <!-- Barra de filtros estándar -->
-    <div class="inventory-page">
-        {% include "partials/filter_bar.html" with filter_fields=filter_fields form_data_ajax=True preserve_list_filters=True %}
-        <p class="small text-muted mt-n3 mb-3">Un máximo de $20.000 incluye hasta $20.999,99. Para un tope exacto, ingresa un valor intermedio, como 20500.</p>
-    </div>
-
     <!-- Contenedor de tabla -->
     <div class="inventory-page table-container inventory-materials-container rounded-4 overflow-hidden shadow-sm">
+        <div class="materiales-filter-bar">
+            <p id="ayuda-precio-maximo" class="materiales-price-help small">
+                <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                <span><strong>Precio máximo.</strong> <strong>20000</strong> incluye hasta <strong>$20.999,99</strong>. Escribe <strong>20500</strong> para un tope de <strong>$20.500</strong>.</span>
+            </p>
+            {% include "partials/filter_bar.html" with filter_fields=filter_fields form_data_ajax=True preserve_list_filters=True price_help_id="ayuda-precio-maximo" %}
+        </div>
 
         <div class="table-responsive">
             <table id="tablaMateriales"
@@ -79,17 +80,31 @@
 </div>
 
 <style>
-    /* Barra de filtros integrada al contenedor de la tabla: se aplana
-       la tarjeta (sin fondo ni sombra propios) y se separa de la tabla
-       con una linea, formando una sola pieza visual. */
+    .materiales-filter-bar {
+        border-bottom: 1px solid var(--color-border);
+        padding-top: 0.875rem;
+    }
+
     .materiales-filter-bar .filter-bar-card {
         background: transparent !important;
         box-shadow: none !important;
         border: 0 !important;
-        border-bottom: 1px solid var(--color-border) !important;
         border-radius: 0 !important;
         margin-bottom: 0 !important;
         padding: 0.875rem 1.25rem !important;
+    }
+
+    .materiales-price-help {
+        display: flex;
+        align-items: baseline;
+        gap: 0.625rem;
+        margin: 0 1.25rem;
+        padding: 0.75rem 0.875rem;
+        border-inline-start: 4px solid #3b82f6;
+        border-radius: 0.5rem;
+        background-color: rgba(59, 130, 246, 0.12);
+        color: var(--color-text, inherit);
+        line-height: 1.5;
     }
 
     /* Espaciado de la tabla: dashboard.css fuerza padding !important
@@ -117,6 +132,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/catalogo/materiales-ajax.js' %}?v=2.8"></script>
+<script src="{% static 'js/catalogo/materiales-ajax.js' %}?v=2.9"></script>
 <script src="{% static 'js/catalogo/catalogo-menu.js' %}?v=1.1"></script>
 {% endblock %}
