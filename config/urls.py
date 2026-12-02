@@ -1,10 +1,30 @@
 from django.conf import settings
 from django.contrib import admin
+from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 from django.urls import include, path
-from django.views.static import serve as serve_media
+from django.views.static import serve as static_serve
 
 from config import views as core_views
+
+_SENSITIVE_MEDIA_PREFIXES = (
+    "comprobantes/",
+    "pagos/",
+    "evidencias/",
+    "documentos/",
+    "facturas/",
+    "reportes/",
+    "novedades/",
+)
+
+
+def servir_media_protegida(request, path):
+    """Sirve archivos de MEDIA_ROOT exigiendo sesión autenticada en carpetas sensibles."""
+    normalized = (path or "").lstrip("/").replace("\\", "/")
+    if any(normalized.startswith(prefix) for prefix in _SENSITIVE_MEDIA_PREFIXES):
+        if not request.user.is_authenticated:
+            return HttpResponseForbidden("Autenticación requerida para acceder a este documento.")
+    return static_serve(request, path, document_root=settings.MEDIA_ROOT)
 
 
 def redirect_password_reset_confirm(request, uidb64, token):
@@ -43,9 +63,8 @@ urlpatterns = [
     ),
 ]
 
-if getattr(settings, "SERVIR_MEDIA_LOCAL", False):
+if settings.DEBUG or getattr(settings, "SERVIR_MEDIA_LOCAL", False):
+    media_prefix = settings.MEDIA_URL.lstrip("/")
     urlpatterns += [
-        path(f"{settings.MEDIA_URL.lstrip('/')}<path:path>", serve_media, {
-            "document_root": settings.MEDIA_ROOT,
-        }),
+        path(f"{media_prefix}<path:path>", servir_media_protegida, name="media_protegida"),
     ]

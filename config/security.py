@@ -47,10 +47,17 @@ CACHE_PREFIX = "sec:"
 # Helpers genéricos
 # ============================================================
 def obtener_ip(request):
-    """Obtiene la IP real del cliente (considerando proxies)."""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
+    """Obtiene la IP real del cliente evitando falsificación de X-Forwarded-For.
+
+    Solo confía en X-Forwarded-For cuando TRUST_X_FORWARDED_FOR=True en settings
+    (entorno detrás de proxy inverso confiable) y toma la última IP añadida por el proxy.
+    """
+    if getattr(settings, "TRUST_X_FORWARDED_FOR", False):
+        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+        if x_forwarded_for:
+            hops = [part.strip() for part in x_forwarded_for.split(",") if part.strip()]
+            if hops:
+                return hops[-1]
     return request.META.get("REMOTE_ADDR", "0.0.0.0")
 
 
