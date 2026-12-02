@@ -1213,3 +1213,433 @@ table td > .badge.bg-secondary:not(.rounded-circle) {
     background: var(--theme-count-bg) !important;
     color: var(--theme-count-text) !important;
 }
+
+/* ========================================================================
+   PULIDO INTEGRAL DE MODOS: ALTO CONTRASTE, MODO CLARO Y MODO OSCURO
+   Cubre Sidebar, Navbar, Perfil (ct-profile-*), Proveedor, Ayuda,
+   Conductor, Auditoría, Tarjetas KPI, Dock Móvil y SweetAlert2.
+   ======================================================================== */
+
+/* --- 1. ALTO CONTRASTE (WCAG AAA: #000 fondo, #fff bordes/texto, #ffd600 acento con texto #000) --- */
+[data-theme="accessibility"] .sidebar-custom .nav-link-premium.active,
+[data-theme="accessibility"] .sidebar-custom .nav-link-premium.active span,
+[data-theme="accessibility"] .sidebar-custom .nav-link-premium.active i {
+    background-color: #ffd600 !important;
+    color: #000000 !important;
+    border-color: #ffd600 !important;
+    font-weight: 800 !important;
+}
+
+[data-theme="accessibility"] .sidebar-custom .nav-link-premium.active .nav-icon-wrap {
+    background: #000000 !important;
+    color: #ffd600 !important;
+    border: 1px solid #000000 !important;
+}
+
+[data-theme="accessibility"] .sidebar-custom .nav-link-premium.active .nav-icon-wrap i {
+    background: transparent !important;
+    color: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .sidebar-custom .sidebar-role-badge,
+[data-theme="accessibility"] .sidebar-custom .sidebar-role-badge--admin,
+[data-theme="accessibility"] .sidebar-custom .sidebar-role-badge--conductor,
+[data-theme="accessibility"] .sidebar-custom .sidebar-role-badge--cliente {
+    background: #000000 !important;
+    border: 2px solid #ffd600 !important;
+    color: #ffd600 !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .sidebar-custom .sidebar-role-badge i {
+    color: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .app-navbar .bd-mode-widget--navbar .bd-mode-switch {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+[data-theme="accessibility"] .app-navbar .bd-mode-widget--navbar .bd-mode-switch__body {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    border-radius: 999px !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .app-navbar .bd-mode-widget--navbar .bd-mode-switch__icon {
+    background: #000000 !important;
+    border: 1px solid #ffd600 !important;
+    color: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .app-navbar .bd-mode-widget--navbar .bd-mode-switch__track {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+}
+
+[data-theme="accessibility"] .app-navbar .bd-mode-widget--navbar .bd-mode-switch__thumb {
+    background: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .app-navbar .bd-mode-widget--navbar .bd-mode-switch:hover .bd-mode-switch__body {
+    background: #ffd600 !important;
+    border-color: #ffd600 !important;
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .app-navbar .bd-mode-widget--navbar .bd-mode-switch:hover .bd-mode-switch__status,
+[data-theme="accessibility"] .app-navbar .bd-mode-widget--navbar .bd-mode-switch:hover .bd-mode-switch__target {
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .app-navbar .btn-dark-premium,
+[data-theme="accessibility"] .app-navbar .navbar-icon-btn {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .app-navbar .btn-dark-premium:hover {
+    background: #ffd600 !important;
+    border-color: #ffd600 !important;
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .app-navbar .btn-dark-premium:hover * {
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .ct-profile-card,
+[data-theme="accessibility"] .ct-info-box,
+[data-theme="accessibility"] .ct-status-box,
+[data-theme="accessibility"] .ct-backup-box,
+[data-theme="accessibility"] .ct-kpi-card,
+[data-theme="accessibility"] .ct-mode-box,
+[data-theme="accessibility"] .ct-bottom-card,
+[data-theme="accessibility"] .ct-section-box,
+[data-theme="accessibility"] .supplier-hero,
+[data-theme="accessibility"] .supplier-kpi-card,
+[data-theme="accessibility"] .supplier-card,
+[data-theme="accessibility"] .ayuda-card,
+[data-theme="accessibility"] .ayuda-hero,
+[data-theme="accessibility"] .ayuda-feature-card,
+[data-theme="accessibility"] .ayuda-guide-index-item,
+[data-theme="accessibility"] .ayuda-search-results,
+[data-theme="accessibility"] .ayuda-search-result-item,
+[data-theme="accessibility"] .ayuda-empty-state,
+[data-theme="accessibility"] .ayuda-manual-banner,
+[data-theme="accessibility"] .ayuda-cta-banner,
+[data-theme="accessibility"] .ayuda-faq-item,
+[data-theme="accessibility"] .driver-weather-card,
+[data-theme="accessibility"] .driver-weather-hero,
+[data-theme="accessibility"] .driver-metric-tile,
+[data-theme="accessibility"] .driver-weather-alert-card,
+[data-theme="accessibility"] .driver-deliveries-card,
+[data-theme="accessibility"] .filter-card-container,
+[data-theme="accessibility"] .auditoria-table-card,
+[data-theme="accessibility"] .stat-card,
+[data-theme="accessibility"] .action-card,
+[data-theme="accessibility"] .stats-card,
+[data-theme="accessibility"] .table-container,
+[data-theme="accessibility"] .quick-actions-panel,
+[data-theme="accessibility"] .modal-content,
+[data-theme="accessibility"] .swal2-popup {
+    background: #000000 !important;
+    background-image: none !important;
+    border: 2px solid #ffffff !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .ct-profile-name,
+[data-theme="accessibility"] .ct-panel-title,
+[data-theme="accessibility"] .ct-info-box__value,
+[data-theme="accessibility"] .ct-status-box__headline,
+[data-theme="accessibility"] .ct-kpi-card__value,
+[data-theme="accessibility"] .ct-bottom-card__value,
+[data-theme="accessibility"] .driver-weather-title,
+[data-theme="accessibility"] .driver-weather-temp-value,
+[data-theme="accessibility"] .driver-metric-val,
+[data-theme="accessibility"] .supplier-kpi-value {
+    color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .ct-info-box__label,
+[data-theme="accessibility"] .ct-status-box__kicker,
+[data-theme="accessibility"] .ct-status-box__sub,
+[data-theme="accessibility"] .ct-kpi-card__label,
+[data-theme="accessibility"] .ct-bottom-card__kicker,
+[data-theme="accessibility"] .ct-bottom-card__sub {
+    color: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .ct-info-box__icon,
+[data-theme="accessibility"] .ct-kpi-card__icon,
+[data-theme="accessibility"] .ct-avatar-change-pill,
+[data-theme="accessibility"] .ct-avatar-cam-btn {
+    background: #000000 !important;
+    border: 2px solid #ffd600 !important;
+    color: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .ct-role-pill,
+[data-theme="accessibility"] .ct-role-pill--gold,
+[data-theme="accessibility"] .ct-profile-btn--solid-gold,
+[data-theme="accessibility"] .quick-action-btn--gold,
+[data-theme="accessibility"] .btn-premium-gold {
+    background: #ffd600 !important;
+    border: 2px solid #ffd600 !important;
+    color: #000000 !important;
+    font-weight: 800 !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .ct-profile-btn--solid-gold *,
+[data-theme="accessibility"] .quick-action-btn--gold * {
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .ct-profile-btn--outline-gold,
+[data-theme="accessibility"] .ct-profile-btn--outline-blue,
+[data-theme="accessibility"] .ct-profile-btn--outline-slate,
+[data-theme="accessibility"] .ct-shortcut-pill,
+[data-theme="accessibility"] .ct-profile-shortcut,
+[data-theme="accessibility"] .quick-action-btn--blue,
+[data-theme="accessibility"] .quick-action-btn--sky,
+[data-theme="accessibility"] .quick-action-btn--slate,
+[data-theme="accessibility"] .auditoria-modulo-pill {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .ct-profile-btn--outline-gold {
+    border-color: #ffd600 !important;
+    color: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .ct-profile-btn--outline-gold:hover,
+[data-theme="accessibility"] .ct-profile-btn--outline-blue:hover,
+[data-theme="accessibility"] .ct-profile-btn--outline-slate:hover,
+[data-theme="accessibility"] .ct-shortcut-pill:hover,
+[data-theme="accessibility"] .ct-profile-shortcut:hover,
+[data-theme="accessibility"] .quick-action-btn:hover {
+    background: #ffd600 !important;
+    border-color: #ffd600 !important;
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .ct-profile-btn:hover *,
+[data-theme="accessibility"] .ct-shortcut-pill:hover *,
+[data-theme="accessibility"] .quick-action-btn:hover * {
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .mobile-bottom-nav {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .mobile-bottom-nav__item {
+    color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .mobile-bottom-nav__item.is-active {
+    background: #ffd600 !important;
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .mobile-bottom-nav__fab {
+    background: #ffd600 !important;
+    color: #000000 !important;
+    border: 2px solid #ffffff !important;
+}
+
+/* Centro de Ayuda — Alto Contraste completo (hero, chips, buscador, botones e íconos) */
+[data-theme="accessibility"] .ayuda-hero__glow {
+    display: none !important;
+}
+
+[data-theme="accessibility"] .ayuda-hero__badge,
+[data-theme="accessibility"] .ayuda-tag-btn,
+[data-theme="accessibility"] .ayuda-icon-pill,
+[data-theme="accessibility"] .ayuda-search-result-item__badge,
+[data-theme="accessibility"] .ayuda-btn--ghost,
+[data-theme="accessibility"] .ayuda-btn--blue {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .ayuda-hero__badge,
+[data-theme="accessibility"] .ayuda-icon-pill {
+    border-color: #ffd600 !important;
+    color: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .ayuda-search-box__submit,
+[data-theme="accessibility"] .ayuda-btn--gold {
+    background: #ffd600 !important;
+    border: 2px solid #ffd600 !important;
+    color: #000000 !important;
+    font-weight: 800 !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .ayuda-tag-btn:hover,
+[data-theme="accessibility"] .ayuda-btn--ghost:hover,
+[data-theme="accessibility"] .ayuda-btn--blue:hover,
+[data-theme="accessibility"] .ayuda-search-results__reset:hover {
+    background: #ffd600 !important;
+    border-color: #ffd600 !important;
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .ayuda-hero__title,
+[data-theme="accessibility"] .ayuda-hero__subtitle,
+[data-theme="accessibility"] .ayuda-quick-tags__label,
+[data-theme="accessibility"] .ayuda-feature-card__title,
+[data-theme="accessibility"] .ayuda-feature-card__text,
+[data-theme="accessibility"] .ayuda-manual-banner__title,
+[data-theme="accessibility"] .ayuda-manual-banner__desc,
+[data-theme="accessibility"] .ayuda-cta-banner__title,
+[data-theme="accessibility"] .ayuda-cta-banner__desc,
+[data-theme="accessibility"] .ayuda-faq-item__q,
+[data-theme="accessibility"] .ayuda-faq-item__a {
+    color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .ayuda-manual-banner__kicker,
+[data-theme="accessibility"] .ayuda-search-box__icon,
+[data-theme="accessibility"] .ayuda-faq-item__chev {
+    color: #ffd600 !important;
+}
+
+/* Asistente Virtual IA (botón flotante + ventana de chat) en Alto Contraste */
+[data-theme="accessibility"] .chat-widget-toggle {
+    background: #ffd600 !important;
+    background-image: none !important;
+    border: 2px solid #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .chat-widget-toggle i {
+    color: #000000 !important;
+}
+
+[data-theme="accessibility"] .chat-widget-box {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+
+[data-theme="accessibility"] .chat-widget-header {
+    background: #000000 !important;
+    background-image: none !important;
+    border-bottom: 2px solid #ffffff !important;
+    color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .chat-widget-title {
+    color: #ffd600 !important;
+}
+
+[data-theme="accessibility"] .chat-widget-subtitle {
+    color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .chat-widget-close {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .chat-widget-messages,
+[data-theme="accessibility"] .chat-widget-input-container {
+    background: #000000 !important;
+    border-color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .chat-message.bot .chat-message-bubble {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .chat-message.user .chat-message-bubble {
+    background: #ffd600 !important;
+    border: 2px solid #ffd600 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+}
+
+[data-theme="accessibility"] .chat-widget-input {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+    color: #ffffff !important;
+}
+
+[data-theme="accessibility"] .chat-widget-send {
+    background: #ffd600 !important;
+    border: 2px solid #ffd600 !important;
+    color: #000000 !important;
+}
+
+/* --- 2. MODO CLARO: asegurar tarjetas de perfil y botones sin fondos oscuros residuales --- */
+[data-theme="light"] .ct-profile-card,
+[data-theme="light"] .ct-bottom-card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+}
+
+[data-theme="light"] .ct-info-box,
+[data-theme="light"] .ct-status-box,
+[data-theme="light"] .ct-backup-box,
+[data-theme="light"] .ct-kpi-card,
+[data-theme="light"] .ct-mode-box {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+[data-theme="light"] .ct-profile-name,
+[data-theme="light"] .ct-panel-title,
+[data-theme="light"] .ct-info-box__value,
+[data-theme="light"] .ct-status-box__headline,
+[data-theme="light"] .ct-kpi-card__value,
+[data-theme="light"] .ct-bottom-card__value {
+    color: #0f172a !important;
+}
+
+[data-theme="light"] .ct-profile-btn--outline-slate,
+[data-theme="light"] .ct-shortcut-pill,
+[data-theme="light"] .ct-profile-shortcut {
+    background: #f1f5f9 !important;
+    border: 1px solid #94a3b8 !important;
+    color: #0f172a !important;
+}
+
+[data-theme="light"] .ct-profile-btn--outline-blue {
+    background: #eff6ff !important;
+    border: 1px solid #2563eb !important;
+    color: #1d4ed8 !important;
+}
+
+[data-theme="light"] .ct-profile-btn--outline-gold {
+    background: #fffbeb !important;
+    border: 1px solid #d97706 !important;
+    color: #92400e !important;
+}

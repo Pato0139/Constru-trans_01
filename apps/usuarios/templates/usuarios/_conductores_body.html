@@ -4,7 +4,7 @@
         <div class="conductor-identity">
             <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center fw-bold text-white shadow-sm flex-shrink-0" style="width: 38px; height: 38px; min-width: 38px;">
                 {% if conductor.foto_perfil %}
-                    <img src="{{ conductor.foto_perfil.url }}" alt="{{ conductor.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover">
+                    <img src="{{ conductor.foto_perfil.url }}" alt="{{ conductor.nombres }} {{ conductor.apellidos }}" class="rounded-circle w-100 h-100 object-fit-cover">
                 {% else %}
                     {{ conductor.iniciales }}
                 {% endif %}

@@ -7,6 +7,7 @@ por separado y permite recuperar solo la aplicación que haga falta.
 """
 
 import os
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -145,23 +146,42 @@ def _dump_sql_por_app(db_url, etiqueta, timestamp, destino, log):
 def _dump_json_por_app(alias, timestamp, destino, log):
     """Genera un archivo JSON por aplicación usando ``dumpdata``."""
     creados = []
+    try:
+        tablas_existentes = set(connections[alias].introspection.table_names())
+    except Exception:  # noqa: BLE001
+        tablas_existentes = None
+
     for app_label, _tablas in _apps_con_tablas():
         if app_label in APPS_SIN_JSON:
             continue
 
+        # Incluir solo modelos cuyas tablas existan realmente en la BD destino
+        modelos_app = []
+        app_cfg = apps.get_app_config(app_label)
+        for modelo in app_cfg.get_models():
+            meta = modelo._meta
+            if meta.proxy or not meta.managed or meta.swapped:
+                continue
+            if meta.label_lower in MODELOS_EXCLUIDOS_JSON:
+                continue
+            if tablas_existentes is not None and meta.db_table not in tablas_existentes:
+                continue
+            modelos_app.append(meta.label)
+
+        if not modelos_app:
+            continue
+
         archivo = destino / f"{app_label}_{alias}_{timestamp}.json"
         try:
-            with open(archivo, "w", encoding="utf-8") as f:
-                call_command(
-                    "dumpdata",
-                    app_label,
-                    database=alias,
-                    indent=2,
-                    natural_foreign=True,
-                    natural_primary=True,
-                    exclude=MODELOS_EXCLUIDOS_JSON,
-                    stdout=f,
-                )
+            call_command(
+                "dumpdata",
+                *modelos_app,
+                database=alias,
+                indent=2,
+                use_base_manager=True,
+                exclude=MODELOS_EXCLUIDOS_JSON,
+                output=str(archivo),
+            )
             creados.append(archivo)
         except Exception as error:  # noqa: BLE001 - se reporta y continúa con el resto
             log(f"❌ Error en dumpdata ({app_label}): {error}")
@@ -211,8 +231,11 @@ def generar_backup(destino="backups", fmt="both", log=print):
                 continue
 
             if fmt in ("sql", "both"):
-                log(f"⏳ Generando respaldos SQL por aplicación para {alias}...")
-                creados += _dump_sql_por_app(db_url, alias, timestamp, carpeta, log)
+                if shutil.which("pg_dump"):
+                    log(f"⏳ Generando respaldos SQL por aplicación para {alias}...")
+                    creados += _dump_sql_por_app(db_url, alias, timestamp, carpeta, log)
+                else:
+                    log(f"ℹ️  'pg_dump' no está instalado; se usará respaldo JSON para {alias}.")
 
             if fmt in ("json", "both"):
                 log(f"⏳ Generando respaldos JSON por aplicación para {alias}...")
