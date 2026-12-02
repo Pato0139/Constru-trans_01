@@ -132,6 +132,94 @@
   if (window.jQuery) {
     window.jQuery(document).on('draw.dt', ensureMobileTableScroll);
   }
+
+  // =========================================================================
+  // Respaldo global automático de imágenes (avatares y media faltantes tras git clone)
+  // Si una imagen no existe en disco, siempre muestra un avatar/imagen por defecto.
+  // =========================================================================
+  var AVATAR_COLORS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#4f46e5', '#0d9488'];
+
+  function _inicialesDesdeTexto(texto) {
+    var clean = String(texto || '').trim();
+    if (!clean || /^avatar$/i.test(clean)) return 'CT';
+    var parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return clean.slice(0, 2).toUpperCase();
+  }
+
+  function _colorDeterministico(texto) {
+    var s = String(texto || 'CT');
+    var h = 0;
+    for (var i = 0; i < s.length; i++) {
+      h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    }
+    return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length];
+  }
+
+  function _svgAvatarDataUri(altText) {
+    var initials = _inicialesDesdeTexto(altText);
+    var bg = _colorDeterministico(altText);
+    var svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">' +
+        '<rect width="80" height="80" rx="40" fill="' + bg + '"/>' +
+        '<text x="40" y="42" text-anchor="middle" dominant-baseline="central" ' +
+          'fill="#ffffff" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" ' +
+          'font-size="30" font-weight="700">' + initials + '</text>' +
+      '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  var DEFAULT_MEDIA_SVG =
+    'data:image/svg+xml;charset=utf-8,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90">' +
+        '<rect width="120" height="90" rx="10" fill="#1e293b"/>' +
+        '<rect x="34" y="24" width="52" height="36" rx="6" fill="none" stroke="#64748b" stroke-width="3"/>' +
+        '<circle cx="48" cy="36" r="4" fill="#94a3b8"/>' +
+        '<path d="M36 56 L54 42 L66 51 L74 45 L84 56 Z" fill="#475569"/>' +
+      '</svg>'
+    );
+
+  function aplicarImagenPorDefecto(img) {
+    if (!img || img.tagName !== 'IMG' || img.dataset.ctFallbackApplied === '1') return;
+    var src = img.getAttribute('src') || '';
+    if (src.indexOf('data:image/') === 0) return;
+    img.dataset.ctFallbackApplied = '1';
+
+    var esAvatar =
+      src.indexOf('/perfiles/') !== -1 ||
+      img.classList.contains('rounded-circle') ||
+      img.classList.contains('navbar-avatar-img') ||
+      !!img.closest('.avatar-container, .conductor-identity, .user-avatar');
+
+    if (esAvatar) {
+      img.src = _svgAvatarDataUri(img.getAttribute('alt') || 'Usuario');
+    } else {
+      img.src = DEFAULT_MEDIA_SVG;
+    }
+  }
+
+  document.addEventListener('error', function (e) {
+    if (e.target && e.target.tagName === 'IMG') {
+      aplicarImagenPorDefecto(e.target);
+    }
+  }, true);
+
+  function revisarImagenesRotas() {
+    document.querySelectorAll('img').forEach(function (img) {
+      if (img.complete && img.naturalWidth === 0) {
+        aplicarImagenPorDefecto(img);
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', revisarImagenesRotas);
+  document.addEventListener('app:page-loaded', revisarImagenesRotas);
+  if (window.jQuery) {
+    window.jQuery(document).on('draw.dt', revisarImagenesRotas);
+  }
 })();
 </script>
 {% endwith %}

@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 #  CONSTRU-TRANS - Instalador para Windows (PowerShell)
 #  Uso:  .\setup\setup_windows.ps1 [-Dev] [-Seed] [-ResetDb]
 #  Configura el entorno virtual, instala dependencias y prepara la base de datos.

@@ -813,7 +813,36 @@ def mis_pagos(request):
         .filter(Q(pedido__usuario=usuario) | Q(pedido__cliente__usuario=usuario))
         .order_by("-fecha_registro")
     )
-    return render(request, "pagos/mis_pagos.html", {"pagos": pagos})
+
+    q = (request.GET.get("q") or "").strip()
+    estado = (request.GET.get("estado") or "").strip()
+    fecha = (request.GET.get("fecha") or "").strip()
+
+    if q:
+        q_num = q.upper().replace("#PAG-", "").replace("PAG-", "").replace("#CT-", "").replace("CT-", "").strip()
+        filtro_q = Q(observaciones__icontains=q) | Q(metodo__icontains=q)
+        if q_num.isdigit():
+            filtro_q |= Q(id=int(q_num)) | Q(pedido__codigo_pedido=int(q_num))
+        pagos = pagos.filter(filtro_q)
+
+    if estado in {Pago.PENDIENTE, Pago.APROBADO, Pago.RECHAZADO}:
+        pagos = pagos.filter(estado=estado)
+
+    if fecha:
+        pagos = pagos.filter(fecha_registro__date=fecha)
+
+    return render(
+        request,
+        "pagos/mis_pagos.html",
+        {
+            "pagos": pagos,
+            "query": q,
+            "estado_actual": estado,
+            "fecha_actual": fecha,
+            "estados": Pago.ESTADOS,
+            "has_filters": bool(q or estado or fecha),
+        },
+    )
 
 
 @role_required(["admin", "cliente"])
