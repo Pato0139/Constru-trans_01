@@ -66,7 +66,17 @@ def lista_vehiculos(request):
         ),
         to_attr="asignaciones_activas",
     )
-    vehiculos = _vehiculos_con_fallback_seguro().prefetch_related(asignaciones_activas)
+    entregas_en_ruta = Prefetch(
+        "entregas",
+        queryset=Entrega.objects.filter(estado="en_ruta", conductor__isnull=False)
+        .exclude(pedido__estado__in=[Pedido.ENTREGADO, Pedido.CANCELADO])
+        .select_related("conductor__usuario")
+        .order_by("id_entrega"),
+        to_attr="entregas_en_ruta",
+    )
+    vehiculos = _vehiculos_con_fallback_seguro().prefetch_related(
+        asignaciones_activas, entregas_en_ruta
+    )
 
     if id_vehiculo and id_vehiculo.isdigit():
         vehiculos = vehiculos.filter(id_vehiculo=int(id_vehiculo))
@@ -171,7 +181,13 @@ def lista_vehiculos(request):
     vehiculos = list(vehiculos)
     for v in vehiculos:
         asignacion = v.asignaciones_activas[0] if v.asignaciones_activas else None
-        v.conductor = asignacion.conductor.usuario if asignacion else None
+        envio = v.entregas_en_ruta[0] if v.entregas_en_ruta else None
+        v.conductor = envio.conductor.usuario if envio else (
+            asignacion.conductor.usuario if asignacion else None
+        )
+        v.asignacion_por_revisar = bool(
+            envio and (asignacion is None or asignacion.conductor_id != envio.conductor_id)
+        )
 
     context = {
         "vehiculos": vehiculos,
@@ -203,7 +219,7 @@ def crear_vehiculo(request):
     )
 
     if request.method == "POST":
-        placa = request.POST.get("placa")
+        placa = "".join((request.POST.get("placa") or "").upper().replace("-", "").split())
         tipo = request.POST.get("tipo")
         marca = request.POST.get("marca", "").strip()
         modelo = request.POST.get("modelo", "").strip()
@@ -231,7 +247,7 @@ def crear_vehiculo(request):
                 marca=marca,
                 modelo=modelo,
                 tipo_vehiculo=tipo,
-                capacidad_carga=capacidad,
+                capacidad_carga=capacidad_decimal,
                 estado="disponible",
             )
             vehiculo.full_clean()
@@ -256,7 +272,10 @@ def crear_vehiculo(request):
             messages.error(
                 request, "Error: La placa ya existe o el conductor ya tiene un vehículo."
             )
-        except (ValidationError, ValueError):
+        except ValidationError as exc:
+            for error in exc.messages:
+                messages.error(request, error)
+        except (InvalidOperation, ValueError):
             messages.error(request, "Revisa los datos del vehículo y el conductor seleccionado.")
         except Exception as e:
             messages.error(request, f"Error: {str(e)}")
@@ -294,8 +313,11 @@ def editar_vehiculo(request, id):
 
     if request.method == "POST":
         nuevo_estado = request.POST.get("estado")
+        if nuevo_estado == "en_ruta" and vehiculo.estado != "en_ruta":
+            messages.error(request, "El vehículo pasa a En ruta al iniciar una entrega con conductor asignado.")
+            return redirect("logistica:editar_vehiculo", id=vehiculo.pk)
         conductor_id = request.POST.get("conductor") or None
-        conductor_actual_id = current_assignment.conductor.usuario_id if current_assignment else None
+        conductor_actual_id = str(current_assignment.conductor_id) if current_assignment else None
 
         entregas_activas = Entrega.objects.filter(
             vehiculo=vehiculo, estado__in=["pendiente", "en_ruta"]
@@ -342,29 +364,34 @@ def editar_vehiculo(request, id):
                         },
                         status=400,
                     )
-                vehiculo.placa = request.POST.get("placa")
+                placa = request.POST.get("placa") or ""
+                if placa != vehiculo.placa:
+                    vehiculo.placa = "".join(placa.upper().replace("-", "").split())
                 vehiculo.tipo_vehiculo = request.POST.get("tipo")
                 vehiculo.marca = marca_sel
                 vehiculo.modelo = request.POST.get("modelo", "").strip()
                 capacidad = request.POST.get("capacidad", "").replace(",", ".")
                 try:
                     capacidad_decimal = Decimal(capacidad)
-                    if capacidad_decimal < Decimal("5") and capacidad_decimal != vehiculo.capacidad_carga:
-                        raise ValidationError("La capacidad mínima para vehículos nuevos o modificados es 5 toneladas.")
+                    if not capacidad_decimal.is_finite() or (
+                        capacidad_decimal < Decimal("5") and capacidad_decimal != vehiculo.capacidad_carga
+                    ):
+                        raise ValueError
                 except (InvalidOperation, ValueError):
-                    messages.error(request, "Indica una capacidad válida en toneladas.")
+                    messages.error(request, "Indica una capacidad válida de al menos 5 toneladas.")
                     return render(
                         request,
                         "logistica/form.html",
                         {"vehiculo": vehiculo, "action": "editar", "conductores": conductores, "marcas": MARCAS_VEHICULO},
                         status=400,
                     )
-                vehiculo.capacidad_carga = capacidad
+                vehiculo.capacidad_carga = capacidad_decimal
                 vehiculo.estado = nuevo_estado
                 try:
                     vehiculo.full_clean()
-                except ValidationError:
-                    messages.error(request, "Revisa los datos del vehículo.")
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        messages.error(request, error)
                     return render(
                         request,
                         "logistica/form.html",
@@ -376,18 +403,19 @@ def editar_vehiculo(request, id):
                         },
                         status=400,
                     )
-                vehiculo.save()
-
                 try:
-                    if conductor_id != conductor_actual_id:
-                        ConductorVehiculo.objects.filter(
-                            vehiculo=vehiculo, fecha_fin__isnull=True
-                        ).update(fecha_fin=now())
+                    db_alias = vehiculo._state.db
+                    with transaction.atomic(using=db_alias):
+                        vehiculo.save(using=db_alias)
+                        if conductor_id != conductor_actual_id:
+                            ConductorVehiculo.objects.using(db_alias).filter(
+                                vehiculo=vehiculo, fecha_fin__isnull=True
+                            ).update(fecha_fin=now())
 
-                        if conductor_id and conductor_perfil:
-                            ConductorVehiculo.objects.create(
-                                conductor=conductor_perfil, vehiculo=vehiculo
-                            )
+                            if conductor_id and conductor_perfil:
+                                ConductorVehiculo.objects.using(db_alias).create(
+                                    conductor=conductor_perfil, vehiculo=vehiculo
+                                )
 
                     messages.success(request, f"Vehículo {vehiculo.placa} actualizado.")
                     return redirect("logistica:lista_vehiculos")
@@ -395,8 +423,9 @@ def editar_vehiculo(request, id):
                     messages.error(
                         request, "Error: La placa ya existe o el conductor ya tiene un vehículo."
                     )
-                except Exception as e:
-                    messages.error(request, f"Error: {str(e)}")
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        messages.error(request, error)
 
     context = {"vehiculo": vehiculo, "action": "editar", "conductores": conductores, "marcas": MARCAS_VEHICULO}
 

@@ -815,6 +815,37 @@ table.table {
   max-width: 100%;
 }
 
+/* Conserva el ancho del área de contenido sin los márgenes negativos de Bootstrap. */
+body[data-ajax-shell] .main-content > [data-ajax-content] > .row {
+  margin-inline: 0;
+}
+
+@media (min-width: 768px) {
+  body[data-ajax-shell] .main-content.app-main {
+    scrollbar-gutter: stable both-edges;
+  }
+}
+
+@media (max-width: 767.98px) {
+  body[data-ajax-shell] .main-content.app-main {
+    padding-inline: var(--page-gutter) !important;
+    scrollbar-width: none !important;
+  }
+
+  body[data-ajax-shell] .main-content.app-main::-webkit-scrollbar {
+    display: none;
+  }
+
+  body[data-ajax-shell] :is(.app-navbar, .app-topbar) {
+    left: var(--page-gutter) !important;
+    right: var(--page-gutter) !important;
+  }
+
+  body[data-ajax-shell] .main-content > [data-ajax-content] > .row > [class*="col-"]:only-child {
+    padding-inline: 0;
+  }
+}
+
 .main-content :is(input, select, textarea, .form-control, .form-select) {
   max-width: 100%;
 }

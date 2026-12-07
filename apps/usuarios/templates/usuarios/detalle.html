@@ -4,7 +4,12 @@
 {% block title %}Mi Perfil - Administrador | Constru-Trans{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.3">
+<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.6">
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'js/usuarios/cargar-foto-perfil.js' %}"></script>
 {% endblock %}
 
 {% block content %}
@@ -21,26 +26,23 @@
                     <input type="file" name="foto_perfil" id="ctAvatarFileInput"
                         accept="image/png,image/jpeg,image/webp">
                 </form>
+                <div id="ctAvatarUploadStatus" class="small text-center" role="status"></div>
 
                 <div class="ct-avatar-stage">
                     {% if usuario.foto_perfil and not fotos_perfil_no_disponibles %}
-                    <img src="{{ usuario.foto_perfil.url }}" alt="{{ usuario.get_full_name|default:usuario.username }}"
-                        class="ct-avatar-img">
+                        <button type="button" class="ct-avatar-zoom" data-bs-toggle="modal"
+                                data-bs-target="#ctAvatarZoomModal" aria-label="Ampliar foto de perfil">
+                            <img src="{{ usuario.foto_perfil.url }}" alt="" class="ct-avatar-img">
+                        </button>
                     {% else %}
                     <div class="ct-avatar-fallback">{{ usuario.nombres|default:usuario.username|slice:":1"|upper }}
                     </div>
                     {% endif %}
-                    {% if not fotos_perfil_no_disponibles %}
-                    <label for="ctAvatarFileInput" class="ct-avatar-cam-btn" title="Cambiar foto de perfil"
-                        aria-label="Cambiar foto de perfil">
-                        <i class="bi bi-camera"></i>
-                    </label>
-                    <label for="ctAvatarFileInput" class="ct-avatar-change-pill">
-                        <i class="bi bi-camera"></i> Cambiar foto
-                    </label>
-                    {% endif %}
                 </div>
 
+                {% if not fotos_perfil_no_disponibles %}
+                    {% include "partials/acciones_foto_perfil.html" with foto=usuario.foto_perfil %}
+                {% endif %}
                 <h1 class="ct-profile-name">{{ usuario.nombres }} {{ usuario.apellidos }}</h1>
                 <div class="text-center">
                     <span class="ct-role-pill ct-role-pill--gold">
@@ -98,61 +100,6 @@
         <div class="col-lg-7" data-aos="fade-left">
             <section class="ct-profile-card ct-profile-card--right">
                 <h2 class="ct-panel-title">Gestión de Sistema</h2>
-
-                <div class="ct-status-box">
-                    <div>
-                        <div class="ct-status-box__kicker">Estado de Base de Datos</div>
-                        <h3 class="ct-status-box__headline">
-                            {% if bd_usando_remota %}Nube Activa (PostgreSQL){% else %}Modo Local (SQLite3){% endif %}
-                        </h3>
-                        <p class="ct-status-box__sub" id="ctSyncStatusSub">
-                            {% if bd_neon_principal %}
-                            <i class="bi bi-database me-1"></i> PostgreSQL en Neon
-                            {% else %}
-                            <i class="bi bi-hdd-stack me-1"></i>
-                            Copia local: SQLite3
-                            {% if bd_usando_remota %}
-                            <span class="ct-status-ok">(Sincronización automática activa)</span>
-                            {% else %}
-                            <span class="ct-status-warn">(Trabajando sin nube)</span>
-                            {% endif %}
-                            {% endif %}
-                        </p>
-                    </div>
-                    {% if not bd_neon_principal %}
-                    <form id="ctSyncLocalForm" method="POST" action="{% url 'usuarios:sincronizar_bd_local' %}">
-                        {% csrf_token %}
-                        <button type="submit" id="ctSyncLocalBtn" class="ct-profile-btn ct-profile-btn--outline-gold">
-                            <i class="bi bi-arrow-repeat"></i> Sincronizar Base Local
-                        </button>
-                    </form>
-                    {% endif %}
-                </div>
-
-                {% if puede_gestionar_copias %}
-                <div class="ct-mode-box" id="copias-de-seguridad">
-                    <div class="ct-mode-box__title">Copias de seguridad</div>
-                    <div class="ct-mode-box__actions">
-                        <a href="{% url 'usuarios:descargar_backup' %}" class="ct-profile-btn ct-profile-btn--outline-blue">
-                            <i class="bi bi-database-down"></i> Descargar Backup de Recuperación
-                        </a>
-                        {% if bd_neon_principal %}
-                        <a href="https://console.neon.tech/" target="_blank" rel="noopener noreferrer"
-                            class="ct-profile-btn ct-profile-btn--outline-gold">
-                            <i class="bi bi-database-up" aria-hidden="true"></i> Restaurar Neon
-                            <span class="visually-hidden">(abre la consola de Neon en otra pestaña)</span>
-                        </a>
-                        {% else %}
-                        <a href="{% url 'usuarios:restaurar_backup' %}" class="ct-profile-btn ct-profile-btn--outline-gold">
-                            <i class="bi bi-database-up"></i> Restaurar copia de seguridad
-                        </a>
-                        {% endif %}
-                    </div>
-                    {% if bd_neon_principal %}
-                    <p class="ct-status-box__sub mt-2 mb-0">Recupera PostgreSQL desde el historial de tu proyecto en Neon. Para restaurar un archivo SQLite, abre Mi Cuenta en la instalación local.</p>
-                    {% endif %}
-                </div>
-                {% endif %}
 
                 <div class="ct-kpi-grid">
                     <div class="ct-kpi-card">
@@ -226,45 +173,9 @@
     </div>
 </div>
 
+{% if usuario.foto_perfil and not fotos_perfil_no_disponibles %}
+    {% include "partials/ampliar_foto_perfil.html" with perfil=usuario %}
+{% endif %}
 {% include "partials/cambiar_password_modal.html" %}
 
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const syncForm = document.getElementById('ctSyncLocalForm');
-        const syncBtn = document.getElementById('ctSyncLocalBtn');
-        const syncSub = document.getElementById('ctSyncStatusSub');
-        if (syncForm && syncBtn && syncForm.dataset.bound !== '1') {
-            syncForm.dataset.bound = '1';
-            syncForm.addEventListener('submit', async function (e) {
-                e.preventDefault();
-                const originalHtml = syncBtn.innerHTML;
-                syncBtn.disabled = true;
-                syncBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sincronizando...';
-                try {
-                    const resp = await fetch(syncForm.action, {
-                        method: 'POST',
-                        body: new FormData(syncForm),
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                        credentials: 'same-origin',
-                    });
-                    const data = await resp.json();
-                    if (resp.ok && data.ok) {
-                        if (syncSub) {
-                            syncSub.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> ' + (data.message || 'Base local actualizada.');
-                        }
-                    } else if (syncSub) {
-                        syncSub.innerHTML = '<i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> ' + (data.error || 'No se pudo sincronizar.');
-                    }
-                } catch (_err) {
-                    if (syncSub) {
-                        syncSub.innerHTML = '<i class="bi bi-exclamation-triangle-fill text-danger me-1"></i> Error de red al sincronizar.';
-                    }
-                } finally {
-                    syncBtn.disabled = false;
-                    syncBtn.innerHTML = originalHtml;
-                }
-            });
-        }
-    });
-</script>
 {% endblock %}

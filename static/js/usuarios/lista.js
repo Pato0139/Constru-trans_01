@@ -7,20 +7,15 @@
  * @listens DOMContentLoaded
  */
 document.addEventListener('DOMContentLoaded', function() {
-    const search = document.getElementById('searchForm');
-    const searchInput = search?.elements.q;
-    const clearSearch = document.getElementById('clearUserSearch');
-    if (searchInput && clearSearch) {
-        document.getElementById('userTabsContent')?.addEventListener('click', event => {
-            if (!event.target.closest('.ct-filter-actions [id^="clear-filters-"]')) return;
-            searchInput.value = '';
-            searchInput.dispatchEvent(new Event('input'));
-            if (new URLSearchParams(window.location.search).get('q')) {
-                event.stopPropagation();
-                window.location.assign(clearSearch.href);
-            }
-        }, true);
-    }
+    document.getElementById('userTabsContent')?.addEventListener('click', event => {
+        if (!event.target.closest('.ct-filter-actions [id^="clear-filters-"]')) return;
+        const url = new URL(window.location);
+        if (url.searchParams.get('q')) {
+            event.stopPropagation();
+            url.searchParams.delete('q');
+            window.location.assign(url);
+        }
+    }, true);
 
     /**
      * Manejador de clic en pestañas para actualizar estado activo
@@ -51,17 +46,9 @@ document.addEventListener('DOMContentLoaded', function() {
  * @param {string} tabName - Nombre de la pestaña activa
  */
 function updateActiveTab(tabName) {
-    // Actualizar el input oculto del formulario de búsqueda
-    const activeTabInput = document.getElementById('activeTabInput');
-    if (activeTabInput) {
-        activeTabInput.value = tabName;
-    }
-    
     // Opcional: Actualizar la URL sin recargar la página para que si el usuario copia el link, mantenga la pestaña
     const url = new URL(window.location);
     url.searchParams.set('tab', tabName);
-    const clearSearch = document.getElementById('clearUserSearch');
-    if (clearSearch) clearSearch.href = '?tab=' + encodeURIComponent(tabName);
     window.history.pushState({}, '', url);
 
     /**

@@ -72,6 +72,22 @@ class ImprevistosLogisticosTests(TestCase):
             {"motivo": "operativo", **data},
         )
 
+    def test_lista_muestra_el_conductor_de_la_entrega_en_ruta_sin_reserva(self):
+        Entrega.objects.filter(pk=self.entrega.pk).update(estado="en_ruta")
+        Vehiculo.objects.filter(pk=self.vehiculo.pk).update(estado="en_ruta")
+
+        response = self.client.get(reverse("logistica:lista_vehiculos"), {"estado": "en_ruta"})
+
+        self.assertContains(response, "Conductor Prueba")
+        self.assertContains(response, "Revisar asignación")
+
+    def test_edicion_no_permite_marcar_un_vehiculo_en_ruta_manualmente(self):
+        url = reverse("logistica:editar_vehiculo", args=[self.vehiculo_alt.pk])
+        response = self.client.post(url, {"estado": "en_ruta"})
+        self.assertRedirects(response, url)
+        self.vehiculo_alt.refresh_from_db()
+        self.assertEqual(self.vehiculo_alt.estado, "disponible")
+
     def test_reasigna_solo_conductor_y_conserva_vehiculo(self):
         response = self._reassign(conductor=self.conductor_alt.pk)
         self.assertEqual(response.status_code, 302)
@@ -81,12 +97,12 @@ class ImprevistosLogisticosTests(TestCase):
         self.pedido.refresh_from_db()
         self.assertEqual(self.pedido.estado, Pedido.VEHICULO_ASIGNADO)
 
-    def test_reasigna_solo_vehiculo_y_conserva_conductor(self):
+    def test_rechaza_cambiar_vehiculo_del_conductor_con_entrega_activa(self):
         response = self._reassign(vehiculo=self.vehiculo_alt.pk)
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         self.entrega.refresh_from_db()
         self.assertEqual(self.entrega.conductor_id, self.conductor.pk)
-        self.assertEqual(self.entrega.vehiculo_id, self.vehiculo_alt.pk)
+        self.assertEqual(self.entrega.vehiculo_id, self.vehiculo.pk)
 
     def test_reasigna_ambos_recursos_y_guarda_bitacora(self):
         response = self._reassign(conductor=self.conductor_alt.pk, vehiculo=self.vehiculo_alt.pk)
@@ -98,7 +114,7 @@ class ImprevistosLogisticosTests(TestCase):
         )
         self.assertTrue(Notificacion.objects.filter(usuario=self.cliente, titulo__startswith="Actualización logística").exists())
 
-    def test_permite_reasignar_a_conductor_con_otro_envio_y_conserva_el_otro_pedido(self):
+    def test_permite_reasignar_al_mismo_vehiculo_del_nuevo_conductor(self):
         pedido_otro = Pedido.objects.create(usuario=self.cliente, estado=Pedido.VEHICULO_ASIGNADO)
         entrega_otra = Entrega.objects.create(
             pedido=pedido_otro,
@@ -107,12 +123,12 @@ class ImprevistosLogisticosTests(TestCase):
             estado="pendiente",
             direccion_entrega="Santa Marta, Colombia",
         )
-        response = self._reassign(conductor=self.conductor_alt.pk)
+        response = self._reassign(conductor=self.conductor_alt.pk, vehiculo=self.vehiculo_alt.pk)
         self.assertEqual(response.status_code, 302)
         self.entrega.refresh_from_db()
         entrega_otra.refresh_from_db()
         self.assertEqual(self.entrega.conductor_id, self.conductor_alt.pk)
-        self.assertEqual(self.entrega.vehiculo_id, self.vehiculo.pk)
+        self.assertEqual(self.entrega.vehiculo_id, self.vehiculo_alt.pk)
         self.assertEqual(entrega_otra.conductor_id, self.conductor_alt.pk)
         self.assertEqual(entrega_otra.vehiculo_id, self.vehiculo_alt.pk)
 
@@ -132,16 +148,16 @@ class ImprevistosLogisticosTests(TestCase):
             direccion_entrega="Santa Marta, Colombia",
         )
 
-        response = self._reassign(conductor=self.conductor_alt.pk)
+        response = self._reassign(conductor=self.conductor_alt.pk, vehiculo=self.vehiculo.pk)
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         asignacion_actual.refresh_from_db()
         asignacion_otro_pedido.refresh_from_db()
         entrega_otra.refresh_from_db()
-        self.assertIsNotNone(asignacion_actual.fecha_fin)
+        self.assertIsNone(asignacion_actual.fecha_fin)
         self.assertIsNone(asignacion_otro_pedido.fecha_fin)
         self.assertEqual(entrega_otra.vehiculo_id, self.vehiculo_alt.pk)
-        self.assertTrue(
+        self.assertFalse(
             ConductorVehiculo.objects.filter(
                 conductor=self.conductor_alt,
                 vehiculo=self.vehiculo,
@@ -162,6 +178,21 @@ class ImprevistosLogisticosTests(TestCase):
         self.assertEqual(self.entrega.vehiculo_id, self.vehiculo.pk)
         self.assertIsNone(asignacion.fecha_fin)
 
+    def test_reasignar_libera_la_reserva_anterior_del_conductor_sin_entregas(self):
+        reserva = ConductorVehiculo.objects.create(
+            conductor=self.conductor_alt, vehiculo=self.vehiculo_alt,
+        )
+        response = self._reassign(conductor=self.conductor_alt.pk, vehiculo=self.vehiculo.pk)
+        self.assertEqual(response.status_code, 302)
+        reserva.refresh_from_db()
+        self.entrega.refresh_from_db()
+        self.assertIsNotNone(reserva.fecha_fin)
+        self.assertEqual(self.entrega.conductor_id, self.conductor_alt.pk)
+        self.assertEqual(self.entrega.vehiculo_id, self.vehiculo.pk)
+        self.assertFalse(ConductorVehiculo.objects.filter(
+            vehiculo=self.vehiculo_alt, fecha_fin__isnull=True
+        ).exists())
+
     def test_rechaza_vehiculo_fuera_de_servicio_y_no_cambia_asignacion(self):
         self.vehiculo_alt.estado = "mantenimiento"
         self.vehiculo_alt.save(update_fields=["estado"])
@@ -178,7 +209,7 @@ class ImprevistosLogisticosTests(TestCase):
         self.vehiculo.estado = "en_ruta"
         self.vehiculo.save(update_fields=["estado"])
 
-        response = self._reassign(vehiculo=self.vehiculo_alt.pk)
+        response = self._reassign(conductor=self.conductor_alt.pk, vehiculo=self.vehiculo_alt.pk)
         self.assertEqual(response.status_code, 302)
         self.pedido.refresh_from_db()
         self.entrega.refresh_from_db()

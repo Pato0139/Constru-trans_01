@@ -1,0 +1,16 @@
+<div class="ct-avatar-actions">
+    <label for="ctAvatarFileInput" class="btn btn-sm rounded-pill ct-avatar-change-pill">
+        <i class="bi bi-camera me-1" aria-hidden="true"></i> Cambiar foto
+    </label>
+    {% if foto %}
+        <form method="post" action="{% url 'usuarios:editar_perfil' %}" data-ajax="false"
+              data-confirm-action="¿Quieres quitar tu foto de perfil?">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove_photo">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
+                <i class="bi bi-trash me-1" aria-hidden="true"></i> Quitar foto
+            </button>
+        </form>
+    {% endif %}
+</div>

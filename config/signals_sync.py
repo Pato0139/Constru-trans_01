@@ -49,6 +49,8 @@ def _debe_replicar_a_remota(sender, using) -> bool:
 
 @receiver(post_save, dispatch_uid="core_replicar_remota_a_local_save")
 def replicar_guardado_a_local(sender, instance, using=None, **kwargs):
+    if getattr(settings, "AISLAR_BD_LOCAL", False):
+        return
     db_used = using or getattr(instance._state, "db", None)
     if _debe_replicar_a_local(sender, db_used):
         replicar = replicar_instancia_a_local
@@ -65,6 +67,8 @@ def replicar_guardado_a_local(sender, instance, using=None, **kwargs):
 
 @receiver(post_delete, dispatch_uid="core_replicar_remota_a_local_delete")
 def replicar_borrado_a_local(sender, instance, using=None, **kwargs):
+    if getattr(settings, "AISLAR_BD_LOCAL", False):
+        return
     db_used = using or getattr(instance._state, "db", None)
     if _debe_replicar_a_local(sender, db_used):
         eliminar_instancia_en_local(instance)

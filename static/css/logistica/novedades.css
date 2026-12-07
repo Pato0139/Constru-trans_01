@@ -1,3 +1,20 @@
+.novedades-table .novedad-etiqueta > .badge {
+    width: 100%;
+    min-block-size: 2.5rem;
+}
+
+.novedades-table .novedad-origen {
+    min-inline-size: 7rem;
+}
+
+.novedades-table .novedad-tipo {
+    min-inline-size: 10rem;
+}
+
+.novedades-table .novedad-estado {
+    min-inline-size: 7.5rem;
+}
+
 .novedad-pedido-link {
     color: var(--color-text);
     text-decoration: none;

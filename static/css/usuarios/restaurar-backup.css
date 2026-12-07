@@ -1,0 +1,76 @@
+.backup-restore {
+  max-width: 46rem;
+  color: var(--color-text);
+}
+
+.backup-restore-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: 1rem;
+  color: var(--color-text);
+}
+
+.backup-restore-card {
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--card-bg);
+}
+
+.backup-restore-file,
+.backup-restore-options {
+  margin-top: 1.25rem;
+}
+
+.backup-restore-options {
+  display: grid;
+  gap: .75rem;
+}
+
+.backup-restore-options > div,
+.backup-restore-confirm {
+  padding: .8rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+  background: var(--item-bg);
+}
+
+.backup-restore-help,
+.backup-restore-options p {
+  color: var(--color-muted);
+}
+
+.backup-restore-confirm {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-top: .75rem;
+  cursor: pointer;
+}
+
+.backup-restore-confirm #confirmar {
+  appearance: auto !important;
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.backup-restore-file #copia::file-selector-button {
+  color: var(--color-text);
+  background-color: var(--item-bg);
+}
+
+.backup-restore-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1.25rem;
+}
+
+.backup-restore-actions .btn-outline-secondary {
+  color: var(--color-text);
+}

@@ -99,6 +99,7 @@ def modo_context(request):
         "modo_invitado": modo_invitado,
         "bd_preferida": preferencia,
         "bd_usando_remota": usando_remota,
+        "bd_local_aislada": getattr(settings, "AISLAR_BD_LOCAL", False),
         "bd_remota_configurada": remota_configurada,
         "bd_remota_disponible": remota_disponible,
         "bd_etiqueta": bd_etiqueta,

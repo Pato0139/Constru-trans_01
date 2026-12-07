@@ -5,11 +5,11 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/usuarios/form.css' %}?v=3.0">
+<link rel="stylesheet" href="{% static 'css/usuarios/form.css' %}?v=3.1">
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/usuarios/form.js' %}"></script>
+<script src="{% static 'js/usuarios/foto-preview.js' %}"></script>
 {% endblock %}
 
 {% block content %}
@@ -49,15 +49,24 @@
                             Foto de Perfil
                         </label>
 
+                        {% with avatar_url=usuario.avatar_url %}
                         <div class="profile-preview-container mb-3 usuario-profile-preview">
-                            <div id="preview-initials" class="usuario-preview-initials">
-                                {{ usuario.iniciales }}
+                            <div class="usuario-preview-initials" aria-hidden="true">
+                                {% if usuario %}{{ usuario.iniciales }}{% else %}<i class="bi bi-person"></i>{% endif %}
                             </div>
+                            <img id="preview-image" class="usuario-preview-image" alt="Foto de perfil"
+                                 {% if avatar_url %}src="{{ avatar_url }}" data-saved-photo="{{ avatar_url }}"{% else %}hidden{% endif %}>
                         </div>
-                        <label for="foto_perfil_input" class="btn btn-sm btn-outline-accent rounded-pill px-3">
-                            <i class="bi bi-camera-fill me-2"></i> Cambiar Foto
+                        <label for="foto_perfil_input" class="form-label mt-2">
+                            {% if avatar_url %}Cambiar foto{% else %}Seleccionar foto{% endif %}
                         </label>
-                        <input type="file" id="foto_perfil_input" name="foto_perfil" class="d-none">
+                        <input type="file" id="foto_perfil_input" name="foto_perfil" class="form-control form-control-sm"
+                               accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                               aria-describedby="foto_perfil_ayuda foto_perfil_error"
+                               {% if foto_form.foto_perfil.errors %}aria-invalid="true"{% endif %}>
+                        {% endwith %}
+                        <div id="foto_perfil_ayuda" class="form-text">JPG, PNG o WebP. Máximo 5 MB.</div>
+                        <div id="foto_perfil_error" class="text-danger small mt-1" role="alert">{{ foto_form.foto_perfil.errors|join:" " }}</div>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-bold text-muted text-uppercase usuario-form-label">Nombres</label>

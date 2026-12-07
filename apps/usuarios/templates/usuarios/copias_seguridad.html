@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Copias de seguridad - ConstruTrans{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.6">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <h1 class="h3 mb-4">Copias de seguridad</h1>
+    <section class="ct-profile-card ct-profile-card--right mb-4 h-auto">
+        <div class="ct-status-box">
+            <div>
+                <div class="ct-status-box__kicker">Estado de Base de Datos</div>
+                <h3 class="ct-status-box__headline">
+                    {% if bd_usando_remota %}Nube Activa (PostgreSQL){% else %}Modo Local (SQLite3){% endif %}
+                </h3>
+                <p class="ct-status-box__sub">
+                    {% if bd_neon_principal %}
+                    <i class="bi bi-database me-1"></i> PostgreSQL en Neon
+                    {% else %}
+                    <i class="bi bi-hdd-stack me-1"></i>
+                    Copia local: SQLite3
+                    {% if bd_local_aislada %}
+                    <span class="ct-status-warn">(Entorno separado de Neon)</span>
+                    {% elif bd_usando_remota %}
+                    <span class="ct-status-ok">(Sincronización automática activa)</span>
+                    {% else %}
+                    <span class="ct-status-warn">(Trabajando sin nube)</span>
+                    {% endif %}
+                    {% endif %}
+                </p>
+            </div>
+            {% if not bd_neon_principal and not bd_local_aislada %}
+            <form method="POST" data-ajax="false" action="{% url 'usuarios:sincronizar_bd_local' %}">
+                {% csrf_token %}
+                <button type="submit" class="ct-profile-btn ct-profile-btn--outline-gold">
+                    <i class="bi bi-arrow-repeat"></i> Sincronizar Base Local
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        <div class="ct-mode-box" id="copias-de-seguridad">
+            <div class="ct-mode-box__title">Copias de seguridad</div>
+            <div class="ct-mode-box__actions">
+                <form method="post" action="{% url 'usuarios:descargar_backup' %}" data-ajax="false">
+                    {% csrf_token %}
+                    <button type="submit" class="ct-profile-btn ct-profile-btn--outline-blue w-100">
+                        <i class="bi bi-database-down"></i> Descargar Backup de Recuperación
+                    </button>
+                </form>
+                {% if bd_neon_principal %}
+                <a href="https://console.neon.tech/" target="_blank" rel="noopener noreferrer"
+                    class="ct-profile-btn ct-profile-btn--outline-gold">
+                    <i class="bi bi-database-up" aria-hidden="true"></i> Restaurar Neon
+                    <span class="visually-hidden">(abre la consola de Neon en otra pestaña)</span>
+                </a>
+                {% else %}
+                <a href="{% url 'usuarios:restaurar_backup' %}" class="ct-profile-btn ct-profile-btn--outline-gold">
+                    <i class="bi bi-database-up"></i> Restaurar copia de seguridad
+                </a>
+                {% endif %}
+            </div>
+            {% if bd_neon_principal %}
+            <p class="ct-status-box__sub mt-2 mb-0">Recupera PostgreSQL desde el historial de tu proyecto en Neon. Para restaurar un archivo SQLite, abre Copias de seguridad en la instalación local.</p>
+            {% endif %}
+        </div>
+    </section>
+    <section class="ct-profile-card h-auto" aria-labelledby="historial-copias">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h5 mb-0" id="historial-copias">Historial de descargas</h2>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'usuarios:copias_seguridad' %}">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar historial
+            </a>
+        </div>
+        {% if descargas.object_list %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Archivo</th></tr>
+                </thead>
+                <tbody>
+                    {% for descarga in descargas %}
+                    <tr>
+                        <td>{{ descarga.fecha|date:"d/m/Y H:i:s" }}</td>
+                        <td>{% if descarga.usuario %}{{ descarga.usuario.get_full_name|default:descarga.usuario.username }}{% else %}Usuario eliminado{% endif %}</td>
+                        <td>{{ descarga.descripcion }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if descargas.has_other_pages %}
+        <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Historial de descargas">
+            {% if descargas.has_previous %}
+                <a class="btn btn-sm btn-outline-secondary" href="?pagina={{ descargas.previous_page_number }}">Anterior</a>
+            {% endif %}
+            <span>Página {{ descargas.number }} de {{ descargas.paginator.num_pages }}</span>
+            {% if descargas.has_next %}
+                <a class="btn btn-sm btn-outline-secondary" href="?pagina={{ descargas.next_page_number }}">Siguiente</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+        {% else %}
+        <p class="text-muted mb-0">Todavía no hay descargas registradas.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

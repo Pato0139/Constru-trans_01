@@ -7,7 +7,12 @@
 {% block header_title %}Mi Perfil de Cliente{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.2">
+<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.6">
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'js/usuarios/cargar-foto-perfil.js' %}"></script>
 {% endblock %}
 
 {% block content %}
@@ -22,21 +27,20 @@
                     <input type="hidden" name="next" value="{{ request.path }}">
                     <input type="file" name="foto_perfil" id="ctAvatarFileInput" accept="image/png,image/jpeg,image/webp">
                 </form>
+                <div id="ctAvatarUploadStatus" class="small text-center" role="status"></div>
 
                 <div class="ct-avatar-stage">
                     {% if cliente.foto_perfil %}
-                        <img src="{{ cliente.foto_perfil.url }}" alt="{{ cliente.nombres }} {{ cliente.apellidos }}" class="ct-avatar-img">
+                        <button type="button" class="ct-avatar-zoom" data-bs-toggle="modal"
+                                data-bs-target="#ctAvatarZoomModal" aria-label="Ampliar foto de perfil">
+                            <img src="{{ cliente.foto_perfil.url }}" alt="" class="ct-avatar-img">
+                        </button>
                     {% else %}
                         <div class="ct-avatar-fallback">{{ cliente.nombres|default:cliente.username|slice:":1"|upper }}</div>
                     {% endif %}
-                    <label for="ctAvatarFileInput" class="ct-avatar-cam-btn" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
-                        <i class="bi bi-camera"></i>
-                    </label>
-                    <label for="ctAvatarFileInput" class="ct-avatar-change-pill">
-                        <i class="bi bi-camera"></i> Cambiar foto
-                    </label>
                 </div>
 
+                {% include "partials/acciones_foto_perfil.html" with foto=cliente.foto_perfil %}
                 <h1 class="ct-profile-name">{{ cliente.nombres }} {{ cliente.apellidos }}</h1>
                 <div class="text-center">
                     <span class="ct-role-pill ct-role-pill--blue">Cliente</span>
@@ -180,5 +184,8 @@
     </div>
 </div>
 
+{% if cliente.foto_perfil %}
+    {% include "partials/ampliar_foto_perfil.html" with perfil=cliente %}
+{% endif %}
 {% include "partials/cambiar_password_modal.html" %}
 {% endblock %}

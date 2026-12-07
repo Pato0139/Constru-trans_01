@@ -493,27 +493,57 @@
     }
 }
 
-/* Responsive Stepper */
-@media (max-width: 768px) {
-    .stepper-timeline {
+.tracking-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .45rem 1rem;
+}
+
+@media (max-width: 767.98px) {
+    #tracking-card {
+        padding: clamp(.75rem, 4vw, 1.25rem);
+    }
+    #tracking-card .tracking-heading {
         flex-direction: column;
-        gap: 1.5rem;
-        margin: 1.5rem 0 0.5rem;
+        align-items: flex-start;
+    }
+    #tracking-card .stepper-timeline {
+        display: grid;
+        gap: .8rem;
+        margin: 1rem 0 0;
     }
     .stepper-track-bg,
     .stepper-track-fill {
         display: none;
     }
-    .stepper-node {
-        display: flex;
+    #tracking-card .stepper-node {
+        display: grid;
+        grid-template-columns: 2.5rem minmax(0, 1fr);
+        grid-template-rows: auto auto;
+        align-content: center;
         align-items: center;
-        text-align: left;
-        gap: 1.25rem;
+        gap: .2rem .7rem;
+        text-align: start;
         padding: 0;
     }
-    .stepper-node-circle {
+    #tracking-card .stepper-node-circle {
+        grid-row: 1 / span 2;
+        width: 2.5rem;
+        height: 2.5rem;
         margin: 0;
-        flex-shrink: 0;
+        font-size: 1rem;
+    }
+    #tracking-card .stepper-node-title,
+    #tracking-card .stepper-node-badge {
+        grid-column: 2;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+    #tracking-card .stepper-node-badge {
+        justify-self: start;
+        max-width: 100%;
     }
 }
 

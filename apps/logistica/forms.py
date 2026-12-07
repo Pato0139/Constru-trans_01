@@ -1,6 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.usuarios.models import Conductor
@@ -62,14 +63,42 @@ MOTIVOS_REAGENDA = [
 ]
 
 
+class TransporteSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        instance = getattr(value, "instance", None)
+        if isinstance(instance, Conductor):
+            option["attrs"].update({
+                "data-nombre": instance.usuario.nombre_mostrar,
+                "data-documento": instance.usuario.documento,
+                "data-vehiculo-activo": instance.vehiculo_activo_id or "",
+                "data-vehiculo-reservado": instance.vehiculo_reservado_id or "",
+            })
+        elif isinstance(instance, Vehiculo):
+            option["attrs"].update({
+                "data-nombre": instance.placa,
+                "data-documento": f"{instance.tipo_vehiculo} · {instance.capacidad_carga:g} t",
+                "data-conductor": instance.conductor_actual_id or "",
+                "data-en-uso": "1" if instance.tiene_entrega_activa else "",
+            })
+        return option
+
+
+class ConductorTransporteField(forms.ModelChoiceField):
+    def label_from_instance(self, conductor):
+        return f"{conductor.usuario.nombre_mostrar} · {conductor.usuario.documento}"
+
+
 class ReasignarRecursosForm(StrictForm):
-    conductor = forms.ModelChoiceField(
+    conductor = ConductorTransporteField(
         queryset=Conductor.objects.none(), required=False, label="Nuevo conductor",
-        empty_label="Conservar conductor actual", widget=forms.Select(attrs={"class": "form-select"}),
+        empty_label="Conservar conductor actual",
+        widget=TransporteSelect(attrs={"class": "form-select", "data-app-select": "", "data-search-placeholder": "Buscar nombre o documento"}),
     )
     vehiculo = forms.ModelChoiceField(
         queryset=Vehiculo.objects.none(), required=False, label="Nuevo vehículo",
-        empty_label="Conservar vehículo actual", widget=forms.Select(attrs={"class": "form-select"}),
+        empty_label="Conservar vehículo actual",
+        widget=TransporteSelect(attrs={"class": "form-select", "data-app-select": "", "data-search-placeholder": "Buscar por placa"}),
     )
     motivo = forms.ChoiceField(choices=MOTIVOS_REASIGNACION, label="Motivo", widget=forms.Select(attrs={"class": "form-select"}))
     detalle_motivo = forms.CharField(
@@ -79,26 +108,36 @@ class ReasignarRecursosForm(StrictForm):
 
     def __init__(self, *args, entrega=None, **kwargs):
         super().__init__(*args, **kwargs)
-        conductores = Conductor.objects.filter(estado="activo", usuario__is_active=True, usuario__estado="activo")
-        asignados_a_conductor = ConductorVehiculo.objects.filter(fecha_fin__isnull=True).values_list(
-            "vehiculo_id", flat=True
+        alias = entrega._state.db if entrega else None
+        reservas = ConductorVehiculo.objects.using(alias).filter(fecha_fin__isnull=True)
+        activas = Entrega.objects.using(alias).filter(
+            estado__in=("pendiente", "en_ruta"), vehiculo_id__isnull=False
+        ).exclude(pedido__estado__in=("entregado", "cancelado"))
+        conductores = Conductor.objects.using(alias).filter(
+            Q(estado="activo", usuario__is_active=True, usuario__estado="activo")
+            | Q(pk=entrega.conductor_id if entrega else None)
         )
-        entregas_activas = (
-            Entrega.objects.filter(
-                vehiculo_id=OuterRef("pk"),
-                estado__in=("pendiente", "en_ruta"),
-            )
-            .exclude(pedido__estado__in=("entregado", "cancelado"))
-        )
-        vehiculos = Vehiculo.objects.filter(
-            estado="disponible", capacidad_carga__gte=5
-        ).exclude(pk__in=asignados_a_conductor).annotate(
-            tiene_entrega_activa=Exists(entregas_activas)
-        ).filter(tiene_entrega_activa=False)
-        if entrega and entrega.conductor_id:
-            conductores = Conductor.objects.filter(Q(pk=entrega.conductor_id) | Q(pk__in=conductores.values("pk")))
-        self.fields["conductor"].queryset = conductores.select_related("usuario").order_by("usuario__nombres")
-        self.fields["vehiculo"].queryset = vehiculos.order_by("placa")
+        self.fields["conductor"].queryset = conductores.select_related("usuario").annotate(
+            vehiculo_activo_id=Subquery(activas.filter(conductor_id=OuterRef("pk"))
+                .order_by("fecha_asignacion", "pk").values("vehiculo_id")[:1]),
+            vehiculo_reservado_id=Subquery(reservas.filter(conductor_id=OuterRef("pk"))
+                .order_by("fecha_asignacion", "pk").values("vehiculo_id")[:1]),
+        ).order_by("usuario__nombres", "usuario__apellidos")
+        otras_entregas = activas.filter(vehiculo_id=OuterRef("pk"))
+        if entrega:
+            otras_entregas = otras_entregas.exclude(pk=entrega.pk)
+        reservas_vehiculo = reservas.filter(vehiculo_id=OuterRef("pk"))
+        self.fields["vehiculo"].queryset = Vehiculo.objects.using(alias).annotate(
+            tiene_entrega_activa=Exists(otras_entregas),
+            conductor_actual_id=Coalesce(
+                Subquery(otras_entregas.filter(conductor_id__isnull=False).order_by("pk").values("conductor_id")[:1]),
+                Subquery(reservas_vehiculo.order_by("pk").values("conductor_id")[:1]),
+            ),
+        ).filter(
+            Q(estado="disponible", capacidad_carga__gte=5, tiene_entrega_activa=False, conductor_actual_id__isnull=True)
+            | Q(estado__in=("disponible", "en_ruta"), conductor_actual_id__in=conductores.values("pk"))
+            | Q(pk=entrega.vehiculo_id if entrega else None)
+        ).order_by("placa")
 
     def clean(self):
         cleaned = super().clean()

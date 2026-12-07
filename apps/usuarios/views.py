@@ -32,6 +32,7 @@ from apps.usuarios.weather import get_route_weather
 from config.db_preference import (
     PREF_LOCAL,
     PREF_REMOTA,
+    debe_usar_bd_remota,
     get_db_preference,
     invalidate_connection_cache,
 )
@@ -622,13 +623,16 @@ def panel(request):
             ).order_by("-fecha_solicitud", "-codigo_pedido"),
             limite=5,
         )
+        usuarios_panel = Usuario.objects.all()
+        if getattr(settings, "AISLAR_BD_LOCAL", False) and debe_usar_bd_remota():
+            usuarios_panel = usuarios_panel.using("remota")
         context = {
             "pedidos_pendientes": len(pendientes_con_pago),
-            "conductores": Usuario.objects.filter(rol="conductor").count(),
+            "conductores": usuarios_panel.filter(rol="conductor").count(),
             "entregas_hoy": Pedido.objects.filter(
                 estado=Pedido.ENTREGADO, fecha_solicitud__date=now().date()
             ).count(),
-            "clientes": Usuario.objects.filter(rol="cliente").count(),
+            "clientes": usuarios_panel.filter(rol="cliente").count(),
             "pedidos_recientes": recientes_con_pago,
         }
 
@@ -642,6 +646,22 @@ def panel(request):
 
 
 @role_required(["admin"])
+def copias_seguridad(request):
+    from django.core.paginator import Paginator
+
+    from apps.auditoria.models import Historial
+
+    descargas = (
+        Historial.objects.using("default")
+        .filter(tabla="copias_seguridad", accion="otro")
+        .select_related("usuario")
+        .order_by("-fecha", "-pk")
+    )
+    pagina = Paginator(descargas, 20).get_page(request.GET.get("pagina"))
+    return render(request, "usuarios/copias_seguridad.html", {"descargas": pagina})
+
+
+@role_required(["admin"])
 @require_http_methods(["GET", "POST"])
 def restaurar_backup_db(request):
     import sqlite3
@@ -650,15 +670,40 @@ def restaurar_backup_db(request):
 
     from django.db import connections
 
+    from apps.usuarios.backup_merge import combinar_respaldo_remoto
     from apps.usuarios.backup_restore import restore_sqlite, validar_copia_sqlite
 
     local = settings.DATABASES["default"]
     es_sqlite = local["ENGINE"] == "django.db.backends.sqlite3"
     disponible = es_sqlite and settings.OFFLINE_MODE
+    combinar_disponible = es_sqlite and (
+        settings.OFFLINE_MODE
+        or (getattr(settings, "AISLAR_BD_LOCAL", False) and get_db_preference() == PREF_LOCAL)
+    )
     if request.method == "POST":
         archivo = request.FILES.get("copia")
         accion = request.POST.get("accion", "restaurar")
-        if accion == "validar" and es_sqlite and archivo:
+        if accion == "combinar":
+            if not combinar_disponible:
+                messages.error(request, "Cambia a modo local para combinar los datos.")
+            elif not archivo or request.POST.get("confirmar") != "si":
+                messages.error(request, "Selecciona un ZIP y confirma la combinación.")
+            else:
+                try:
+                    cambios, omitidos = combinar_respaldo_remoto(archivo)
+                except (ValueError, TypeError, ValidationError, zipfile.BadZipFile):
+                    messages.error(request, "El ZIP no contiene una exportación remota compatible.")
+                except DatabaseError:
+                    logger.exception("Conflicto al combinar los datos de Neon")
+                    messages.error(request, "La combinación encontró un conflicto de datos. La base local se conserva.")
+                else:
+                    messages.success(request, f"Combinación terminada. Registros agregados o actualizados: {cambios}.")
+                    if omitidos:
+                        messages.warning(request, f"Registros omitidos por referencias faltantes en el respaldo: {omitidos}.")
+                    return redirect("usuarios:copias_seguridad")
+        elif accion == "validar" and not archivo:
+            messages.error(request, "Selecciona el archivo que quieres validar.")
+        elif accion == "validar" and es_sqlite:
             try:
                 validar_copia_sqlite(archivo, local["NAME"])
             except ValueError as error:
@@ -689,10 +734,15 @@ def restaurar_backup_db(request):
                 cache.clear()
                 messages.success(request, "Base local recuperada. Inicia sesión con las credenciales de la copia restaurada.")
                 return redirect("usuarios:login")
-    return render(request, "usuarios/restaurar_backup.html", {"restauracion_disponible": disponible})
+    return render(
+        request,
+        "usuarios/restaurar_backup.html",
+        {"restauracion_disponible": disponible, "combinar_disponible": combinar_disponible},
+    )
 
 
 @role_required(["admin"])
+@require_http_methods(["GET", "POST"])
 def descargar_backup_db(request):
     """Genera un backup desmembrado por aplicación y lo entrega comprimido en ZIP."""
     import io
@@ -701,48 +751,54 @@ def descargar_backup_db(request):
 
     from django.http import FileResponse, HttpResponse
 
+    from apps.auditoria.models import Historial
     from apps.usuarios.management.commands.backup_db import generar_backup, generar_zip_neon
 
+    marca = timezone.localtime().strftime("%Y%m%d_%H%M%S")
     if getattr(settings, "NEON_PRIMARY", False):
         try:
             archivo = generar_zip_neon()
         except Exception:
             logger.exception("No se pudo generar la copia de Neon")
             messages.error(request, "No se pudo generar la copia de Neon. Intenta nuevamente.")
-            return redirect("usuarios:perfil_admin")
-        marca = timezone.localtime().strftime("%Y%m%d_%H%M%S")
-        return FileResponse(
-            archivo, as_attachment=True, filename=f"backup_constru_trans_neon_{marca}.zip"
-        )
+            return redirect("usuarios:copias_seguridad")
+        nombre = f"backup_constru_trans_neon_{marca}.zip"
+        response = FileResponse(archivo, as_attachment=True, filename=nombre)
+    else:
+        try:
+            archivos = generar_backup(destino="backups", fmt="both", log=logger.info)
+            if not archivos:
+                raise ValueError("No se generó ningún archivo de backup.")
+            with io.BytesIO() as buffer:
+                with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for archivo in archivos:
+                        ruta = Path(archivo)
+                        zf.write(ruta, arcname=ruta.name)
+                contenido = buffer.getvalue()
+        except ValueError as error:
+            messages.error(request, f"No se puede descargar un respaldo recuperable. {error}")
+            return redirect("usuarios:copias_seguridad")
+        except Exception:
+            logger.exception("No se pudo generar el backup")
+            messages.error(request, "No se pudo generar la copia de seguridad.")
+            return redirect("usuarios:copias_seguridad")
 
-    # Generar backup fresco antes de descargar
+        nombre = f"backup_constru_trans_{marca}.zip"
+        response = HttpResponse(contenido, content_type="application/zip")
+        response["Content-Disposition"] = f'attachment; filename="{nombre}"'
+
     try:
-        archivos = generar_backup(destino="backups", fmt="both", log=logger.info)
-    except ValueError as error:
-        messages.error(request, f"No se puede descargar un respaldo recuperable. {error}")
-        return redirect("usuarios:perfil_admin")
-    except Exception:
-        logger.exception("No se pudo generar el backup")
-        messages.error(request, "No se pudo generar la copia de seguridad.")
-        return redirect("usuarios:perfil_admin")
-
-    if not archivos:
-        messages.error(request, "No se generó ningún archivo de backup.")
-        return redirect("usuarios:perfil_admin")
-
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-        for ruta in archivos:
-            ruta = Path(ruta)
-            if ruta.exists():
-                zf.write(ruta, arcname=ruta.name)
-    buffer.seek(0)
-
-    marca = timezone.localtime().strftime("%Y%m%d_%H%M%S")
-    response = HttpResponse(buffer.getvalue(), content_type="application/zip")
-    response["Content-Disposition"] = (
-        f'attachment; filename="backup_constru_trans_{marca}.zip"'
-    )
+        Historial.objects.using("default").create(
+            usuario_id=request.user.pk,
+            accion="otro",
+            tabla="copias_seguridad",
+            descripcion=nombre,
+        )
+    except DatabaseError:
+        response.close()
+        logger.exception("No se pudo registrar la descarga de la copia de seguridad")
+        messages.error(request, "No se pudo registrar la descarga. Intenta nuevamente.")
+        return redirect("usuarios:copias_seguridad")
     return response
 
 # =====================================================================
@@ -1174,7 +1230,6 @@ def perfil_admin(request):
 
     context = {
         "usuario": usuario,
-        "puede_gestionar_copias": usuario.rol == "admin" or es_superadmin_global(usuario),
         "usuarios_count": Usuario.objects.count(),
         "materiales_count": materiales_count,
         "ordenes_count": Pedido.objects.count(),
@@ -1189,23 +1244,27 @@ def editar_perfil(request):
     usuario = request.user
 
     if request.method == "POST":
-        if request.POST.get("action") == "upload_photo":
-            foto_form = FotoPerfilForm(request.POST, request.FILES)
-            if not foto_form.is_valid():
-                messages.error(
-                    request,
-                    "No se pudo guardar la foto. Revisa el formato y el tamaño (máximo 5 MB).",
-                )
-                return render(
-                    request,
-                    "usuarios/editar_perfil.html",
-                    {"usuario": usuario, "foto_form": foto_form},
-                )
+        action = request.POST.get("action")
+        if action in {"upload_photo", "remove_photo"}:
+            quitar_foto = action == "remove_photo"
+            foto_nueva = None
+            if not quitar_foto:
+                foto_form = FotoPerfilForm(request.POST, request.FILES)
+                if not foto_form.is_valid():
+                    messages.error(
+                        request,
+                        "No se pudo guardar la foto. Revisa el formato y el tamaño (máximo 5 MB).",
+                    )
+                    return render(
+                        request,
+                        "usuarios/editar_perfil.html",
+                        {"usuario": usuario, "foto_form": foto_form},
+                    )
 
-            foto_nueva = foto_form.cleaned_data["foto_perfil"]
-            if not foto_nueva:
-                messages.error(request, "Selecciona una foto antes de guardarla.")
-                return redirect("usuarios:editar_perfil")
+                foto_nueva = foto_form.cleaned_data["foto_perfil"]
+                if not foto_nueva:
+                    messages.error(request, "Selecciona una foto antes de guardarla.")
+                    return redirect("usuarios:editar_perfil")
 
             foto_anterior = usuario.foto_perfil
             nombre_foto_anterior = foto_anterior.name if foto_anterior else ""
@@ -1225,7 +1284,7 @@ def editar_perfil(request):
                         )
                 usuario.foto_perfil.name = nombre_foto_anterior
                 logger.exception("No se pudo guardar la foto de perfil del usuario %s", usuario.pk)
-                messages.error(request, "No se pudo guardar la foto. Inténtalo de nuevo.")
+                messages.error(request, "No se pudo actualizar la foto. Inténtalo de nuevo.")
                 return redirect("usuarios:editar_perfil")
 
             if nombre_foto_anterior and nombre_foto_anterior != usuario.foto_perfil.name:
@@ -1239,7 +1298,11 @@ def editar_perfil(request):
                     )
 
             # Sincronizar nueva foto a remota si está disponible
-            if "remota" in settings.DATABASES and conexion_remota_disponible():
+            if (
+                (not getattr(settings, "AISLAR_BD_LOCAL", False) or get_db_preference() == PREF_REMOTA)
+                and "remota" in settings.DATABASES
+                and conexion_remota_disponible()
+            ):
                 try:
                     Usuario._base_manager.using("remota").filter(pk=usuario.pk).update(
                         foto_perfil=usuario.foto_perfil.name
@@ -1247,7 +1310,10 @@ def editar_perfil(request):
                 except Exception:
                     pass
 
-            messages.success(request, "La foto de perfil se guardó correctamente.")
+            messages.success(
+                request,
+                "Quitaste la foto de perfil." if quitar_foto else "La foto de perfil se guardó correctamente.",
+            )
             next_url = request.POST.get("next") or ""
             if next_url and url_has_allowed_host_and_scheme(
                 url=next_url,
@@ -1458,11 +1524,10 @@ def crear_usuario(request):
 
         foto_form = FotoPerfilForm(request.POST, request.FILES)
         if not foto_form.is_valid():
-            messages.error(request, "La foto debe ser una imagen válida de hasta 5 MB.")
             return render(
                 request,
                 "usuarios/form.html",
-                {"form_data": form_data, "action": "crear"},
+                {"form_data": form_data, "action": "crear", "foto_form": foto_form},
                 status=400,
             )
 
@@ -1670,11 +1735,15 @@ def editar_usuario(request, id):
         try:
             foto_form = FotoPerfilForm(request.POST, request.FILES)
             if not foto_form.is_valid():
-                messages.error(request, "La foto debe ser una imagen válida de hasta 5 MB.")
                 return render(
                     request,
                     "usuarios/form.html",
-                    {"usuario": usuario, "action": "editar"},
+                    {
+                        "usuario": usuario,
+                        "action": "editar",
+                        "form_data": request.POST,
+                        "foto_form": foto_form,
+                    },
                     status=400,
                 )
             usuario.nombres = nombres
@@ -1682,12 +1751,8 @@ def editar_usuario(request, id):
             usuario.telefono = telefono
 
             foto_perfil = foto_form.cleaned_data.get("foto_perfil")
+            foto_anterior = usuario.foto_perfil
             if foto_perfil:
-                if usuario.foto_perfil:
-                    try:
-                        usuario.foto_perfil.delete(save=False)
-                    except OSError as exc:
-                        logger.warning("No se pudo borrar foto anterior: %s", exc)
                 usuario.foto_perfil = foto_perfil
 
             if es_admin and rol:
@@ -1695,6 +1760,11 @@ def editar_usuario(request, id):
 
             usuario.sincronizado = False
             usuario.save()
+            if foto_perfil and foto_anterior and foto_anterior.name != usuario.foto_perfil.name:
+                try:
+                    foto_anterior.storage.delete(foto_anterior.name)
+                except OSError as exc:
+                    logger.warning("No se pudo borrar foto anterior: %s", exc)
             if usuario.rol == "conductor":
                 Conductor.ensure_for_user(usuario)
             registrar_actividad(
@@ -2373,7 +2443,11 @@ def cambiar_password_perfil(request):
     if form.is_valid():
         user = form.save()
         update_session_auth_hash(request, user)
-        if "remota" in settings.DATABASES and conexion_remota_disponible():
+        if (
+            (not getattr(settings, "AISLAR_BD_LOCAL", False) or get_db_preference() == PREF_REMOTA)
+            and "remota" in settings.DATABASES
+            and conexion_remota_disponible()
+        ):
             try:
                 Usuario._base_manager.using("remota").filter(pk=user.pk).update(
                     password=user.password
@@ -2411,12 +2485,19 @@ def sincronizar_bd_local_view(request):
     """Sincroniza manualmente cambios nuevos desde Neon ('remota') hacia SQLite ('local')."""
     from config.sync_local import sincronizar_cambios_remota_a_local
 
+    if getattr(settings, "AISLAR_BD_LOCAL", False) and not settings.OFFLINE_MODE:
+        msg = "Para actualizar la base de pruebas, combina una copia descargada de Neon en modo local."
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"ok": False, "error": msg}, status=409)
+        messages.info(request, msg)
+        return redirect("usuarios:copias_seguridad")
+
     if "remota" not in settings.DATABASES or not conexion_remota_disponible():
         msg = "No hay conexión con la nube (Neon) para sincronizar."
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
             return JsonResponse({"ok": False, "error": msg}, status=503)
         messages.error(request, msg)
-        return redirect("usuarios:perfil_admin")
+        return redirect("usuarios:copias_seguridad")
 
     res = sincronizar_cambios_remota_a_local()
     descargados = res.get("registros_descargados", 0)
@@ -2429,7 +2510,7 @@ def sincronizar_bd_local_view(request):
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({"ok": True, "message": msg, **res})
     messages.success(request, msg)
-    return redirect("usuarios:perfil_admin")
+    return redirect("usuarios:copias_seguridad")
 
 
 # =====================================================================
@@ -2597,12 +2678,7 @@ def configuraciones_usuario(request):
 @admin_required
 @require_POST
 def cambiar_modo_bd(request):
-    """Alterna entre base de datos local (SQLite) y remota (Neon).
-
-    NOTA: La sincronización completa NO ocurre dentro del request HTTP (para no
-    bloquear 30s+). El usuario debe correr: `python manage.py sincronizar` o
-    `python manage.py sync_all_usuarios` después de cambiar de modo.
-    """
+    """Cambia la base de trabajo de la sesión entre SQLite y Neon."""
     if getattr(settings, "NEON_PRIMARY", False):
         messages.info(request, "Este despliegue usa Neon como base principal.")
         return redirect("usuarios:panel")
@@ -2632,7 +2708,11 @@ def cambiar_modo_bd(request):
     else:
         nuevo_modo = PREF_LOCAL
         mensaje_ok = "Cambiado a modo Local (SQLite)."
-        if "remota" in settings.DATABASES and conexion_remota_disponible():
+        if (
+            not getattr(settings, "AISLAR_BD_LOCAL", False)
+            and "remota" in settings.DATABASES
+            and conexion_remota_disponible()
+        ):
             sincronizacion_pendiente = True
 
     if nuevo_modo:
