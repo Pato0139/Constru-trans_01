@@ -15,7 +15,6 @@ from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, 
 from apps.logistica.models import Entrega
 from apps.pedidos.models import Pedido
 
-
 FORMATO_FECHA = "dd/mm/yyyy hh:mm"
 FORMATO_COP = '"$"#,##0.00'
 COLUMNAS_PEDIDOS = ["Pedido", "Solicitado el", "Estado", "Entregado el", "Total del pedido (COP)"]
@@ -29,7 +28,7 @@ def _fecha_excel(fecha):
 
 
 def _formatear_hoja(hoja, anchos):
-    for celda, ancho in zip(hoja[1], anchos):
+    for celda, ancho in zip(hoja[1], anchos, strict=True):
         celda.font = Font(bold=True, color="FFFFFF")
         celda.fill = PatternFill(fill_type="solid", fgColor="4472C4")
         hoja.column_dimensions[celda.column_letter].width = ancho

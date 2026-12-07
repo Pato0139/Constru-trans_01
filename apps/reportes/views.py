@@ -19,7 +19,8 @@ from django.utils.timezone import localtime, now
 from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from openpyxl.worksheet.table import Table as ExcelTable, TableStyleInfo
+from openpyxl.worksheet.table import Table as ExcelTable
+from openpyxl.worksheet.table import TableStyleInfo
 from PIL import Image as RasterImage
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import landscape, letter

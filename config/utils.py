@@ -48,6 +48,7 @@ def _host_port_from_database_url():
 
 def conexion_remota_disponible_cached():
     from django.conf import settings
+
     from apps.clientes.models import Cliente
 
     if getattr(settings, "OFFLINE_MODE", False):

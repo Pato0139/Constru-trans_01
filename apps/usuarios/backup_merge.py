@@ -11,7 +11,6 @@ from django.db import connections, transaction
 from apps.usuarios.backup_restore import MAX_BYTES
 from config.sync_local import MODELOS_SINCRONIZABLES
 
-
 MEMBER = re.compile(r"([a-z_]+)_remota_(\d{8}_\d{6})\.json")
 IDENTIDADES = {
     "compras.proveedor": ("nit",),
