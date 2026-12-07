@@ -445,9 +445,16 @@ def _obtener_recursos_transporte_para_pedido(orden):
     for ent in entregas_activas:
         vehiculos_ocupados_ids.add(ent.vehiculo_id)
         cond_uid = ent.conductor.usuario_id if ent.conductor_id and ent.conductor else ent.conductor_usuario_id
+        if cond_uid:
+            conductor_uid_por_vehiculo_id.setdefault(ent.vehiculo_id, cond_uid)
         if cond_uid and cond_uid not in vehiculo_activo_por_conductor_uid:
             vehiculo_activo_por_conductor_uid[cond_uid] = ent.vehiculo
-            conductor_uid_por_vehiculo_id[ent.vehiculo_id] = cond_uid
+
+    reservas = dict(ConductorVehiculo.objects.filter(fecha_fin__isnull=True).values_list(
+        "vehiculo_id", "conductor_id"
+    ))
+    for vehiculo_id, conductor_id in reservas.items():
+        conductor_uid_por_vehiculo_id.setdefault(vehiculo_id, conductor_id)
 
     # Anotar cada conductor disponible con su vehículo activo (si tiene entregas pendientes)
     vehiculos_propios_conductores_ids = set()
@@ -455,6 +462,11 @@ def _obtener_recursos_transporte_para_pedido(orden):
         veh_activo = vehiculo_activo_por_conductor_uid.get(c.id)
         c.vehiculo_activo_id = veh_activo.id_vehiculo if veh_activo else None
         c.vehiculo_activo_placa = veh_activo.placa if veh_activo else ""
+        asignaciones = c.perfil_conductor.asignaciones_activas
+        reservado = asignaciones[0].vehiculo if asignaciones else None
+        c.vehiculo_reservado_id = reservado.pk if reservado and reservado.estado == "disponible" else None
+        if c.vehiculo_reservado_id:
+            vehiculos_propios_conductores_ids.add(c.vehiculo_reservado_id)
         if veh_activo:
             vehiculos_propios_conductores_ids.add(veh_activo.id_vehiculo)
 
@@ -471,6 +483,7 @@ def _obtener_recursos_transporte_para_pedido(orden):
             | Q(entregas__pedido=orden, entregas__estado__in=["pendiente", "en_ruta"])
         )
         .exclude(pk__in=vehiculos_ocupados_ids)
+        .exclude(pk__in=reservas.keys() - {vehiculo_orden_actual_id})
         .values_list("pk", flat=True)
     )
 
@@ -765,7 +778,9 @@ def ver_pedido_admin(request, id):
                     usuario_cond_tmp = Usuario.objects.filter(pk=conductor_id, rol="conductor").first()
                     perfil_tmp = getattr(usuario_cond_tmp, "perfil_conductor", None) if usuario_cond_tmp else None
                     veh_actual = (
-                        obtener_vehiculo_activo_conductor(perfil_tmp, excluir_pedido_id=orden.pk)
+                        obtener_vehiculo_activo_conductor(
+                            perfil_tmp, db_alias=orden._state.db or "default", excluir_pedido_id=orden.pk
+                        )
                         if perfil_tmp
                         else None
                     )

@@ -74,6 +74,7 @@ urlpatterns = [
     path("configuraciones/", views.configuraciones_usuario, name="configuraciones"),
     path("bd/cambiar/", views.cambiar_modo_bd, name="cambiar_modo_bd"),
     path("bd/sincronizar/", views.sincronizar_bd_local_view, name="sincronizar_bd_local"),
+    path("configuracion/copias/", views.copias_seguridad, name="copias_seguridad"),
     path("backup/descargar/", views.descargar_backup_db, name="descargar_backup"),
     path("backup/restaurar/", views.restaurar_backup_db, name="restaurar_backup"),
     # recuperar contraseña

@@ -2,6 +2,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from decimal import Decimal
 from io import BytesIO
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import openpyxl
 from django.test import Client, TestCase
@@ -118,10 +120,18 @@ class ReportExportTests(TestCase):
                 self.assertEqual(excel_response.status_code, 200)
                 workbook = openpyxl.load_workbook(BytesIO(excel_response.content))
                 worksheet = workbook.active
-                headers = [cell.value for cell in worksheet[1]]
+                headers = [cell.value for cell in worksheet[8]]
                 self.assertEqual(headers, labels)
+                self.assertEqual(worksheet["B2"].value, f"Reporte de {tipo.capitalize()}")
+                self.assertEqual(worksheet.freeze_panes, "A9")
+                tabla = worksheet.tables[f"Reporte{tipo.capitalize()}"]
+                self.assertEqual(tabla.ref, f"A8:{worksheet.cell(8, len(labels)).column_letter}{worksheet.max_row}")
+                self.assertEqual(tabla.autoFilter.ref, tabla.ref)
+                self.assertFalse(worksheet.protection.sheet)
+                self.assertFalse(worksheet.sheet_view.showGridLines)
+                self.assertEqual(len(worksheet._images), 1)
                 if tipo == "clientes":
-                    self.assertEqual(worksheet["F2"].value, "2026-03-31 16:14:36-05:00")
+                    self.assertEqual(worksheet["F9"].value, "2026-03-31 16:14:36-05:00")
 
                 xml_response = self.client.get(
                     reverse("reportes:exportar_reporte_xml", args=[tipo])
@@ -140,7 +150,7 @@ class ReportExportTests(TestCase):
                 ).content
             )
         ).active
-        order_row = [cell.value for cell in order_sheet[2]]
+        order_row = [cell.value for cell in order_sheet[9]]
         self.assertIn(self.material_name, order_row[3])
 
         orders_xml = ET.fromstring(
@@ -179,8 +189,9 @@ class ReportExportTests(TestCase):
 
         excel = self.client.get(reverse("reportes:exportar_reporte_excel", args=["pedidos"]), rango)
         worksheet = openpyxl.load_workbook(BytesIO(excel.content)).active
-        self.assertEqual(worksheet.max_row, 2)
-        self.assertEqual(worksheet["A2"].value, self.order.pk)
+        self.assertEqual(worksheet.max_row, 9)
+        self.assertEqual(worksheet["A9"].value, self.order.pk)
+        self.assertEqual(worksheet["D5"].value, "Registros: 1")
 
         pdf = self.client.get(reverse("reportes:exportar_reporte_pdf", args=["ventas"]), rango)
         self.assertTrue(pdf.content.startswith(b"%PDF-"))
@@ -205,7 +216,42 @@ class ReportExportTests(TestCase):
         self.assertContains(result, "consulta=fechas&amp;editar=1&amp;mes=2026-03")
         for formato in ("pdf", "excel", "xml"):
             url = reverse(f"reportes:exportar_reporte_{formato}", args=["pedidos"])
-            self.assertContains(result, f'{url}?mes=2026-03')
+            self.assertContains(result, f'{url}?mes=2026-03&amp;consulta=fechas')
+
+    def test_descarga_pdf_del_mes_y_de_un_mes_sin_registros(self):
+        octubre = datetime(2026, 10, 12, 15, tzinfo=timezone.utc)
+        noviembre = datetime(2026, 11, 12, 15, tzinfo=timezone.utc)
+        Pedido.objects.filter(pk=self.order.pk).update(fecha=octubre)
+        otro = Pedido.objects.create(usuario=self.order.usuario, cliente=self.order.cliente)
+        Pedido.objects.filter(pk=otro.pk).update(fecha=noviembre)
+
+        dashboard = reverse("reportes:reportes_admin")
+        pdf_url = reverse("reportes:exportar_reporte_pdf", args=["pedidos"])
+        materiales_url = reverse("reportes:exportar_reporte_pdf", args=["materiales"])
+        for mes in ("2026-10", "2026-06"):
+            with self.subTest(mes=mes):
+                pagina = self.client.get(dashboard, {"consulta": "fechas", "generar": "1", "mes": mes})
+                self.assertNotContains(pagina, materiales_url)
+                query = pagina.context["query_exportacion"]
+                self.assertEqual(parse_qs(urlsplit(f"{pdf_url}?{query}").query), {
+                    "consulta": ["fechas"], "mes": [mes],
+                })
+                with patch("reportlab.rl_config.pageCompression", 0):
+                    pdf = self.client.get(f"{pdf_url}?{query}")
+                self.assertEqual(pdf.status_code, 200)
+                self.assertTrue(pdf.content.startswith(b"%PDF-"))
+                self.assertNotIn(b"2026-11-12", pdf.content)
+                if mes == "2026-10":
+                    self.assertIn(b"01/10/2026 al 31/10/2026", pdf.content)
+                    self.assertIn(b"2026-10-12", pdf.content)
+                    self.assertIn(b"Registros: 1", pdf.content)
+                else:
+                    self.assertIn(b"01/06/2026 al 30/06/2026", pdf.content)
+                    self.assertIn(b"Registros: 0", pdf.content)
+                    self.assertNotIn(b"2026-10-12", pdf.content)
+
+        self.assertEqual(self.client.get(materiales_url, {"consulta": "fechas", "mes": "2026-06"}).status_code, 400)
+        self.assertContains(self.client.get(dashboard, {"consulta": "general"}), materiales_url)
 
     def test_reporte_general_incluye_primer_y_ultimo_pedido(self):
         primera_fecha = datetime(2023, 5, 1, 15, tzinfo=timezone.utc)

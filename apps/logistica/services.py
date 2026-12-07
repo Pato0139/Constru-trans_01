@@ -61,6 +61,28 @@ def obtener_vehiculo_activo_conductor(conductor_perfil, *, db_alias="default", e
     return None
 
 
+def _vehiculo_asignado(conductor, db_alias):
+    activo = obtener_vehiculo_activo_conductor(conductor, db_alias=db_alias)
+    if activo:
+        return activo
+    asignacion = (
+        ConductorVehiculo.objects.using(db_alias)
+        .filter(conductor=conductor, fecha_fin__isnull=True)
+        .select_related("vehiculo")
+        .order_by("fecha_asignacion", "pk")
+        .first()
+    )
+    return asignacion.vehiculo if asignacion else None
+
+
+def _liberar_vehiculos_anteriores(conductor, vehiculo, db_alias, ahora):
+    anteriores = ConductorVehiculo.objects.using(db_alias).filter(
+        conductor=conductor, fecha_fin__isnull=True
+    ).exclude(vehiculo=vehiculo).values_list("vehiculo_id", flat=True)
+    for vehiculo_id in list(anteriores):
+        _cerrar_asignacion_vehiculo_si_libre(db_alias, vehiculo_id, conductor.pk, ahora=ahora)
+
+
 def _cerrar_asignacion_vehiculo_si_libre(
     db_alias, vehiculo_id, conductor_id, *, excluir_entrega_id=None, ahora=None
 ):
@@ -696,23 +718,8 @@ def asignar_conductor_y_vehiculo(pedido, conductor_usuario_o_id, vehiculo_o_id, 
             )
 
         # Un conductor solo puede usar un único vehículo mientras tenga entregas activas.
-        vehiculo_activo_conductor = obtener_vehiculo_activo_conductor(
-            conductor_perfil,
-            db_alias=db_alias,
-            excluir_pedido_id=orden.pk,
-        )
-        if vehiculo_activo_conductor is None:
-            # Si ya no tiene entregas activas, liberar asignaciones ConductorVehiculo rezagadas.
-            for asignacion_previa in list(
-                ConductorVehiculo.objects.using(db_alias).filter(
-                    conductor=conductor_perfil, fecha_fin__isnull=True
-                )
-            ):
-                _cerrar_asignacion_vehiculo_si_libre(
-                    db_alias,
-                    asignacion_previa.vehiculo_id,
-                    conductor_perfil.pk,
-                )
+        Conductor.objects.using(db_alias).select_for_update().filter(pk=conductor_perfil.pk).exists()
+        vehiculo_activo_conductor = obtener_vehiculo_activo_conductor(conductor_perfil, db_alias=db_alias)
 
         # Resolver y bloquear vehículo
         vehiculo_bloqueado = (
@@ -782,6 +789,7 @@ def asignar_conductor_y_vehiculo(pedido, conductor_usuario_o_id, vehiculo_o_id, 
             )
 
         ahora = timezone.now()
+        _liberar_vehiculos_anteriores(conductor_perfil, vehiculo_bloqueado, db_alias, ahora)
 
         asignacion_activa = ConductorVehiculo.objects.using(db_alias).filter(
             conductor=conductor_perfil,
@@ -889,32 +897,41 @@ def reasignar_recursos_entrega(
             raise ValidationError("El pedido todavía no está autorizado para gestión logística.")
 
         nuevo_conductor_id = conductor_id or entrega.conductor_id
-        nuevo_vehiculo_id = vehiculo_id or entrega.vehiculo_id
-        if not nuevo_conductor_id or not nuevo_vehiculo_id:
+        if not nuevo_conductor_id:
             raise ValidationError("El envío debe conservar un conductor y un vehículo asignados.")
-        if (nuevo_conductor_id, nuevo_vehiculo_id) == (entrega.conductor_id, entrega.vehiculo_id):
-            raise ValidationError("Selecciona al menos un recurso distinto al actual.")
 
         conductor = select_for_update_if_supported(
             Conductor.objects.using(db_alias), db_alias
         ).select_related("usuario").filter(pk=nuevo_conductor_id).first()
-        vehiculo = select_for_update_if_supported(
-            Vehiculo.objects.using(db_alias), db_alias
-        ).filter(pk=nuevo_vehiculo_id).first()
         if conductor is None or (
             conductor.pk != entrega.conductor_id
             and (conductor.estado != "activo" or not conductor.usuario.is_active or conductor.usuario.estado != "activo")
         ):
             raise ValidationError("El conductor debe estar activo y disponible.")
+        vehiculo_activo = obtener_vehiculo_activo_conductor(conductor, db_alias=db_alias)
+        vehiculo_asignado = vehiculo_activo or _vehiculo_asignado(conductor, db_alias)
+        vehiculo_preferido = vehiculo_asignado if nuevo_conductor_id != entrega.conductor_id else None
+        nuevo_vehiculo_id = vehiculo_id or (vehiculo_preferido.pk if vehiculo_preferido else entrega.vehiculo_id)
+        if (nuevo_conductor_id, nuevo_vehiculo_id) == (entrega.conductor_id, entrega.vehiculo_id):
+            raise ValidationError("Selecciona al menos un recurso distinto al actual.")
+        vehiculo = select_for_update_if_supported(
+            Vehiculo.objects.using(db_alias), db_alias
+        ).filter(pk=nuevo_vehiculo_id).first()
         if vehiculo is None:
             raise ValidationError("El vehículo seleccionado no existe.")
-        if vehiculo.capacidad_carga < Decimal("5") and nuevo_vehiculo_id != entrega.vehiculo_id:
+        if vehiculo_activo and vehiculo_activo.pk != vehiculo.pk:
+            raise ValidationError(
+                f"El conductor ya tiene asignado {vehiculo_activo.placa} en una entrega activa. "
+                "Usa ese vehículo o selecciona otro conductor."
+            )
+        usa_vehiculo_asignado = vehiculo_asignado is not None and vehiculo_asignado.pk == vehiculo.pk
+        if vehiculo.capacidad_carga < Decimal("5") and nuevo_vehiculo_id != entrega.vehiculo_id and not usa_vehiculo_asignado:
             raise ValidationError("Solo se pueden asignar vehículos con capacidad mínima de 5 toneladas.")
-        if nuevo_vehiculo_id != entrega.vehiculo_id and vehiculo.estado != "disponible":
+        estados_permitidos = {"disponible", "en_ruta"} if usa_vehiculo_asignado else {"disponible"}
+        if nuevo_vehiculo_id != entrega.vehiculo_id and vehiculo.estado not in estados_permitidos:
             raise ValidationError("El nuevo vehículo no está disponible para asignación.")
 
-        # El conductor puede conservar otros pedidos y otras asociaciones. El vehículo
-        # puede tener varios pedidos activos únicamente para el mismo conductor.
+        # El vehículo puede tener varios pedidos activos para el mismo conductor.
         conflictos_vehiculo = _entregas_activas_vehiculo(
             db_alias,
             nuevo_vehiculo_id,
@@ -944,6 +961,7 @@ def reasignar_recursos_entrega(
                 f"{asignacion_vehiculo.conductor.usuario.nombre_mostrar}. Libéralo antes de reasignarlo."
             )
 
+        _liberar_vehiculos_anteriores(conductor, vehiculo, db_alias, ahora)
         conductor_anterior_id, vehiculo_anterior_id = entrega.conductor_id, entrega.vehiculo_id
         if (conductor_anterior_id, vehiculo_anterior_id) != (nuevo_conductor_id, nuevo_vehiculo_id):
             _cerrar_asignacion_vehiculo_si_libre(
@@ -1081,6 +1099,24 @@ def confirmar_preparacion_e_iniciar_ruta(entrega_o_pedido, usuario, using=None):
         ):
             raise ValidationError(
                 "Solo se puede confirmar la preparación e iniciar ruta cuando el pedido está autorizado para despacho con vehículo asignado."
+            )
+
+        conductor = select_for_update_if_supported(
+            Conductor.objects.using(db_alias), db_alias
+        ).get(pk=entrega.conductor_id)
+        vehiculo_asignado = _vehiculo_asignado(conductor, db_alias)
+        if vehiculo_asignado and vehiculo_asignado.pk != entrega.vehiculo_id:
+            raise ValidationError(
+                f"El conductor tiene asignado {vehiculo_asignado.placa}. Revisa el vehículo antes de iniciar la ruta."
+            )
+        asignaciones = ConductorVehiculo.objects.using(db_alias).filter(
+            vehiculo_id=entrega.vehiculo_id, fecha_fin__isnull=True
+        )
+        if asignaciones.exclude(conductor=conductor).exists():
+            raise ValidationError("El vehículo está asignado a otro conductor.")
+        if not asignaciones.exists():
+            ConductorVehiculo.objects.using(db_alias).create(
+                conductor=conductor, vehiculo_id=entrega.vehiculo_id
             )
 
         ahora = timezone.now()

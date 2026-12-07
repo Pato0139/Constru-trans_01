@@ -3,7 +3,11 @@ from .base import *  # noqa: F401,F403
 # El servidor local muestra errores genéricos, aunque el entorno tenga DEBUG=True.
 DEBUG = False
 WHITENOISE_USE_FINDERS = True
+# Detecta archivos estáticos agregados durante una sesión de desarrollo.
+WHITENOISE_AUTOREFRESH = True
 SERVIR_MEDIA_LOCAL = True
+# SQLite se usa como entorno de pruebas y no se replica automáticamente con Neon.
+AISLAR_BD_LOCAL = True
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 

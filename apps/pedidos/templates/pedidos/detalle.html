@@ -8,7 +8,7 @@
 {% block header_title %}Información del Pedido #CT-{{ orden.codigo_pedido }}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pedidos/detalle.css' %}?v=2.3">
+<link rel="stylesheet" href="{% static 'css/pedidos/detalle.css' %}?v=2.4">
 {% endblock %}
 
 {% block content %}
@@ -414,31 +414,6 @@
         }
     }
 
-    @media (max-width: 768px) {
-        .stepper-timeline {
-            flex-direction: column;
-            gap: 1.5rem;
-        }
-
-        .stepper-track-bg,
-        .stepper-track-fill {
-            display: none;
-        }
-
-        .stepper-node {
-            display: flex;
-            align-items: center;
-            text-align: left;
-            gap: 1.25rem;
-            padding: 0;
-        }
-
-        .stepper-node-circle {
-            margin: 0;
-            flex-shrink: 0;
-        }
-    }
-
     /* Adaptar el detalle del pedido al tema claro sin alterar el tema oscuro. */
     [data-theme="light"] .order-detail-card {
         background: #ffffff;
@@ -734,7 +709,7 @@
             <div
                 class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom border-secondary border-opacity-25 flex-wrap gap-3">
                 <div>
-                    <div class="d-flex align-items-center gap-2 mb-1">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                         <h3 class="fw-800 text-white mb-0">Orden de Pedido #CT-{{ orden.codigo_pedido }}</h3>
                         <span class="badge-live-pulse" title="Actualización automática de estado">
                             <span class="pulse-dot"></span>
@@ -757,13 +732,13 @@
 
             <!-- HERO STEPPER: PROGRESO DEL PEDIDO EN TIEMPO REAL -->
             <div class="tracking-hero-card" id="tracking-card">
-                <div class="d-flex justify-content-between align-items-center mb-1">
+                <div class="tracking-heading">
                     <h6 class="fw-800 text-accent text-uppercase small mb-0 d-flex align-items-center gap-2">
                         <i class="bi bi-diagram-3-fill text-gold"></i>
                         <span>Progreso del Pedido</span>
                     </h6>
                     <span id="live-sync-indicator" class="text-muted x-small d-flex align-items-center gap-1">
-                        <i class="bi bi-arrow-repeat text-success"></i> Estado consultado cada 6 segundos
+                        <i class="bi bi-arrow-repeat text-success" aria-hidden="true"></i> Actualización cada 6 s
                     </span>
                 </div>
 
@@ -982,6 +957,7 @@
                                             {% for c in conductores_disponibles %}
                                             <option value="{{ c.id }}"
                                                 data-vehiculo-id="{{ c.vehiculo_activo_id|default:'' }}"
+                                                data-vehiculo-reservado="{{ c.vehiculo_reservado_id|default:'' }}"
                                                 data-vehiculo-placa="{{ c.vehiculo_activo_placa|default:'' }}"
                                                 data-nombre="{{ c.nombres }} {{ c.apellidos }}"
                                                 data-documento="{{ c.documento|default:'' }}"
@@ -1775,7 +1751,7 @@
                             return option.value === driverVehiculoId;
                         }
                         // Conductor libre (o sin seleccionar): solo mostrar vehículos libres.
-                        return !(option.dataset.conductorId || '');
+                        return !option.dataset.conductorId || option.dataset.conductorId === driverOption?.value;
                     });
 
                 // Si el conductor tiene vehículo asignado, seleccionarlo automáticamente.
@@ -1786,7 +1762,8 @@
                     // Si el vehículo seleccionado previamente pertenecía a otro conductor, limpiar selección.
                     const stillVisible = visibleOptions.some(opt => opt.value === selectVehiculoDetalle.value);
                     if (!stillVisible) {
-                        selectVehiculoDetalle.value = '';
+                        const reserved = visibleOptions.find(opt => opt.value === driverOption?.dataset.vehiculoReservado);
+                        selectVehiculoDetalle.value = reserved?.value || '';
                     }
                 }
 
@@ -1800,7 +1777,7 @@
 
                 visibleOptions.forEach(option => {
                     const title = option.dataset.placa || option.textContent.trim();
-                    const estadoVehiculo = driverVehiculoId ? 'Asignado a este conductor' : 'Disponible';
+                    const estadoVehiculo = option.dataset.conductorId ? 'Asignado a este conductor' : 'Disponible';
                     const subtitle = [
                         option.dataset.tipo || '',
                         option.dataset.capacidad ? `${option.dataset.capacidad} t` : '',

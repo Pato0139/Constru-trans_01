@@ -6,7 +6,12 @@
 {% block header_title %}Mi Perfil de Conductor{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.2">
+<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.6">
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'js/usuarios/cargar-foto-perfil.js' %}"></script>
 {% endblock %}
 
 {% block content %}
@@ -22,24 +27,23 @@
                     <input type="hidden" name="next" value="{{ request.path }}">
                     <input type="file" name="foto_perfil" id="ctAvatarFileInput" accept="image/png,image/jpeg,image/webp">
                 </form>
+                <div id="ctAvatarUploadStatus" class="small text-center" role="status"></div>
                 {% endif %}
 
                 <div class="ct-avatar-stage">
                     {% if conductor.foto_perfil %}
-                        <img src="{{ conductor.foto_perfil.url }}" alt="{{ conductor.nombres }} {{ conductor.apellidos }}" class="ct-avatar-img">
+                        <button type="button" class="ct-avatar-zoom" data-bs-toggle="modal"
+                                data-bs-target="#ctAvatarZoomModal" aria-label="Ampliar foto de perfil">
+                            <img src="{{ conductor.foto_perfil.url }}" alt="" class="ct-avatar-img">
+                        </button>
                     {% else %}
                         <div class="ct-avatar-fallback">{{ conductor.nombres|default:conductor.username|slice:":1"|upper }}</div>
                     {% endif %}
-                    {% if request.user.pk == conductor.pk %}
-                    <label for="ctAvatarFileInput" class="ct-avatar-cam-btn" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
-                        <i class="bi bi-camera"></i>
-                    </label>
-                    <label for="ctAvatarFileInput" class="ct-avatar-change-pill">
-                        <i class="bi bi-camera"></i> Cambiar foto
-                    </label>
-                    {% endif %}
                 </div>
 
+                {% if request.user.pk == conductor.pk %}
+                    {% include "partials/acciones_foto_perfil.html" with foto=conductor.foto_perfil %}
+                {% endif %}
                 <h1 class="ct-profile-name">{{ conductor.nombres }} {{ conductor.apellidos }}</h1>
                 <div class="text-center">
                     <span class="ct-role-pill ct-role-pill--green">Conductor</span>
@@ -193,6 +197,9 @@
     </div>
 </div>
 
+{% if conductor.foto_perfil %}
+    {% include "partials/ampliar_foto_perfil.html" with perfil=conductor %}
+{% endif %}
 {% if request.user.pk == conductor.pk %}
     {% include "partials/cambiar_password_modal.html" %}
 {% endif %}

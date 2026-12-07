@@ -4,7 +4,7 @@
 {% block title %}Análisis del Sistema - ConstruTrans{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/reportes/lista.css' %}?v=1.5">
+<link rel="stylesheet" href="{% static 'css/reportes/lista.css' %}?v=1.8">
 {% endblock %}
 
 {% block content %}
@@ -50,15 +50,33 @@
             </div>
 
             <form method="get" action="{% url 'reportes:reportes_admin' %}"
-                id="form-consulta-mes" class="report-period__form" data-filter-panel data-filter-apply-label="Generar consulta">
+                id="form-consulta-mes" class="report-period__form">
                 <input type="hidden" name="consulta" value="fechas">
                 <input type="hidden" name="generar" value="1">
-                <div class="report-period__field">
+                <div class="report-period__field" data-mes-nativo>
                     {{ periodo_form.mes.label_tag }}
                     {{ periodo_form.mes }}
                 </div>
-                <a href="{% url 'reportes:reportes_admin' %}?consulta=fechas" class="filter-clear-btn">Limpiar filtros</a>
-                <button type="submit" class="btn btn-premium-gold report-period__submit">Generar consulta</button>
+                <div class="report-month-fields" data-mes-controles hidden>
+                    <div class="report-period__field">
+                        <label for="reporte-mes">Mes</label>
+                        <select id="reporte-mes" class="form-select" data-app-select>
+                            <option value="">Selecciona un mes</option>
+                            {% for numero, nombre in meses_consulta %}
+                            <option value="{{ numero|stringformat:'02d' }}">{{ nombre|capfirst }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="report-period__field">
+                        <label for="reporte-anio">Año</label>
+                        <input id="reporte-anio" class="form-control" type="number" min="1" max="9999"
+                               step="1" inputmode="numeric" value="{% now 'Y' %}">
+                    </div>
+                </div>
+                <div class="report-month-actions">
+                    <a href="{% url 'reportes:reportes_admin' %}?consulta=fechas" class="btn btn-outline-secondary report-period__submit">Limpiar</a>
+                    <button type="submit" class="btn btn-premium-gold report-period__submit">Generar consulta</button>
+                </div>
             </form>
 
             <form method="get" action="{% url 'reportes:reportes_admin' %}"
@@ -165,11 +183,16 @@
         <header class="report-tools__header">
             <div>
                 <h3 id="exportar-reportes">Exportar reportes detallados</h3>
-                <p>Los clientes y conductores se cuentan por fecha de registro. Materiales muestra el inventario vigente.</p>
+                {% if modo_consulta == 'fechas' %}
+                <p>Las descargas usan el período seleccionado. El inventario vigente se descarga desde Reporte general.</p>
+                {% else %}
+                <p>Materiales muestra el inventario vigente.</p>
+                {% endif %}
             </div>
         </header>
         <div class="report-exports__grid">
             {% for tipo, label, icon in "clientes,Clientes,people-fill|materiales,Materiales,box-seam-fill|ventas,Ventas,cash-stack|pedidos,Pedidos,cart-fill"|split_list %}
+            {% if tipo != 'materiales' or modo_consulta == 'general' %}
             <article class="report-export">
                 <h4><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label }}</h4>
                 {% if tipo == 'materiales' %}<span class="report-export__note">Inventario vigente</span>{% endif %}
@@ -185,6 +208,7 @@
                     </a>
                 </div>
             </article>
+            {% endif %}
             {% endfor %}
         </div>
     </section>
@@ -247,7 +271,7 @@
 
     <!-- Gráfico y Stock Crítico -->
     <div class="row g-4 mb-5" data-aos="fade-up">
-        <div class="col-lg-6">
+        <div class="{% if modo_consulta == 'general' %}col-lg-6{% else %}col-12{% endif %}">
             <div class="stats-card p-4 h-100 d-flex flex-column">
                 <div class="d-flex align-items-center justify-content-between mb-3">
                     <div>
@@ -267,6 +291,7 @@
                 <div class="orders-legend-grid mt-3" id="orders-legend-grid"></div>
             </div>
         </div>
+        {% if modo_consulta == 'general' %}
         <div class="col-lg-6">
             <div class="stats-card p-4 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -304,6 +329,7 @@
                 </div>
             </div>
         </div>
+        {% endif %}
     </div>
 
     <!-- Indicadores de Rendimiento -->
@@ -332,6 +358,7 @@
                     </div>
                 </div>
             </div>
+            {% if modo_consulta == 'general' %}
             <div class="col-md-3">
                 <div class="stats-card p-3 d-flex align-items-center gap-3">
                     <div class="stats-icon-small bg-info-subtle text-info">
@@ -343,6 +370,7 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
             <div class="col-md-3">
                 <div class="stats-card p-3 d-flex align-items-center gap-3">
                     <div class="stats-icon-small bg-success-subtle text-success">
@@ -547,6 +575,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/reportes/selector-mes.js' %}"></script>
 <script src="{% static 'vendor/echarts/echarts.min.js' %}"></script>
 <script>
     (() => {

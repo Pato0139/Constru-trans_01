@@ -147,6 +147,46 @@
     border-radius: 0.65rem;
 }
 
+.report-month-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(5rem, 7rem);
+    align-items: start;
+    gap: .75rem;
+    max-width: 100%;
+    flex: 1 0 min(100%, 18.75rem);
+}
+
+.report-month-fields[hidden],
+.report-period__field[data-mes-nativo][hidden] {
+    display: none;
+}
+
+.report-month-fields .app-select > summary {
+    min-block-size: 2.75rem;
+}
+
+#form-consulta-mes {
+    align-items: flex-start;
+}
+
+#form-consulta-mes .report-period__field > label {
+    line-height: 1.25rem;
+}
+
+.report-month-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-block-start: 1.6rem;
+}
+
+@media (max-width: 575.98px) {
+    .report-month-actions {
+        margin-block-start: 0;
+    }
+}
+
 .report-period__submit {
     min-height: 2.75rem;
     padding-inline: 1rem;

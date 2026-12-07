@@ -1,32 +1,68 @@
 {% extends "base.html" %}
+{% load static %}
+
 {% block title %}Restaurar copia de seguridad{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/usuarios/restaurar-backup.css' %}?v=1.0">
+{% endblock %}
+
 {% block content %}
-<section class="container py-4" style="max-width:800px">
-    <div class="stats-card p-4">
-        <h1 class="h4">Restaurar base de datos local</h1>
-        <p class="text-muted">Carga el ZIP que descargaste desde el sistema o su archivo .sqlite3.</p>
-        <div class="alert alert-warning">La restauración reemplaza los datos locales, incluidas cuentas y contraseñas, por los de la copia. Se guardará automáticamente un respaldo previo en la carpeta backups. Las fotografías y comprobantes de media no están incluidos en esta recuperación.</div>
-        {% if not restauracion_disponible %}
-        <div class="alert alert-info">Validar copia solo comprueba el archivo. Para recuperar el estado guardado de SQLite, activa el modo sin conexión (OFFLINE_MODE=True) y reinicia el servidor. Los datos de Neon se administran por separado.</div>
-        {% endif %}
+<section class="backup-restore mx-auto" aria-labelledby="backup-restore-title">
+    <a class="backup-restore-back" href="{% url 'usuarios:copias_seguridad' %}">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Copias de seguridad
+    </a>
+    <div class="backup-restore-card">
+        <h1 class="h4 mb-2" id="backup-restore-title">Restaurar base de datos local</h1>
+
         <form method="post" enctype="multipart/form-data" data-ajax="false">
             {% csrf_token %}
-            <label class="form-label" for="copia">Copia de seguridad (máximo 128 MB)</label>
-            <input class="form-control mb-3" id="copia" name="copia" type="file" accept=".zip,.sqlite3" required>
-            {% if restauracion_disponible %}
-            <div class="form-check mb-4">
-                <input class="form-check-input" type="checkbox" name="confirmar" id="confirmar" value="si" required>
-                <label class="form-check-label" for="confirmar">Confirmo que deseo reemplazar la base local por esta copia.</label>
+            <div class="backup-restore-file">
+                <label class="form-label fw-semibold" for="copia">Archivo de respaldo</label>
+                <input class="form-control" id="copia" name="copia" type="file" accept=".zip,.sqlite3"
+                       aria-describedby="backup-file-help" required>
+                <div class="backup-restore-help small mt-2" id="backup-file-help">ZIP del sistema o archivo .sqlite3. Máximo 128 MB.</div>
             </div>
-            {% endif %}
-            <div class="d-flex gap-2 flex-wrap">
-                <a class="btn btn-outline-secondary" href="{% url 'usuarios:perfil_admin' %}">Cancelar</a>
+
+            {% if restauracion_disponible or combinar_disponible %}
+            <div class="backup-restore-options">
+                {% if combinar_disponible %}
+                <div>
+                    <h2 class="h6 mb-1">Combinar datos de Neon</h2>
+                    <p class="small mb-0">Usa el ZIP de Neon. Actualiza los registros que coinciden y conserva los que solo existen en local.</p>
+                </div>
+                {% endif %}
                 {% if restauracion_disponible %}
-                <button class="btn btn-warning" type="submit" name="accion" value="restaurar">Restaurar copia</button>
-                {% else %}
-                <button class="btn btn-primary" type="submit" name="accion" value="validar">Validar copia</button>
+                <div>
+                    <h2 class="h6 mb-1">Reemplazar con SQLite</h2>
+                    <p class="small mb-0">Sustituye toda la base local por la copia y guarda un respaldo previo.</p>
+                </div>
                 {% endif %}
             </div>
+            <label class="backup-restore-confirm" for="confirmar">
+                <input type="checkbox" name="confirmar" id="confirmar" value="si" required>
+                <span>Confirmo que quiero aplicar cambios a la base local.</span>
+            </label>
+            {% elif bd_local_aislada %}
+            <p class="backup-restore-help small mt-3 mb-0">Cambia a modo local para combinar los datos de Neon.</p>
+            {% endif %}
+
+            <div class="backup-restore-actions">
+                <button class="btn btn-outline-secondary" type="submit" name="accion" value="validar" formnovalidate>
+                    Validar SQLite
+                </button>
+                {% if combinar_disponible %}
+                <button class="btn btn-primary" type="submit" name="accion" value="combinar">
+                    <i class="bi bi-database-down me-1" aria-hidden="true"></i> Combinar datos de Neon
+                </button>
+                {% endif %}
+                {% if restauracion_disponible %}
+                <button class="btn btn-warning" type="submit" name="accion" value="restaurar">Reemplazar con SQLite</button>
+                {% endif %}
+            </div>
+            {% if not restauracion_disponible %}
+            <p class="backup-restore-help small mt-3 mb-0">Para reemplazar toda la base SQLite, inicia el sistema con <code>OFFLINE_MODE=True</code>.</p>
+            {% endif %}
         </form>
     </div>
 </section>

@@ -7,7 +7,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/catalogo/lista.css' %}?v=1.8">
 <link rel="stylesheet" href="{% static 'css/catalogo/theme.css' %}?v=1.0">
-<link rel="stylesheet" href="{% static 'css/logistica/novedades.css' %}?v=1.0">
+<link rel="stylesheet" href="{% static 'css/logistica/novedades.css' %}?v=1.1">
 {% endblock %}
 
 {% block header_title %}Control de Novedades e Incidencias Logísticas{% endblock %}
@@ -82,14 +82,15 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table table-dark table-hover align-middle mb-0 u-inline-16fd8a5fe1">
+            <table class="table table-dark table-hover align-middle mb-0 u-inline-16fd8a5fe1 novedades-table">
                 <thead>
                     <tr class="u-inline-0d59a3f53c">
                         <th class="py-3 px-4 text-muted small text-uppercase fw-bold">ID / Fecha</th>
                         <th class="py-3 px-4 text-muted small text-uppercase fw-bold">Envío & Pedido</th>
                         <th class="py-3 px-4 text-muted small text-uppercase fw-bold">Reportado Por</th>
-                        <th class="py-3 px-4 text-muted small text-uppercase fw-bold">Tipo</th>
-                        <th class="py-3 px-4 text-muted small text-uppercase fw-bold">Estado</th>
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold">Origen</th>
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold">Tipo</th>
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold">Estado</th>
                         <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold">Acciones</th>
                     </tr>
                 </thead>
@@ -107,28 +108,28 @@
                         </a>
                     </td>
                     <td>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-600 text-main">
-                                {{ nov.reportado_por.get_full_name|default:nov.reportado_por.username }}
-                            </span>
-                            {% if nov.rol_reportante == 'conductor' %}
-                            <span class="badge bg-warning text-dark">Conductor</span>
-                            {% elif nov.rol_reportante == 'cliente' %}
-                            <span class="badge bg-info text-dark">Cliente</span>
-                            {% else %}
-                            <span class="badge bg-primary">Admin</span>
-                            {% endif %}
+                        <div class="fw-600 text-main">
+                            {{ nov.reportado_por.get_full_name|default:nov.reportado_por.username }}
                         </div>
+                        {% if nov.entrega.conductor %}
                         <div class="small text-muted">
-                            {% if nov.entrega.conductor %}
-                            Conductor asignado: {{ nov.entrega.conductor.nombres }} {{ nov.entrega.conductor.apellidos }}
-                            {% endif %}
+                            Conductor asignado: {{ nov.entrega.conductor.usuario.nombre_mostrar }}
                         </div>
+                        {% endif %}
                     </td>
-                    <td>
-                        <span class="badge bg-secondary text-uppercase">{{ nov.get_tipo_display }}</span>
+                    <td class="novedad-etiqueta novedad-origen text-center">
+                        {% if nov.rol_reportante == 'conductor' %}
+                            <span class="badge bg-warning text-dark">Conductor</span>
+                        {% elif nov.rol_reportante == 'cliente' %}
+                            <span class="badge bg-info text-dark">Cliente</span>
+                        {% else %}
+                            <span class="badge bg-primary">Admin</span>
+                        {% endif %}
                     </td>
-                    <td>
+                    <td class="novedad-etiqueta novedad-tipo text-center">
+                        <span class="badge bg-secondary">{{ nov.get_tipo_display }}</span>
+                    </td>
+                    <td class="novedad-etiqueta novedad-estado text-center">
                         {% if nov.estado == 'abierta' %}
                             <span class="badge bg-danger px-2 py-1"><i class="bi bi-exclamation-circle me-1"></i>Abierta</span>
                         {% elif nov.estado == 'en_atencion' %}
@@ -154,7 +155,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" class="text-center py-5 text-muted">
+                    <td colspan="7" class="text-center py-5 text-muted">
                         <i class="bi bi-check2-circle fs-2 mb-3 d-block text-success"></i>
                         No se encontraron incidencias registradas con los filtros aplicados.
                     </td>

@@ -1,6 +1,8 @@
 import xml.etree.ElementTree as ET
 from calendar import monthrange
 from decimal import Decimal
+from io import BytesIO
+from textwrap import wrap
 from urllib.parse import urlencode
 from xml.sax.saxutils import escape
 
@@ -12,8 +14,13 @@ from django.db.models import Max, Min, Sum
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
+from django.utils.dates import MONTHS
 from django.utils.timezone import localtime, now
-from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.drawing.image import Image as ExcelImage
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.table import Table as ExcelTable, TableStyleInfo
+from PIL import Image as RasterImage
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -124,6 +131,8 @@ def _report_data(tipo, filtros):
     periodo = form.cleaned_data
     if periodo.get("consulta") == "fechas" and not (periodo.get("desde") or periodo.get("hasta")):
         raise BadRequest("Selecciona un mes o indica al menos una fecha.")
+    if tipo == "materiales" and (periodo.get("desde") or periodo.get("hasta")):
+        raise BadRequest("El inventario vigente está disponible en Reporte general.")
 
     if tipo == "clientes":
         records = [
@@ -176,7 +185,18 @@ def _report_data(tipo, filtros):
                 record["detalles"] = detalles
             records.append(record)
 
-    return fields, records
+    return fields, records, periodo
+
+
+def _etiqueta_periodo(periodo):
+    desde, hasta = periodo.get("desde"), periodo.get("hasta")
+    if desde and hasta:
+        return f"{desde:%d/%m/%Y} al {hasta:%d/%m/%Y}"
+    if desde:
+        return f"Desde {desde:%d/%m/%Y}"
+    if hasta:
+        return f"Hasta {hasta:%d/%m/%Y}"
+    return "Historial completo"
 
 
 def _format_money(value):
@@ -200,6 +220,7 @@ def reportes_admin(request):
     )
     context = {
         "periodo_form": form,
+        "meses_consulta": MONTHS.items(),
         "modo_consulta": modo_consulta,
         "generado": generado,
     }
@@ -227,15 +248,16 @@ def reportes_admin(request):
     pct_entregadas = (entregadas * 100 / total) if total > 0 else 0
 
     # Materiales con stock crítico
+    materiales = Material.objects.all()
     stock_critico = [
         material
-        for material in Material.objects.filter(stock_info__isnull=False).select_related(
+        for material in materiales.filter(stock_info__isnull=False).select_related(
             "stock_info", "unidad_medida"
         )
         if calcular_nivel_alerta_stock(
             material.stock_info.cantidad_actual, material.stock_info.stock_minimo
         ) == "critico"
-    ]
+    ] if modo_consulta == "general" else []
 
     totales_pedidos = {"total": Sum("total")}
     historial = []
@@ -256,7 +278,7 @@ def reportes_admin(request):
     context.update({
         "fecha_generacion": now(),
         "historial": historial,
-        "query_exportacion": urlencode(fechas if modo_consulta == "fechas" else {"consulta": "general"}),
+        "query_exportacion": urlencode({**fechas, "consulta": modo_consulta}),
         "query_editar": urlencode({"consulta": "fechas", "editar": 1, **fechas}),
         # Resumen de Órdenes
         "total_ordenes": total,
@@ -272,8 +294,8 @@ def reportes_admin(request):
         "total_clientes": usuarios.filter(rol="cliente").count(),
         "total_conductores": usuarios.filter(rol="conductor").count(),
         # Resumen de Inventario y Vehículos
-        "total_materiales": Material.objects.count(),
-        "total_vehiculos": Vehiculo.objects.count(),
+        "total_materiales": materiales.count() if modo_consulta == "general" else None,
+        "total_vehiculos": Vehiculo.objects.count() if modo_consulta == "general" else None,
         # Financiero
         "total_ingresos": resumen_pedidos["total"] or 0,
         # Stock Crítico
@@ -284,7 +306,7 @@ def reportes_admin(request):
 
 @admin_required
 def exportar_reporte_pdf(request, tipo):
-    fields, records = _report_data(tipo, request.GET)
+    fields, records, periodo = _report_data(tipo, request.GET)
     generated_at = localtime(now())
     response = HttpResponse(content_type="application/pdf")
     response["Content-Disposition"] = (
@@ -362,6 +384,7 @@ def exportar_reporte_pdf(request, tipo):
     elements.append(Spacer(1, 5))
     elements.append(
         Paragraph(
+            f"Período: {'Inventario vigente' if tipo == 'materiales' else _etiqueta_periodo(periodo)}<br/>"
             f"Generado: {generated_at.isoformat(sep=' ', timespec='minutes')} "
             f"&nbsp;&nbsp;|&nbsp;&nbsp; Registros: {len(records)}",
             styles["Normal"],
@@ -414,7 +437,7 @@ def exportar_reporte_pdf(request, tipo):
         )
         elements.append(table)
     else:
-        elements.append(Paragraph("No hay datos disponibles para este reporte.", styles["Normal"]))
+        elements.append(Paragraph("No hay registros para el período seleccionado.", styles["Normal"]))
 
     def draw_footer(canvas, _doc):
         canvas.saveState()
@@ -439,51 +462,116 @@ def exportar_reporte_pdf(request, tipo):
 
 @admin_required
 def exportar_reporte_excel(request, tipo):
-    fields, records = _report_data(tipo, request.GET)
+    fields, records, periodo = _report_data(tipo, request.GET)
+    generado = localtime()
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = f"Reporte {tipo.capitalize()}"
+    ws.sheet_view.showGridLines = False
+    ws.sheet_properties.tabColor = "F59E0B"
 
-    # Estilos
-    header_font = Font(bold=True, color="FFFFFF")
-    header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
-    center_aligned = Alignment(horizontal="center")
+    ultima_columna = get_column_letter(len(fields))
+    fila_encabezados = 8
+    ws.merge_cells(f"B2:{ultima_columna}2")
+    ws.merge_cells(f"B3:{ultima_columna}3")
+    ws.merge_cells("A5:C5")
+    ws.merge_cells(f"D5:{ultima_columna}5")
+    ws.merge_cells(f"A6:{ultima_columna}6")
+    ws["B2"] = f"Reporte de {tipo.capitalize()}"
+    ws["B3"] = "ConstruTrans"
+    ws["B2"].font = Font(name="Calibri", size=14, bold=True, color="172033")
+    ws["B3"].font = Font(name="Calibri", size=10, bold=True, color="92400E")
+    ws["A5"] = f"Período: {'Inventario vigente' if tipo == 'materiales' else _etiqueta_periodo(periodo)}"
+    ws["D5"] = f"Registros: {len(records)}"
+    ws["A6"] = f"Generado: {generado:%d/%m/%Y %H:%M}"
+    for referencia in ("A5", "D5", "A6"):
+        ws[referencia].font = Font(name="Calibri", size=10, color="475569")
+        ws[referencia].alignment = Alignment(vertical="center")
+    for cell in ws[3]:
+        cell.border = Border(bottom=Side(style="medium", color="F59E0B"))
+    for row, height in {2: 25, 3: 19, 4: 7, 5: 18, 6: 18, 7: 7, 8: 23}.items():
+        ws.row_dimensions[row].height = height
 
-    headers = [label for _, label in fields]
-    ws.append(headers)
-    for record in records:
-        ws.append([record[key] for key, _ in fields])
+    logo_path = finders.find("img/Logo1.jpeg")
+    if logo_path:
+        logo_bytes = BytesIO()
+        with RasterImage.open(logo_path) as logo:
+            logo.thumbnail((120, 96))
+            logo.save(logo_bytes, format="PNG")
+        logo_bytes.seek(0)
+        imagen = ExcelImage(logo_bytes)
+        escala = min(1, 62 / imagen.width, 50 / imagen.height)
+        imagen.width *= escala
+        imagen.height *= escala
+        ws.add_image(imagen, "A2")
 
-    for cell in ws[1]:
-        cell.font = header_font
-        cell.fill = header_fill
-        cell.alignment = center_aligned
-    ws.freeze_panes = "A2"
-    ws.auto_filter.ref = ws.dimensions
+    anchos = {"id": 11, "nombre": 28, "cliente": 28, "email": 36, "telefono": 19,
+              "estado": 24, "fecha_registro": 30, "fecha": 15, "materiales": 52,
+              "tipo": 24, "total": 20, "precio": 20, "stock": 13}
+    for col, (key, label) in enumerate(fields, start=1):
+        ws.column_dimensions[get_column_letter(col)].width = anchos[key]
+        cell = ws.cell(fila_encabezados, col, label)
+        cell.font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="172033")
+        cell.alignment = Alignment(horizontal="center", vertical="center")
 
-    for col in ws.columns:
-        max_length = 0
-        column = col[0].column_letter
-        for cell in col:
-            max_length = max(max_length, len(str(cell.value or "")))
-        adjusted_width = max_length + 2
-        ws.column_dimensions[column].width = adjusted_width
+    body_font = Font(name="Calibri", size=10, color="172033")
+    alternate_fill = PatternFill("solid", fgColor="F1F5F9")
+    for index, record in enumerate(records, start=1):
+        row = fila_encabezados + index
+        lineas = 1
+        for col, (key, _) in enumerate(fields, start=1):
+            value = record[key]
+            cell = ws.cell(row, col, value)
+            if isinstance(value, str):
+                cell.data_type = "s"
+                lineas = max(lineas, len(wrap(value, width=anchos[key] - 3)))
+            cell.font = body_font
+            if index % 2 == 0:
+                cell.fill = alternate_fill
+            cell.alignment = Alignment(
+                horizontal="right" if key in {"id", "total", "precio", "stock"} else "left",
+                vertical="center",
+                wrap_text=True,
+                indent=1,
+            )
+            if key in {"total", "precio"}:
+                cell.number_format = '"$"#,##0.00'
+        ws.row_dimensions[row].height = min(409, 14 * lineas)
 
+    ws.freeze_panes = f"A{fila_encabezados + 1}"
+    if records:
+        tabla = ExcelTable(
+            displayName=f"Reporte{tipo.capitalize()}",
+            ref=f"A{fila_encabezados}:{ultima_columna}{ws.max_row}",
+        )
+        tabla.tableStyleInfo = TableStyleInfo(
+            showFirstColumn=False, showLastColumn=False, showRowStripes=False, showColumnStripes=False
+        )
+        ws.add_table(tabla)
+    ws.print_area = f"A1:{ultima_columna}{ws.max_row}"
+    ws.print_title_rows = f"1:{fila_encabezados}"
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+
+    salida = BytesIO()
+    wb.save(salida)
     response = HttpResponse(
+        salida.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
     response["Content-Disposition"] = (
-        f'attachment; filename="reporte_{tipo}_{now().strftime("%Y%m%d")}.xlsx"'
+        f'attachment; filename="reporte_{tipo}_{generado:%Y%m%d}.xlsx"'
     )
-    wb.save(response)
-
     registrar_actividad(request, "otro", "reportes", None, f"Reporte de {tipo} exportado a Excel")
     return response
 
 
 @admin_required
 def exportar_reporte_xml(request, tipo):
-    fields, records = _report_data(tipo, request.GET)
+    fields, records, _ = _report_data(tipo, request.GET)
     root = ET.Element("reporte")
     root.set("tipo", tipo)
     root.set("fecha_generacion", now().strftime("%Y-%m-%d %H:%M:%S"))

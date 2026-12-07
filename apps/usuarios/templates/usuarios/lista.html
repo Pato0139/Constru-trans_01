@@ -9,7 +9,7 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'js/usuarios/lista.js' %}?v=1.2"></script>
+<script src="{% static 'js/usuarios/lista.js' %}?v=1.3"></script>
 {% endblock %}
 
 {% block content %}
@@ -22,13 +22,6 @@
         </a>
     </div>
 </div>
-
-<form method="GET" action="{% url 'usuarios:lista_usuarios' %}" class="filter-bar-card mb-3" id="searchForm" data-filter-panel data-filter-apply-label="Buscar usuarios">
-    <input type="text" name="q" data-filter-label="Buscar en todos los usuarios" value="{{ query|default:'' }}" class="form-control" placeholder="Buscar usuario...">
-    <input type="hidden" name="tab" id="activeTabInput" value="{{ active_tab|default:'general' }}">
-    <button type="submit" class="btn btn-sm btn-primary">Aplicar filtros</button>
-    <a href="?tab={{ active_tab|default:'general' }}" class="filter-clear-btn" id="clearUserSearch">Limpiar filtros</a>
-</form>
 
 <div class="mb-4">
     <ul class="nav nav-pills gap-3" id="userTabs" role="tablist">

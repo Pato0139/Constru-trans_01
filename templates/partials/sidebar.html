@@ -327,6 +327,11 @@
                 </a>
                 <!-- Enlace Mi Cuenta según rol -->
                 {% if active_role == 'admin' %}
+                <a href="{% url 'usuarios:copias_seguridad' %}"
+                    class="nav-link-premium {% if request.resolver_match.url_name == 'copias_seguridad' or request.resolver_match.url_name == 'restaurar_backup' %}active{% endif %}">
+                    <span class="nav-icon-wrap nav-icon-wrap--blue"><i class="bi bi-hdd-stack"></i></span>
+                    <span>Copias de seguridad</span>
+                </a>
                 <a href="{% url 'usuarios:perfil_admin' %}"
                     class="nav-link-premium {% if request.resolver_match.url_name == 'perfil_admin' %}active{% endif %}">
                     <span class="nav-icon-wrap nav-icon-wrap--blue"><i class="bi bi-person-circle"></i></span>

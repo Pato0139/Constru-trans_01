@@ -1,4 +1,6 @@
 import logging
+import re
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -44,6 +46,8 @@ MARCAS_VEHICULO = [
 
 
 class Vehiculo(TransicionMixin, models.Model):
+    MODELO_MAX = 8
+    CAPACIDAD_MAX = Decimal("50")
     id_vehiculo = models.AutoField(primary_key=True)
     catalogo = models.ForeignKey(
         "catalogo.Catalogo",
@@ -89,6 +93,46 @@ class Vehiculo(TransicionMixin, models.Model):
 
     def __str__(self):
         return f"{self.placa} ({self.marca} {self.modelo})"
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        placa_patron = (
+            r"M[ACI][0-9]{6}" if self.tipo_vehiculo == "Maquinaria Amarilla"
+            else r"(?:[A-Z]{3}[0-9]{3}|R[0-9]{5})"
+        )
+        if self.placa and not re.fullmatch(placa_patron, self.placa):
+            errores["placa"] = (
+                "Usa el identificador de maquinaria de 8 caracteres (ej. MC123456)."
+                if self.tipo_vehiculo == "Maquinaria Amarilla"
+                else "Usa una placa de 6 caracteres (ej. ABC123 o R12345)."
+            )
+        if self.modelo and len(self.modelo) > self.MODELO_MAX:
+            errores["modelo"] = "El modelo puede tener hasta 8 caracteres."
+        try:
+            capacidad = Decimal(str(self.capacidad_carga))
+            if capacidad.is_finite() and capacidad > self.CAPACIDAD_MAX:
+                errores["capacidad_carga"] = "La capacidad máxima es de 50 toneladas."
+        except InvalidOperation:
+            pass  # El campo decimal informa valores inválidos.
+
+        alias = self._state.db or router.db_for_read(type(self), instance=self)
+        if errores and self.pk:
+            original = Vehiculo.objects.using(alias).filter(pk=self.pk).first()
+            if original:
+                for campo in tuple(errores):
+                    if getattr(self, campo) == getattr(original, campo) and (
+                        campo != "placa" or self.tipo_vehiculo == original.tipo_vehiculo
+                    ):
+                        errores.pop(campo)
+        if self.estado == "en_ruta":
+            tiene_entrega = self.pk and Entrega.objects.using(alias).filter(
+                vehiculo_id=self.pk, estado="en_ruta", conductor__isnull=False
+            ).exclude(pedido__estado__in=("entregado", "cancelado")).exists()
+            if not tiene_entrega:
+                errores["estado"] = "Se requiere una entrega en ruta con conductor asignado."
+        if errores:
+            raise ValidationError(errores)
 
     @property
     def id(self):
@@ -154,28 +198,27 @@ class ConductorVehiculo(models.Model):
         super().clean()
         if self.vehiculo_id and self.fecha_fin is None:
             db_alias = self._state.db or router.db_for_read(type(self), instance=self)
-            qs = ConductorVehiculo.objects.using(db_alias).filter(
-                vehiculo_id=self.vehiculo_id, fecha_fin__isnull=True
-            )
-            if self.pk:
-                qs = qs.exclude(pk=self.pk)
-            if qs.exclude(conductor_id=self.conductor_id).exists():
-                raise ValidationError("Este vehículo ya está asignado a otro conductor.")
+            self._validar_asignacion_activa(db_alias)
+
+    def _validar_asignacion_activa(self, db_alias):
+        activas = ConductorVehiculo.objects.using(db_alias).filter(
+            fecha_fin__isnull=True
+        ).exclude(pk=self.pk)
+        if activas.filter(vehiculo_id=self.vehiculo_id).exists():
+            raise ValidationError("Este vehículo ya tiene una asignación activa.")
+        if activas.filter(conductor_id=self.conductor_id).exists():
+            raise ValidationError("Este conductor ya tiene un vehículo asignado.")
 
     def save(self, *args, **kwargs):
         db_alias = kwargs.get("using") or self._state.db or router.db_for_write(type(self), instance=self)
         if self.vehiculo_id and self.fecha_fin is None:
+            conductor_model = self._meta.get_field("conductor").related_model
             with transaction.atomic(using=db_alias):
+                conductor_model.objects.using(db_alias).select_for_update().filter(
+                    pk=self.conductor_id
+                ).exists()
                 Vehiculo.objects.using(db_alias).select_for_update().filter(pk=self.vehiculo_id).exists()
-                asignado_a_otro = (
-                    ConductorVehiculo.objects.using(db_alias)
-                    .filter(vehiculo_id=self.vehiculo_id, fecha_fin__isnull=True)
-                    .exclude(conductor_id=self.conductor_id)
-                    .exclude(pk=self.pk)
-                    .exists()
-                )
-                if asignado_a_otro:
-                    raise ValidationError("Este vehículo ya está asignado a otro conductor.")
+                self._validar_asignacion_activa(db_alias)
                 return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
 

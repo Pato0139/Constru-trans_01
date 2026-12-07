@@ -4,7 +4,7 @@
 {% block title %}Centro de Ayuda - ConstruTrans{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/ayuda/ayuda.css' %}?v=3.4">
+<link rel="stylesheet" href="{% static 'css/ayuda/ayuda.css' %}?v=3.5">
 {% endblock %}
 
 {% block content %}
@@ -23,7 +23,8 @@
             </p>
 
             <form id="ayudaSearchForm" method="get" action="{% url 'ayuda:index' %}"
-                class="ayuda-search-box" role="search" data-filter-panel data-filter-apply-label="Buscar">
+                class="ayuda-search-box" role="search">
+                <label class="ayuda-search-box__label" for="ayudaSearchInput">Buscar en la ayuda</label>
                 <div class="ayuda-search-box__field">
                     <i class="bi bi-search ayuda-search-box__icon" aria-hidden="true"></i>
                     <input
@@ -32,8 +33,7 @@
                         id="ayudaSearchInput"
                         value="{{ query_inicial|default:'' }}"
                         class="ayuda-search-box__input form-control"
-                        data-filter-label="Buscar en la ayuda"
-                        placeholder="Buscar tema: pedidos, pagos, inventario, vehículos, modo local..."
+                        placeholder="Ej. pedidos, pagos o vehículos"
                         autocomplete="off"
                     >
                     <button type="button" id="ayudaSearchClear" class="ayuda-search-box__clear d-none" aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
@@ -46,7 +46,7 @@
             </form>
 
             <div class="ayuda-quick-tags">
-                <span class="ayuda-quick-tags__label">Temas rápidos:</span>
+                <span class="ayuda-quick-tags__label">Temas rápidos</span>
                 <button type="button" class="ayuda-tag-btn" data-query="pedidos">Pedidos</button>
                 <button type="button" class="ayuda-tag-btn" data-query="pagos">Pagos</button>
                 <button type="button" class="ayuda-tag-btn" data-query="vehículos">Vehículos</button>
@@ -94,14 +94,14 @@
             </div>
         </div>
         <div class="ayuda-manual-banner__actions">
+            <a href="{% static manual_rol.archivo %}" class="ayuda-btn ayuda-btn--gold" download>
+                <i class="bi bi-download" aria-hidden="true"></i> Descargar manual
+            </a>
             {% if manual_desarrollador %}
             <a href="{% static manual_desarrollador.archivo %}" class="ayuda-btn ayuda-btn--ghost" download>
-                <i class="bi bi-code-slash"></i> Manual del Desarrollador
+                <i class="bi bi-code-slash" aria-hidden="true"></i> Manual del Desarrollador
             </a>
             {% endif %}
-            <a href="{% static manual_rol.archivo %}" class="ayuda-btn ayuda-btn--gold" download>
-                <i class="bi bi-download"></i> Descargar manual
-            </a>
         </div>
     </section>
     {% endif %}

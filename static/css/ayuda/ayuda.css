@@ -448,17 +448,23 @@
 }
 
 .ayuda-search-box {
-  position: relative;
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.6rem;
   max-width: 620px;
   margin: 0 auto 1rem;
 }
 
+.ayuda-search-box__label {
+  grid-column: 1 / -1;
+  text-align: start;
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
 .ayuda-search-box__field {
   position: relative;
-  flex: 1;
   display: flex;
   align-items: center;
   min-width: 0;
@@ -592,6 +598,33 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
+}
+
+@media (max-width: 767.98px) {
+  .ayuda-page .ayuda-manual-banner__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ayuda-manual-banner__actions .ayuda-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 420px) {
+  .ayuda-search-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ayuda-quick-tags__label {
+    flex-basis: 100%;
+    text-align: center;
+    margin: 0;
+  }
 }
 
 /* Icon pills */

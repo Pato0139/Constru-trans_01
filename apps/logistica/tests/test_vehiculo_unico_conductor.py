@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from apps.logistica.models import Vehiculo
+from apps.logistica.models import ConductorVehiculo, Vehiculo
 from apps.logistica.services import (
     asignar_conductor_y_vehiculo,
     confirmar_preparacion_e_iniciar_ruta,
@@ -96,6 +96,42 @@ class VehiculoUnicoPorConductorTests(TestCase):
             estado=Pago.APROBADO,
         )
         return pedido
+
+    def test_valida_limites_de_placa_modelo_y_capacidad(self):
+        vehiculo = Vehiculo(
+            placa="ABC123", marca="Ford", modelo="MODELO12",
+            tipo_vehiculo="Turbo", capacidad_carga=Decimal("50"),
+        )
+        vehiculo.full_clean()
+        vehiculo.placa = "ABC1234"
+        vehiculo.modelo = "MODELO123"
+        vehiculo.capacidad_carga = Decimal("50.01")
+        with self.assertRaises(ValidationError) as error:
+            vehiculo.full_clean()
+        self.assertEqual(set(error.exception.message_dict), {"placa", "modelo", "capacidad_carga"})
+
+        vehiculo.placa = "MC123456"
+        vehiculo.tipo_vehiculo = "Maquinaria Amarilla"
+        vehiculo.modelo = "MODELO12"
+        vehiculo.capacidad_carga = Decimal("49.75")
+        vehiculo.full_clean()
+
+        self.vehiculo_a.full_clean()
+
+    def test_asignar_pedido_libera_vehiculo_anterior_si_no_hay_entregas(self):
+        reserva = ConductorVehiculo.objects.create(
+            conductor=self.zapata_perfil, vehiculo=self.vehiculo_a
+        )
+        pedido = self._crear_pedido_autorizado()
+        entrega = asignar_conductor_y_vehiculo(
+            pedido, self.zapata_user, self.vehiculo_b, usuario_admin=self.admin
+        )
+        reserva.refresh_from_db()
+        self.assertIsNotNone(reserva.fecha_fin)
+        self.assertEqual(entrega.vehiculo_id, self.vehiculo_b.pk)
+        self.assertEqual(list(ConductorVehiculo.objects.filter(
+            conductor=self.zapata_perfil, fecha_fin__isnull=True
+        ).values_list("vehiculo_id", flat=True)), [self.vehiculo_b.pk])
 
     def test_conductor_solo_puede_usar_su_vehiculo_activo_hasta_terminar_entregas(self):
         pedido1 = self._crear_pedido_autorizado()

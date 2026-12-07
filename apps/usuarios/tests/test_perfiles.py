@@ -10,10 +10,13 @@ Y sus funciones:
 """
 
 import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.urls import reverse
 from PIL import Image
 
 from apps.clientes.models import Cliente
@@ -79,8 +82,31 @@ class PerfilesUnificadosTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Edward Fonseca")
         self.assertContains(resp, "Gestión de Sistema")
-        self.assertContains(resp, "Sincronizar Base Local")
+        self.assertNotContains(resp, "Sincronizar Base Local")
         self.assertContains(resp, "Cambiar Contraseña")
+
+    def test_copias_de_seguridad_registra_solo_descargas_generadas(self):
+        self._login(self.admin)
+        copias_url = reverse("usuarios:copias_seguridad")
+        descargar_url = reverse("usuarios:descargar_backup")
+
+        with self.settings(NEON_PRIMARY=False, AISLAR_BD_LOCAL=False), TemporaryDirectory() as carpeta:
+            self.assertContains(self.client.get(copias_url), "Sincronizar Base Local")
+            archivo = Path(carpeta) / "copia.sqlite3"
+            archivo.write_bytes(b"copia de prueba")
+            generador = "apps.usuarios.management.commands.backup_db.generar_backup"
+            with patch(generador, return_value=[archivo]):
+                descarga = self.client.post(descargar_url)
+            self.assertEqual(descarga.status_code, 200)
+            nombre = descarga["Content-Disposition"].split('"')[1]
+            historial = self.client.get(copias_url)
+            self.assertContains(historial, nombre)
+            self.assertEqual(historial.context["descargas"].paginator.count, 1)
+            self.assertEqual(historial.context["descargas"][0].usuario_id, self.admin.pk)
+
+            with patch(generador, side_effect=ValueError("Copia no disponible")):
+                self.assertRedirects(self.client.post(descargar_url), copias_url)
+            self.assertEqual(self.client.get(copias_url).context["descargas"].paginator.count, 1)
 
     def test_perfil_cliente_renderiza_info_y_resumen_cuenta(self):
         self._login(self.cliente_user)
@@ -101,19 +127,79 @@ class PerfilesUnificadosTests(TestCase):
         self.assertContains(resp, "Cambiar Contraseña")
 
     def test_subir_foto_desde_perfil_guarda_y_redirige_al_perfil(self):
-        self._login(self.admin)
-        resp = self.client.post(
-            "/usuarios/perfil/editar/",
-            {
-                "action": "upload_photo",
-                "next": "/usuarios/perfil/admin/",
-                "foto_perfil": _make_test_png(),
-            },
+        perfiles = (
+            (self.admin, "/usuarios/perfil/admin/"),
+            (self.cliente_user, "/clientes/perfil/"),
+            (self.conductor_user, "/usuarios/perfil-conductor/"),
         )
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, "/usuarios/perfil/admin/")
-        self.admin.refresh_from_db()
-        self.assertTrue(bool(self.admin.foto_perfil.name))
+        with TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
+            for usuario, perfil_url in perfiles:
+                with self.subTest(rol=usuario.rol):
+                    self._login(usuario)
+                    resp = self.client.post(
+                        reverse("usuarios:editar_perfil"),
+                        {
+                            "action": "upload_photo",
+                            "next": perfil_url,
+                            "foto_perfil": _make_test_png(),
+                        },
+                    )
+                    self.assertRedirects(resp, perfil_url)
+                    usuario.refresh_from_db()
+                    self.assertTrue(usuario.foto_perfil.storage.exists(usuario.foto_perfil.name))
+                    self.assertContains(self.client.get(perfil_url), usuario.foto_perfil.url)
+
+                    nombre_foto = usuario.foto_perfil.name
+                    storage = usuario.foto_perfil.storage
+                    self.assertContains(self.client.get(perfil_url), "Quitar foto")
+                    response = self.client.post(
+                        reverse("usuarios:editar_perfil"),
+                        {"action": "remove_photo", "next": perfil_url},
+                    )
+                    self.assertRedirects(response, perfil_url)
+                    usuario.refresh_from_db()
+                    self.assertFalse(usuario.foto_perfil)
+                    self.assertFalse(storage.exists(nombre_foto))
+                    perfil = self.client.get(perfil_url)
+                    self.assertContains(perfil, "ct-avatar-fallback")
+                    self.assertNotContains(perfil, "Quitar foto")
+
+    def test_gestion_usuarios_permite_subir_y_reemplazar_foto(self):
+        self._login(self.admin)
+        crear_url = reverse("usuarios:crear_usuario")
+        self.assertContains(self.client.get(crear_url), 'id="preview-image"')
+        datos = {
+            "nombres": "Ana",
+            "apellidos": "Ruiz",
+            "email": "ana.ruiz@example.com",
+            "password": "PruebaGestion123!",
+            "telefono": "3009876543",
+            "rol": "cliente",
+            "tipo_doc": "CC",
+            "documento": "1234567890",
+        }
+        with TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
+            response = self.client.post(crear_url, {**datos, "foto_perfil": _make_test_png()})
+            self.assertRedirects(response, reverse("usuarios:lista_usuarios"))
+            usuario = Usuario.objects.get(email=datos["email"])
+            foto_original = usuario.foto_perfil.name
+            storage = usuario.foto_perfil.storage
+            self.assertTrue(storage.exists(foto_original))
+
+            editar_url = reverse("usuarios:editar_usuario", args=[usuario.pk])
+            self.assertContains(self.client.get(editar_url), usuario.foto_perfil.url)
+
+            foto_invalida = SimpleUploadedFile("avatar.png", b"no es una imagen")
+            response = self.client.post(editar_url, {**datos, "foto_perfil": foto_invalida})
+            self.assertContains(response, 'aria-invalid="true"', status_code=400)
+            self.assertTrue(storage.exists(foto_original))
+
+            response = self.client.post(editar_url, {**datos, "foto_perfil": _make_test_png()})
+            self.assertRedirects(response, reverse("usuarios:lista_usuarios"))
+            usuario.refresh_from_db()
+            self.assertNotEqual(usuario.foto_perfil.name, foto_original)
+            self.assertTrue(storage.exists(usuario.foto_perfil.name))
+            self.assertFalse(storage.exists(foto_original))
 
     def test_cambiar_password_perfil_rechaza_actual_incorrecta_y_actualiza_cuando_es_valida(self):
         self._login(self.cliente_user)
@@ -157,6 +243,7 @@ class PerfilesUnificadosTests(TestCase):
         # Admin sí puede
         self._login(self.admin)
         with (
+            self.settings(AISLAR_BD_LOCAL=False),
             patch("apps.usuarios.views.conexion_remota_disponible", return_value=True),
             patch(
                 "config.sync_local.sincronizar_cambios_remota_a_local",
