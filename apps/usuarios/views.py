@@ -675,8 +675,7 @@ def restaurar_backup_db(request):
 
     local = settings.DATABASES["default"]
     es_sqlite = local["ENGINE"] == "django.db.backends.sqlite3"
-    disponible = es_sqlite and settings.OFFLINE_MODE
-    combinar_disponible = es_sqlite and (
+    disponible = es_sqlite and (
         settings.OFFLINE_MODE
         or (getattr(settings, "AISLAR_BD_LOCAL", False) and get_db_preference() == PREF_LOCAL)
     )
@@ -684,7 +683,7 @@ def restaurar_backup_db(request):
         archivo = request.FILES.get("copia")
         accion = request.POST.get("accion", "restaurar")
         if accion == "combinar":
-            if not combinar_disponible:
+            if not disponible:
                 messages.error(request, "Cambia a modo local para combinar los datos.")
             elif not archivo or request.POST.get("confirmar") != "si":
                 messages.error(request, "Selecciona un ZIP y confirma la combinación.")
@@ -716,7 +715,7 @@ def restaurar_backup_db(request):
         elif accion != "restaurar" or not archivo:
             messages.error(request, "Selecciona una copia de seguridad.")
         elif not disponible:
-            messages.error(request, "Activa OFFLINE_MODE=True y reinicia el servidor antes de restaurar la base local.")
+            messages.error(request, "Cambia a modo local en una instalación con SQLite aislada antes de reemplazar la base.")
         elif request.POST.get("confirmar") != "si":
             messages.error(request, "Confirma que deseas reemplazar la base local.")
         else:
@@ -737,7 +736,7 @@ def restaurar_backup_db(request):
     return render(
         request,
         "usuarios/restaurar_backup.html",
-        {"restauracion_disponible": disponible, "combinar_disponible": combinar_disponible},
+        {"restauracion_disponible": disponible, "combinar_disponible": disponible},
     )
 
 

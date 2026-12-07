@@ -43,8 +43,8 @@
                 <input type="checkbox" name="confirmar" id="confirmar" value="si" required>
                 <span>Confirmo que quiero aplicar cambios a la base local.</span>
             </label>
-            {% elif bd_local_aislada %}
-            <p class="backup-restore-help small mt-3 mb-0">Cambia a modo local para combinar los datos de Neon.</p>
+        {% elif bd_local_aislada %}
+        <p class="backup-restore-help small mt-3 mb-0">Cambia a modo local para combinar los datos de Neon o reemplazar SQLite.</p>
             {% endif %}
 
             <div class="backup-restore-actions">
@@ -60,8 +60,8 @@
                 <button class="btn btn-warning" type="submit" name="accion" value="restaurar">Reemplazar con SQLite</button>
                 {% endif %}
             </div>
-            {% if not restauracion_disponible %}
-            <p class="backup-restore-help small mt-3 mb-0">Para reemplazar toda la base SQLite, inicia el sistema con <code>OFFLINE_MODE=True</code>.</p>
+            {% if not restauracion_disponible and not bd_local_aislada %}
+            <p class="backup-restore-help small mt-3 mb-0">El reemplazo requiere una instalación local con SQLite aislada.</p>
             {% endif %}
         </form>
     </div>

@@ -108,6 +108,24 @@ class PerfilesUnificadosTests(TestCase):
                 self.assertRedirects(self.client.post(descargar_url), copias_url)
             self.assertEqual(self.client.get(copias_url).context["descargas"].paginator.count, 1)
 
+    def test_reemplazo_sqlite_disponible_en_modo_local_aislado(self):
+        self._login(self.admin)
+        url = reverse("usuarios:restaurar_backup")
+        with self.settings(OFFLINE_MODE=False, AISLAR_BD_LOCAL=True):
+            with patch("apps.usuarios.views.get_db_preference", return_value="local"):
+                self.assertContains(self.client.get(url), "Reemplazar con SQLite")
+            with (
+                patch("apps.usuarios.views.get_db_preference", return_value="remota"),
+                patch("apps.usuarios.backup_restore.restore_sqlite") as restaurar,
+            ):
+                self.assertNotContains(self.client.get(url), "Reemplazar con SQLite")
+                self.client.post(url, {
+                    "accion": "restaurar",
+                    "confirmar": "si",
+                    "copia": SimpleUploadedFile("copia.sqlite3", b"prueba"),
+                })
+                restaurar.assert_not_called()
+
     def test_perfil_cliente_renderiza_info_y_resumen_cuenta(self):
         self._login(self.cliente_user)
         resp = self.client.get("/clientes/perfil/")
