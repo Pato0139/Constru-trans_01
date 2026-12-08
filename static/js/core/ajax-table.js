@@ -70,7 +70,7 @@ window.AppAjaxTable = (() => {
                     previous: 'Anterior'
                 }
             },
-            dom: '<"d-flex justify-content-between align-items-center flex-wrap gap-3 mt-3 px-3"l>rt<"d-flex justify-content-between align-items-center flex-wrap gap-3 mt-3 px-3 pb-3"ip>',
+            dom: '<"d-flex justify-content-between align-items-center flex-wrap gap-3 mt-3 px-3"l>r<"dt-table-scroll"t><"d-flex justify-content-between align-items-center flex-wrap gap-3 mt-3 px-3 pb-3"ip>',
             columns
         });
     }
