@@ -24,13 +24,11 @@ body {
 /* These protections apply to application screens only.  The landing page
    controls its logo dimensions through the HTML height attribute, which a
    global `img { height: auto }` would override. */
-.app-main :is(img, svg, video, canvas, iframe),
-.main-content :is(img, svg, video, canvas, iframe) {
+:where(.app-main, .main-content) :where(img, svg, video, canvas, iframe) {
   max-width: 100%;
 }
 
-.app-main :is(img, video, canvas),
-.main-content :is(img, video, canvas) {
+:where(.app-main, .main-content) :where(img, video, canvas) {
   height: auto;
 }
 
