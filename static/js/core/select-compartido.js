@@ -1,7 +1,15 @@
 const normalizeSelectText = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
 function enhanceAppSelect(select, template) {
-    if (select.hidden || select.multiple || select.size > 1 || select.closest('[hidden]')) return;
+    if (
+        select.hidden
+        || select.multiple
+        || select.size > 1
+        || select.classList.contains('visually-hidden')
+        || select.classList.contains('d-none')
+        || select.getAttribute('aria-hidden') === 'true'
+        || select.closest('[hidden]')
+    ) return;
     const filterCard = select.closest('.filter-bar-card, .filter-card-container, [data-filter-panel]');
     if (filterCard && window.AjaxFilters && !select.closest('[data-ct-filter-enhanced]')) return;
 
@@ -152,7 +160,7 @@ function enhanceAppSelect(select, template) {
     select.dataset.appSelect = '';
 }
 
-const appSelectSelector = 'select:not([data-app-select-native], .select2-hidden-accessible, .swal2-container select, [name$="_length"], [name$="-length"])';
+const appSelectSelector = 'select:not([data-app-select-native], [aria-hidden="true"], .visually-hidden, .d-none, .select2-hidden-accessible, .swal2-container select, [name$="_length"], [name$="-length"])';
 
 window.AppPageLifecycle.onPageLoad(function() {
     queueMicrotask(() => {
