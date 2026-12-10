@@ -1,4 +1,5 @@
 import logging
+import unicodedata
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -171,7 +172,9 @@ def agregar_materiales(request, id):
 def buscar_pedidos_admin(cliente_query=None, fecha_query=None, q=None, estado=None, destino_query=None):
     pedidos = (
         Pedido.objects.all()
-        .select_related("usuario", "cliente__usuario", "conductor__usuario", "pago")
+        .select_related(
+            "usuario", "cliente__usuario", "conductor__usuario", "conductor_usuario_legacy", "pago"
+        )
         .prefetch_related(
             "detalles__material",
             "pago__detalles",
@@ -215,6 +218,13 @@ def buscar_pedidos_admin(cliente_query=None, fecha_query=None, q=None, estado=No
     return pedidos
 
 
+def _normalizar_busqueda_conductor(texto):
+    return "".join(
+        letra for letra in unicodedata.normalize("NFD", texto.casefold())
+        if not unicodedata.combining(letra)
+    )
+
+
 @admin_required
 def _render_lista_por_estado(
     request,
@@ -224,6 +234,7 @@ def _render_lista_por_estado(
     solo_autorizados_despacho=False,
     es_historial=False,
     exigir_pago_recibido=False,
+    mostrar_filtro_conductor=False,
 ):
     from apps.pagos.models import Pago
 
@@ -256,6 +267,7 @@ def _render_lista_por_estado(
         _mensajes_error(request, filtro.errors)
         datos = {k: v for k, v in (filtro.cleaned_data or {}).items()}
     cliente_query = datos.get("cliente") or ""
+    conductor_query = (datos.get("conductor_nombre") or "") if mostrar_filtro_conductor else ""
     destino_query = datos.get("destino") or ""
     fecha_valor = datos.get("fecha")
     fecha_query = fecha_valor.isoformat() if fecha_valor else ""
@@ -295,8 +307,18 @@ def _render_lista_por_estado(
     if exigir_pago_recibido:
         pedidos = filtrar_pedidos_con_pago_recibido(pedidos)
 
-    has_filters = bool(cliente_query or destino_query or fecha_query or q or estado_query)
+    has_filters = bool(cliente_query or conductor_query or destino_query or fecha_query or q or estado_query)
     pedidos_list = list(pedidos)
+    if conductor_query:
+        palabras = _normalizar_busqueda_conductor(conductor_query).split()
+        coincidencias = []
+        for pedido in pedidos_list:
+            conductor = pedido.conductor_usuario
+            if conductor:
+                nombre = _normalizar_busqueda_conductor(f"{conductor.nombres} {conductor.apellidos}")
+                if all(palabra in nombre for palabra in palabras):
+                    coincidencias.append(pedido)
+        pedidos_list = coincidencias
     total_resultados = len(pedidos_list)
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -313,6 +335,8 @@ def _render_lista_por_estado(
     context = {
         "pedidos": pedidos_list,
         "cliente_query": cliente_query,
+        "conductor_query": conductor_query,
+        "mostrar_filtro_conductor": mostrar_filtro_conductor,
         "destino_query": destino_query,
         "fecha_query": fecha_query,
         "q": q,
@@ -338,6 +362,7 @@ def lista_pedidos_admin(request):
         ],
         "Gestión de Pedidos",
         exigir_pago_recibido=True,
+        mostrar_filtro_conductor=True,
     )
 
 
@@ -353,6 +378,7 @@ def lista_entregas_admin(request):
         ],
         "Control de Entregas y Envíos",
         solo_autorizados_despacho=True,
+        mostrar_filtro_conductor=True,
     )
 
 
@@ -366,6 +392,7 @@ def historial_pedidos_admin(request):
         ],
         "Historial de Pedidos (Entregados y Cancelados)",
         es_historial=True,
+        mostrar_filtro_conductor=True,
     )
 
 

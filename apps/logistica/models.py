@@ -13,6 +13,9 @@ from config.validators import placa_validator, texto_multilinea, texto_sin_simbo
 
 logger = logging.getLogger(__name__)
 
+# Matrículas de vehículos de carga en Colombia, acumulado 2025 (ANDI-Fenalco).
+MARCAS_REGISTRO_VEHICULO = ("Foton", "Chevrolet", "JAC", "International", "Kenworth")
+
 # Marcas de vehículos permitidas al registrar/editar la flota. Evita que se
 # escriban marcas arbitrarias o sin sentido en el campo "Marca del Vehículo".
 MARCAS_VEHICULO = [

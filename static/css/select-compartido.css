@@ -1,5 +1,6 @@
 .app-select {
   color: var(--color-text);
+  min-width: 0;
 }
 
 select[data-app-select][hidden], .app-select [hidden] {
@@ -22,6 +23,37 @@ select[data-app-select][hidden], .app-select [hidden] {
 
 .app-select summary::-webkit-details-marker {
   display: none;
+}
+
+.app-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-select summary[aria-disabled="true"] {
+  opacity: .65;
+  cursor: default;
+}
+
+.ct-field-box > .app-select {
+  position: relative;
+  width: 100%;
+}
+
+.ct-field-box > .app-select > summary {
+  padding-inline-start: 2rem;
+}
+
+.filter-bar-card:has(.app-select[open]) {
+  position: relative;
+  z-index: 40;
+}
+
+.ct-field-box > .app-select > .app-select-panel {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 20;
 }
 
 .app-select[open] summary i {

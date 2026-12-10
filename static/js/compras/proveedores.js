@@ -75,74 +75,22 @@ window.AppPageLifecycle.onPageLoad(() => {
     if (!select || !stockCell) return;
 
     const selectedOption = select.selectedOptions[0];
-    const stock = Number(selectedOption?.dataset.stock ?? 0);
-    stockCell.dataset.currentStock = String(stock);
-    stockCell.dataset.unit = selectedOption?.dataset.unit || 'unidades';
     const stockValue = stockCell.querySelector('.supplier-stock-value');
-    if (stockValue) stockValue.textContent = new Intl.NumberFormat('es-CO').format(stock);
-
-    refreshStockPreview(row);
+    const stock = selectedOption?.dataset.stock;
+    if (stockValue) stockValue.textContent = stock == null ? '—' : new Intl.NumberFormat('es-CO').format(Number(stock));
   }
 
-  function refreshStockPreview(row) {
-    const stockCell = row.querySelector('.supplier-stock-current');
-    const quantityField = row.querySelector('input[name$="-cantidad_recibida"]');
-    const preview = row.querySelector('.supplier-stock-preview');
-    if (!stockCell || !quantityField || !preview) return;
-
-    const currentStock = Number(stockCell.dataset.currentStock || 0);
-    const unit = stockCell.dataset.unit || 'unidades';
-    const quantityReceived = Number(quantityField.value);
-    if (!Number.isInteger(quantityReceived) || quantityReceived <= 0) {
-      preview.textContent = '';
-      return;
-    }
-
-    const resultingStock = currentStock + quantityReceived;
-    preview.textContent = `Al registrar: ${new Intl.NumberFormat('es-CO').format(resultingStock)} ${unit} en inventario`;
-  }
-
-  tbody.querySelectorAll('.supplier-formset-row').forEach((row) => {
-    refreshRowStock(row);
-    row.querySelector('input[name$="-cantidad_recibida"]')?.addEventListener('input', () => {
-      refreshStockPreview(row);
-    });
-  });
-
+  tbody.querySelectorAll('.supplier-formset-row').forEach(refreshRowStock);
   tbody.addEventListener('change', (event) => {
     const select = event.target.closest('select[name$="-material"]');
     if (select) refreshRowStock(select.closest('.supplier-formset-row'));
-    const quantity = event.target.closest('input[name$="-cantidad_recibida"]');
-    if (quantity) refreshStockPreview(quantity.closest('.supplier-formset-row'));
   });
 
   addButton.addEventListener('click', () => {
-    const firstRow = tbody.querySelector('.supplier-formset-row');
-    if (!firstRow) return;
-
+    const prototype = document.getElementById('empty-supplier-row').content.querySelector('tr');
     const formCount = Number(totalForms.value);
-    const newRow = firstRow.cloneNode(true);
-
-    newRow.querySelectorAll('input, select, textarea').forEach((field) => {
-      if (!field.name) return;
-      field.name = field.name.replace(/-\d+-/, `-${formCount}-`);
-      field.id = field.id.replace(/-\d+-/, `-${formCount}-`);
-
-      if (field.type === 'checkbox') {
-        field.checked = !field.name.endsWith('-DELETE');
-      } else if (field.type === 'hidden' && field.name.endsWith('-id')) {
-        field.value = '';
-      } else if (field.type !== 'hidden') {
-        field.value = '';
-      }
-    });
-
-    newRow.classList.remove('d-none');
-    refreshRowStock(newRow);
-    newRow.querySelector('input[name$="-cantidad_recibida"]')?.addEventListener('input', () => {
-      refreshStockPreview(newRow);
-    });
-    tbody.appendChild(newRow);
+    tbody.insertAdjacentHTML('beforeend', prototype.outerHTML.replaceAll('__prefix__', formCount));
+    refreshRowStock(tbody.lastElementChild);
     totalForms.value = formCount + 1;
     refreshCounters();
   });

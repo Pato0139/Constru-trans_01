@@ -2,7 +2,7 @@ from django.db.models import F
 from django.test import TestCase
 
 from apps.catalogo.forms import MaterialForm
-from apps.catalogo.models import MaterialConstruccion, Stock, UnidadMedida
+from apps.catalogo.models import Marca, MaterialConstruccion, Stock, UnidadMedida
 
 
 class CatalogoModelsTests(TestCase):
@@ -90,6 +90,7 @@ class CatalogoModelsTests(TestCase):
     def test_crear_producto_regresa_al_registro_creado(self):
         from django.urls import reverse
 
+        from apps.compras.models import Proveedor
         from apps.usuarios.models import Usuario
 
         admin = Usuario.objects.create_user(
@@ -97,10 +98,13 @@ class CatalogoModelsTests(TestCase):
         )
         self.client.force_login(admin)
         unidad = UnidadMedida.objects.create(codigo="UND", nombre="Unidad", abreviatura="u")
+        proveedor = Proveedor.objects.create(nombre_empresa="Proveedor local", nit="900123456", telefono="3001234567")
         response = self.client.post(
             reverse("catalogo:crear_material"),
             {
                 "nombre": "Yogurt de prueba",
+                "proveedor": proveedor.pk,
+                "costo_compra": "2150.50",
                 "unidad_medida": unidad.pk,
                 "descripcion": "Producto de prueba",
                 "precio_referencia": "3000.00",
@@ -109,6 +113,7 @@ class CatalogoModelsTests(TestCase):
             },
         )
         material = MaterialConstruccion.objects.get(nombre="Yogurt de prueba")
+        self.assertEqual(str(material.proveedores_ofertantes.get(proveedor=proveedor).precio_actual), "2150.50")
         self.assertEqual(response.url, reverse("catalogo:materiales_lista") + f"?id={material.pk}")
         self.assertEqual(material.stock_info.cantidad_actual, 40)
 
@@ -182,6 +187,36 @@ class CatalogoModelsTests(TestCase):
             self.assertEqual(response.json()["recordsFiltered"], 1)
             self.assertEqual(response.json()["data"][0]["material"], expected)
         self.assertEqual(self.client.get(url, {"precio_min": 3000, "precio_max": 1000}).status_code, 400)
+
+    def test_catalogo_filtra_por_nombre_parcial_de_marca(self):
+        from django.urls import reverse
+
+        from apps.usuarios.models import Usuario
+
+        admin = Usuario.objects.create_user(username="admin-marca", documento="12345789", rol="admin")
+        self.client.force_login(admin)
+        unidad = UnidadMedida.objects.create(codigo="UND", nombre="Unidad", abreviatura="u")
+        central = Marca.objects.create(nombre="Cementos Central")
+        norte = Marca.objects.create(nombre="Cementos Norte")
+        for nombre, marca, estado in (
+            ("Cemento", central, "activo"),
+            ("Cal", central, "inactivo"),
+            ("Mortero", norte, "activo"),
+            ("Arena", None, "activo"),
+        ):
+            MaterialConstruccion.objects.create(
+                nombre=nombre, marca=marca, estado=estado, unidad_medida=unidad, precio_referencia=2500,
+            )
+
+        filtros = {"marca": "CENTR", "estado": "activo"}
+        pagina = self.client.get(reverse("catalogo:materiales_lista"), filtros)
+        self.assertContains(pagina, 'name="marca"')
+        self.assertContains(pagina, 'value="CENTR"')
+
+        respuesta = self.client.get(reverse("catalogo:api_materiales_listado"), filtros)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["recordsFiltered"], 1)
+        self.assertEqual(respuesta.json()["data"][0]["marca"], "Cementos Central")
 
     def test_catalogo_precio_maximo_redondo_incluye_su_millar(self):
         from django.urls import reverse

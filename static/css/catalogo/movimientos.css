@@ -12,37 +12,49 @@
 }
 
 .inventory-entry-modal {
-    z-index: 1300;
+    z-index: 1300 !important;
 }
 
-.inventory-entry-modal .modal-backdrop {
-    z-index: 1290;
-    background-color: #000 !important;
-    opacity: 0.86 !important;
+body:has(> .inventory-entry-modal.show) > .modal-backdrop {
+    z-index: 1290 !important;
+    background: #000 !important;
+    backdrop-filter: none;
+}
+
+.inventory-entry-modal,
+.inventory-entry-modal .modal-dialog {
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
 }
 
 .inventory-entry-modal .modal-content {
-    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+    box-shadow: none !important;
     background: var(--card-bg) !important;
 }
 
-[data-theme="accessibility"] .modal-backdrop {
-    background-color: #000 !important;
-    opacity: 0.92 !important;
+.inventory-entry-modal .btn-premium-gold::before {
+    content: none;
 }
 
-[data-theme="accessibility"] .inventory-entry-modal,
-[data-theme="accessibility"] .inventory-entry-modal .modal-dialog,
-[data-theme="accessibility"] .inventory-entry-modal .modal-content {
-    background: transparent !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+.swal2-popup.inventory-entry-feedback {
+    background: var(--card-bg) !important;
+    color: var(--color-text) !important;
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+}
+
+.inventory-entry-feedback :is(.swal2-title, .swal2-html-container) {
+    color: var(--color-text);
+}
+
+[data-theme="accessibility"] body:has(> .inventory-entry-modal.show) > .modal-backdrop.show {
+    opacity: 0.92 !important;
 }
 
 [data-theme="accessibility"] .inventory-entry-modal .modal-content {
     background: #000 !important;
     border: 2px solid #fff !important;
-    box-shadow: none !important;
 }
 
 .inventory-entry-modal .form-control,
@@ -153,8 +165,10 @@
         align-items: flex-start;
         gap: 0.35rem;
         min-width: 0;
-        padding: 0.15rem 0.25rem !important;
-        border: 0 !important;
+        padding: 0.65rem 0.75rem !important;
+        border: 1px solid var(--color-border) !important;
+        border-radius: var(--radius-md, 0.5rem);
+        background-color: var(--item-bg, var(--card-bg)) !important;
         white-space: normal;
         overflow-wrap: anywhere;
     }
@@ -202,6 +216,6 @@
     }
 
     .inventory-materials-container #movimientos-tbody > .inventory-movement-row > td {
-        padding: 0.1rem !important;
+        padding: 0.5rem 0.6rem !important;
     }
 }

@@ -1,0 +1,16 @@
+<tr class="supplier-formset-row">
+    <td class="supplier-row-count">{{ numero }}</td>
+    <td data-label="Producto">
+        {{ f.non_field_errors }}{% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
+        {{ f.material }}{{ f.material.errors }}
+    </td>
+    <td data-label="Stock actual" class="supplier-stock-current"><span class="supplier-stock-value">{% if f.instance.material_id %}{% if f.instance.material.stock_info %}{{ f.instance.material.stock_info.cantidad_actual }}{% else %}{{ f.instance.material.stock }}{% endif %}{% else %}—{% endif %}</span></td>
+    <td data-label="Costo por unidad">{{ f.precio_actual }}{{ f.precio_actual.errors }}</td>
+    <td data-label="Referencia">{{ f.referencia_proveedor }}{{ f.referencia_proveedor.errors }}</td>
+    <td data-label="Observaciones">{{ f.observaciones }}{{ f.observaciones.errors }}</td>
+    <td data-label="Oferta activa">{{ f.activo }}{{ f.activo.errors }}</td>
+    <td data-label="Quitar">
+        <span class="supplier-delete-field">{{ f.DELETE }}</span>
+        <button type="button" class="btn btn-sm btn-outline-danger supplier-remove-row" aria-label="Quitar material"><i class="bi bi-trash"></i></button>
+    </td>
+</tr>

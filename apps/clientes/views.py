@@ -205,11 +205,14 @@ def _obtener_material_local(material_id):
         return material_local
 
 
-def _materiales_activos_queryset(using=None):
+def _materiales_activos_queryset(using=None, pedido=None):
     db_alias = using or _obtener_alias_db()
+    disponibles = Q(stock_info__cantidad_actual__gt=0)
+    if pedido is not None:
+        disponibles |= Q(pk__in=pedido.detalles.using(db_alias).values("material_id"))
     return (
         Material.objects.using(db_alias)
-        .filter(activo=True, estado="activo")
+        .filter(disponibles, activo=True, estado="activo")
         .select_related("stock_info", "unidad_medida")
     )
 
@@ -813,7 +816,7 @@ def editar_pedido(request, id):
         pedido.precio = total_esperado
         pedido.save(using=db_alias)
 
-    materiales = _materiales_activos_queryset(using=db_alias)
+    materiales = _materiales_activos_queryset(using=db_alias, pedido=pedido)
 
     if request.method == "POST":
         materiales_ids = request.POST.getlist("material_id[]")

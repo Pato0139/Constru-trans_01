@@ -266,7 +266,7 @@
 {% if puede_revisar_pago %}
 {% if pago.estado == "pendiente" and pedido.estado != "cancelado" %}
 <!-- Modal de Confirmación para Aprobar Pago -->
-<div class="modal fade" id="modalAprobarPago" tabindex="-1" aria-labelledby="modalAprobarPagoLabel" aria-hidden="true">
+<div class="modal fade" id="modalAprobarPago" tabindex="-1" aria-labelledby="modalAprobarPagoLabel" aria-describedby="modalAprobarPagoResumen" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-dark text-white border border-secondary rounded-4 shadow-lg">
             <form method="post" action="{% url 'pagos:revisar_pago_pedido' pago.pk %}" id="form-aprobar-pago-modal">
@@ -274,23 +274,27 @@
                 <input type="hidden" name="accion" value="aprobar">
                 <div class="modal-header border-bottom border-secondary">
                     <h5 class="modal-title fw-800 text-success" id="modalAprobarPagoLabel">
-                        <i class="bi bi-shield-check me-2"></i>¿Confirmar aprobación del pago?
+                        <i class="bi bi-shield-check me-2"></i>{% if pago.metodo == "contraentrega" %}¿Autorizar despacho?{% else %}¿Confirmar aprobación del pago?{% endif %}
                     </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="small text-white-50 mb-3">
-                        Al aprobar el pago <strong>#PAG-{{ pago.pk }}</strong> por <strong>{{ pago.monto|currency }}</strong>, el pedido <strong>#CT-{{ pedido.codigo_pedido }}</strong> pasará a estado <strong>Autorizado para despacho</strong> y se habilitará en <em>Logística &rarr; Envíos</em>.
+                    <p class="small text-white mb-3" id="modalAprobarPagoResumen">
+                        {% if pago.metodo == "contraentrega" %}
+                            Autorizarás el despacho del pedido <strong>#CT-{{ pedido.codigo_pedido }}</strong>. El cliente pagará <strong>{{ pago.monto|currency }}</strong> al recibirlo.
+                        {% else %}
+                            Al aprobar el pago <strong>#PAG-{{ pago.pk }}</strong> por <strong>{{ pago.monto|currency }}</strong>, el pedido <strong>#CT-{{ pedido.codigo_pedido }}</strong> quedará <strong>Autorizado para despacho</strong>.
+                        {% endif %}
                     </p>
                     <div class="mb-2">
                         <label for="observaciones-aprobar" class="form-label small text-white fw-600">Observaciones de revisión (opcional):</label>
-                        <textarea name="observaciones" id="observaciones-aprobar" rows="2" class="form-control bg-surface text-white border-secondary small" placeholder="Ej.: Comprobante verificado en extracto bancario."></textarea>
+                        <textarea name="observaciones" id="observaciones-aprobar" rows="2" class="form-control bg-surface text-white border-secondary small" placeholder="{% if pago.metodo == 'contraentrega' %}Ej.: Cobrar el importe al entregar el pedido.{% else %}Ej.: Comprobante verificado en extracto bancario.{% endif %}"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer border-top border-secondary">
                     <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Volver</button>
                     <button type="submit" class="btn btn-success rounded-pill px-4 fw-800" id="btn-confirmar-aprobacion">
-                        <i class="bi bi-check2-circle me-1"></i> Confirmar Aprobación
+                        <i class="bi bi-check2-circle me-1"></i> {% if pago.metodo == "contraentrega" %}Autorizar despacho{% else %}Confirmar aprobación{% endif %}
                     </button>
                 </div>
             </form>

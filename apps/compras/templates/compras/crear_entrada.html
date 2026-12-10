@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static currency_tags %}
 {% block title %}Registrar entrada de materiales{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/compras/entrada.css' %}?v=6">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/compras/entrada.css' %}?v=8">{% endblock %}
 {% block content %}
 <main class="container-fluid py-4 purchase-entry-page">
     <header class="purchase-entry-heading">
@@ -21,9 +21,11 @@
                 <div><label for="{{ form.observaciones.id_for_label }}">Observaciones <small>Opcional</small></label>{{ form.observaciones }}{{ form.observaciones.errors }}</div>
             </div>
         </section>
-        {% if not tiene_materiales %}<div class="alert alert-info">{% if proveedor %}Este proveedor no tiene materiales activos asociados. <a href="{% url 'compras:catalogo_proveedor' proveedor.pk %}">Registrar materiales</a>{% else %}Selecciona primero un proveedor para cargar sus materiales.{% endif %}</div>{% endif %}
+        {% if not tiene_materiales %}
+        <div class="alert alert-info">{% if proveedor %}Este proveedor aún no ofrece materiales activos. <a href="{% url 'compras:catalogo_proveedor' proveedor.pk %}">Asociar productos a {{ proveedor.nombre_empresa }}</a>{% else %}Selecciona un proveedor para ver sus materiales.{% endif %}</div>
+        {% else %}
         <section class="entry-card">
-            <div class="entry-card-heading"><span class="entry-step">2</span><div><h2>Materiales recibidos</h2><p>El costo de compra se guarda en esta entrada; el precio de venta solo cambia si lo confirmas.</p></div><button type="button" class="btn btn-outline-info ms-auto" id="add-entry-material"><i class="bi bi-plus-lg"></i> Agregar material</button></div>
+            <div class="entry-card-heading"><span class="entry-step">2</span><div><h2>Materiales recibidos</h2><p>Selecciona un producto y ajusta el costo a tu factura. Para cambiar el precio del cliente, marca «Actualizar precio de venta».</p><a href="{% url 'compras:catalogo_proveedor' proveedor.pk %}">Gestionar productos de {{ proveedor.nombre_empresa }}</a></div><button type="button" class="btn btn-outline-info ms-auto" id="add-entry-material"><i class="bi bi-plus-lg"></i> Agregar material</button></div>
             {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
             {{ formset.management_form }}
             <div class="entry-lines" id="entry-lines">
@@ -37,7 +39,8 @@
             <div class="entry-total"><span>Total de la entrada</span><strong id="entry-total">$0</strong></div>
         </section>
         <footer class="entry-actions"><a class="btn btn-outline-light" href="{% url 'compras:lista_compras' %}">Cancelar</a><button class="btn btn-warning" type="submit" id="confirm-entry"><i class="bi bi-check2-circle me-1"></i>Confirmar entrada</button></footer>
+        {% endif %}
     </form>
 </main>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/compras/entrada.js' %}?v=3"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/compras/entrada.js' %}?v=5"></script>{% endblock %}

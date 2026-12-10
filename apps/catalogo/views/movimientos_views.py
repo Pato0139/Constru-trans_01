@@ -42,6 +42,7 @@ def registrar_entrada(request):
 @admin_required
 def movimientos_lista(request):
     query = request.GET.get("q")
+    nombre_material = request.GET.get("material", "").strip()
     tipo = request.GET.get("tipo")
     fecha = request.GET.get("fecha")
     usuario = request.GET.get("usuario")
@@ -52,6 +53,9 @@ def movimientos_lista(request):
         movimientos = movimientos.filter(
             Q(material__nombre__icontains=query) | Q(observacion__icontains=query)
         )
+
+    if nombre_material:
+        movimientos = movimientos.filter(material__nombre__icontains=nombre_material)
 
     if tipo:
         movimientos = movimientos.filter(tipo_movimiento=tipo)
@@ -70,6 +74,13 @@ def movimientos_lista(request):
 
     materiales = Material.objects.all().order_by("nombre")
     filter_fields = [
+        {
+            "type": "text",
+            "name": "material",
+            "label": "Material",
+            "placeholder": "Buscar por nombre de material",
+            "value": nombre_material,
+        },
         {
             "type": "select",
             "name": "tipo",

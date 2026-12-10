@@ -107,7 +107,50 @@ class EntradaInventarioProveedorTests(TestCase):
         response = self.client.get(reverse("compras:crear_compra"), {"proveedor": self.proveedor.pk})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.material.nombre)
+        self.assertContains(response, 'data-costo="800.00"')
+        self.assertNotContains(response, 'data-costo="850.00"')
         self.assertEqual(ProveedorMaterial.objects.filter(material=self.material).count(), 2)
+
+    def test_proveedor_sin_materiales_puede_asociarlos_desde_la_entrada(self):
+        proveedor = self.otro_proveedor
+        entrada = self.client.get(reverse("compras:crear_compra"), {"proveedor": proveedor.pk})
+        catalogo = reverse("compras:catalogo_proveedor", args=[proveedor.pk])
+        self.assertContains(entrada, catalogo)
+        self.assertNotContains(entrada, 'id="confirm-entry"')
+        self.assertContains(self.client.get(catalogo), 'name="catalogo-__prefix__-material"')
+
+    def test_producto_nuevo_del_proveedor_aparece_al_cliente_al_recibirlo(self):
+        alta = self.client.post(reverse("compras:crear_proveedor"), {
+            "nombre_empresa": "Proveedor Nuevo", "nit": "900123458", "telefono": "3001234569", "activo": "on",
+        })
+        proveedor = Proveedor.objects.get(nit="900123458")
+        catalogo = reverse("compras:catalogo_proveedor", args=[proveedor.pk])
+        self.assertRedirects(alta, catalogo)
+        nuevo = self.client.post(
+            f"{reverse('catalogo:crear_material')}?proveedor={proveedor.pk}&next={catalogo}",
+            {"nombre": "Tubo de prueba", "descripcion": "Tubo", "unidad_medida": self.material.unidad_medida_id,
+             "precio_referencia": "50", "costo_compra": "35", "stock_minimo": 0},
+        )
+        self.assertRedirects(nuevo, catalogo)
+        material = proveedor.materiales_ofertados.get().material
+        self.assertEqual(material.stock_info.cantidad_actual, 0)
+        cliente = Usuario.objects.create_user(username="cliente-inventario", documento="91234567", rol="cliente")
+        pedido = reverse("clientes:crear_pedido")
+        self.client.force_login(cliente)
+        self.assertNotContains(self.client.get(pedido), material.nombre)
+        self.client.force_login(self.admin)
+        entrada = self.client.post(reverse("compras:crear_compra"), self.payload(**{
+            "proveedor": proveedor.pk, "detalles-0-material": material.pk, "detalles-0-cantidad": "8",
+            "detalles-0-precio_unitario": "34", "detalles-0-actualizar_precio_venta": "on",
+            "detalles-0-precio_venta_unitario": "52",
+        }))
+        self.assertEqual(entrada.status_code, 302)
+        self.client.force_login(cliente)
+        visibles = self.client.get(pedido).context["materiales"]
+        producto = visibles.get(pk=material.pk)
+        self.assertEqual(producto.precio_referencia, 52)
+        self.assertEqual(producto.stock_info.cantidad_actual, 8)
+        self.assertEqual(DetalleCompra.objects.get(material=material).precio_unitario, 34)
 
     def test_catalogo_de_proveedor_guarda_su_costo_sin_cambiar_venta_ni_stock(self):
         ProveedorMaterial.objects.filter(proveedor=self.proveedor).delete()

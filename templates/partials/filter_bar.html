@@ -15,6 +15,8 @@
                 {% if field.type == 'text' %}
                 <input type="text" name="{{ field.name }}"
                     class="form-control form-control-sm bg-surface text-main filter-input"
+                    {% if field.filter_rule %}data-filter-rule="{{ field.filter_rule }}"{% endif %}
+                    {% if field.suggestion_id %}list="{{ field.suggestion_id }}" autocomplete="off"{% endif %}
                     data-filter-label="{{ field.label|default:'' }}" placeholder="{{ field.placeholder }}"
                     value="{{ field.value|default:'' }}">
                 {% elif field.type == 'number' %}
@@ -53,4 +55,13 @@
             </div>
         </div>
     </form>
+    {% for field in filter_fields %}
+        {% if field.suggestion_id %}
+            <datalist id="{{ field.suggestion_id }}">
+                {% for suggestion in field.suggestions %}
+                    <option value="{{ suggestion }}"></option>
+                {% endfor %}
+            </datalist>
+        {% endif %}
+    {% endfor %}
 </div>

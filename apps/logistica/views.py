@@ -20,6 +20,7 @@ from config.utils import registrar_actividad
 
 from .forms import NovedadForm, ReagendarEntregaForm, ReasignarRecursosForm
 from .models import (
+    MARCAS_REGISTRO_VEHICULO,
     MARCAS_VEHICULO,
     ConductorVehiculo,
     Entrega,
@@ -50,10 +51,10 @@ def _vehiculos_con_fallback_seguro():
 @admin_required
 def lista_vehiculos(request):
     id_vehiculo = request.GET.get("id_vehiculo")
-    placa = request.GET.get("placa")
+    placa = request.GET.get("placa", "").strip()
     tipo = request.GET.get("tipo")
     estado = request.GET.get("estado")
-    conductor = request.GET.get("conductor")
+    conductor = request.GET.get("conductor", "").strip()
     query = request.GET.get("q", "")
     orden = (request.GET.get("orden") or "recientes").strip()
 
@@ -81,36 +82,17 @@ def lista_vehiculos(request):
     if id_vehiculo and id_vehiculo.isdigit():
         vehiculos = vehiculos.filter(id_vehiculo=int(id_vehiculo))
     if placa:
-        vehiculos = vehiculos.filter(
-            models.Q(placa__icontains=placa)
-            | models.Q(marca__icontains=placa)
-            | models.Q(tipo_vehiculo__icontains=placa)
-            | (
-                models.Q(asignaciones_conductor__fecha_fin__isnull=True)
-                & (
-                    models.Q(
-                        asignaciones_conductor__conductor__usuario__nombres__icontains=placa
-                    )
-                    | models.Q(
-                        asignaciones_conductor__conductor__usuario__apellidos__icontains=placa
-                    )
-                )
+        codigo = placa.removeprefix("#")
+        if codigo.isdecimal() and len(codigo) <= 10 and int(codigo) <= 2_147_483_647:
+            vehiculos = vehiculos.filter(
+                models.Q(id_vehiculo=int(codigo)) | models.Q(placa__iexact=placa)
             )
-        ).distinct()
+        else:
+            vehiculos = vehiculos.filter(placa__icontains=placa)
     if tipo:
         vehiculos = vehiculos.filter(tipo_vehiculo__icontains=tipo)
     if estado:
         vehiculos = vehiculos.filter(estado=estado)
-    if conductor:
-        vehiculos = vehiculos.filter(
-            models.Q(asignaciones_conductor__fecha_fin__isnull=True)
-            & (
-                models.Q(asignaciones_conductor__conductor__usuario__nombres__icontains=conductor)
-                | models.Q(
-                    asignaciones_conductor__conductor__usuario__apellidos__icontains=conductor
-                )
-            )
-        ).distinct()
     if query:
         vehiculos = vehiculos.filter(
             models.Q(placa__icontains=query)
@@ -119,20 +101,28 @@ def lista_vehiculos(request):
         )
 
     orden_map = {
-        "recientes": "-id_vehiculo",
-        "placa": "placa",
-        "capacidad": "-capacidad_carga",
+        "recientes": ("-id_vehiculo",),
+        "placa": ("placa",),
+        "capacidad": ("-capacidad_carga", "-id_vehiculo"),
     }
-    vehiculos = vehiculos.order_by(orden_map.get(orden, "-id_vehiculo"))
+    vehiculos = vehiculos.order_by(*orden_map.get(orden, orden_map["recientes"]))
 
     filter_fields = [
         {
             "type": "text",
             "name": "placa",
-            "label": "Buscar",
-            "placeholder": "Buscar por placa, marca o conductor...",
+            "label": "ID o placa",
+            "placeholder": "Ej.: #12 o CTV0352",
+            "filter_rule": "placa_id",
             "value": placa or "",
             "size": "3",
+        },
+        {
+            "type": "text",
+            "name": "conductor",
+            "label": "Conductor",
+            "placeholder": "Buscar por nombre o apellido",
+            "value": conductor,
         },
         {
             "type": "text",
@@ -178,7 +168,8 @@ def lista_vehiculos(request):
         },
     ]
 
-    vehiculos = list(vehiculos)
+    resultados = []
+    nombre_buscado = " ".join(conductor.casefold().split())
     for v in vehiculos:
         asignacion = v.asignaciones_activas[0] if v.asignaciones_activas else None
         envio = v.entregas_en_ruta[0] if v.entregas_en_ruta else None
@@ -188,9 +179,12 @@ def lista_vehiculos(request):
         v.asignacion_por_revisar = bool(
             envio and (asignacion is None or asignacion.conductor_id != envio.conductor_id)
         )
+        nombre_visible = " ".join(v.conductor.nombre_completo.casefold().split()) if v.conductor else ""
+        if nombre_buscado in nombre_visible:
+            resultados.append(v)
 
     context = {
-        "vehiculos": vehiculos,
+        "vehiculos": resultados,
         "id_vehiculo": id_vehiculo,
         "placa": placa,
         "tipo": tipo,
@@ -202,7 +196,7 @@ def lista_vehiculos(request):
     }
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return render(request, "logistica/_lista_body.html", {"vehiculos": vehiculos})
+        return render(request, "logistica/_lista_body.html", context)
 
     return render(request, "logistica/lista.html", context)
 
@@ -226,7 +220,7 @@ def crear_vehiculo(request):
         capacidad = request.POST.get("capacidad")
         conductor_id = request.POST.get("conductor")
 
-        if marca not in MARCAS_VEHICULO:
+        if marca not in MARCAS_REGISTRO_VEHICULO:
             messages.error(request, "Selecciona una marca de vehículo válida de la lista.")
             return render(
                 request,
@@ -234,7 +228,7 @@ def crear_vehiculo(request):
                 {
                     "action": "crear",
                     "conductores": conductores_disponibles,
-                    "marcas": MARCAS_VEHICULO,
+                    "marcas": MARCAS_REGISTRO_VEHICULO,
                 },
             )
 
@@ -280,7 +274,11 @@ def crear_vehiculo(request):
         except Exception as e:
             messages.error(request, f"Error: {str(e)}")
 
-    context = {"action": "crear", "conductores": conductores_disponibles, "marcas": MARCAS_VEHICULO}
+    context = {
+        "action": "crear",
+        "conductores": conductores_disponibles,
+        "marcas": MARCAS_REGISTRO_VEHICULO,
+    }
 
     return render(request, "logistica/form.html", context)
 

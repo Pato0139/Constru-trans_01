@@ -433,8 +433,8 @@ def crear_proveedor(request):
                 proveedor.nit,
                 f"Proveedor creado: {proveedor.nombre_empresa}",
             )
-            messages.success(request, "Proveedor registrado con éxito.")
-            return redirect("compras:perfil_proveedor", codigo_proveedor=proveedor.codigo_proveedor)
+            messages.success(request, "Proveedor registrado. Agrega los productos que ofrece y su costo por unidad.")
+            return redirect("compras:catalogo_proveedor", codigo_proveedor=proveedor.codigo_proveedor)
         logger.warning("[PROVEEDOR_FORM_ERROR] Errores al registrar proveedor: %s | Data: %s", form.errors.as_json(), dict(data))
         messages.error(request, "Revisa los datos del proveedor e inténtalo nuevamente.")
         return render(
@@ -570,6 +570,8 @@ def catalogo_proveedor(request, codigo_proveedor):
                 f"Catálogo de materiales actualizado para {proveedor.nombre_empresa}",
             )
             messages.success(request, "Catálogo del proveedor actualizado. El inventario no fue modificado.")
+            if request.POST.get("continuar") == "entrada" and proveedor.activo:
+                return redirect(f"{reverse('compras:crear_compra')}?proveedor={proveedor.pk}")
             return redirect("compras:perfil_proveedor", codigo_proveedor=proveedor.codigo_proveedor)
         messages.error(request, "Revisa los materiales y precios de compra ofertados.")
     else:

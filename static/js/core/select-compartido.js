@@ -1,7 +1,9 @@
 const normalizeSelectText = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
 function enhanceAppSelect(select, template) {
-    if (select.hidden || select.disabled || select.multiple || select.size > 1) return;
+    if (select.hidden || select.multiple || select.size > 1 || select.closest('[hidden]')) return;
+    const filterCard = select.closest('.filter-bar-card, .filter-card-container, [data-filter-panel]');
+    if (filterCard && window.AjaxFilters && !select.closest('[data-ct-filter-enhanced]')) return;
 
     const details = template.content.firstElementChild.cloneNode(true);
     const summary = details.querySelector('summary');
@@ -12,42 +14,47 @@ function enhanceAppSelect(select, template) {
     const error = details.querySelector('.app-select-error');
     const label = select.labels[0];
     const labelText = label?.textContent.trim().replace(/\s+/g, ' ') || select.getAttribute('aria-label');
-    const searchLabel = select.dataset.searchPlaceholder;
+    const searchLabel = select.dataset.searchPlaceholder || 'Buscar opciones';
     if (select.id) {
         error.id = `${select.id}-error`;
         summary.setAttribute('aria-describedby', error.id);
     }
 
-    if (searchLabel) {
-        search.hidden = false;
-        search.placeholder = searchLabel;
-        search.setAttribute('aria-label', searchLabel);
-    }
+    search.hidden = false;
+    search.placeholder = searchLabel;
+    search.setAttribute('aria-label', searchLabel);
     if (labelText) list.setAttribute('aria-label', labelText);
 
-    const buttons = Array.from(select.options, option => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.disabled = option.disabled || (option.parentElement.tagName === 'OPTGROUP' && option.parentElement.disabled);
-        const text = option.dataset.nombre || option.label;
-        const name = document.createElement('span');
-        name.textContent = text;
-        button.append(name);
-        if (option.dataset.documento) {
-            const documentNumber = document.createElement('small');
-            documentNumber.textContent = option.dataset.documento;
-            button.append(documentNumber);
-        }
-        button.addEventListener('click', () => {
-            select.selectedIndex = option.index;
-            select.dispatchEvent(new Event('input', { bubbles: true }));
-            select.dispatchEvent(new Event('change', { bubbles: true }));
-            details.open = false;
-            summary.focus();
+    let buttons;
+    function rebuildOptions() {
+        list.replaceChildren();
+        buttons = Array.from(select.options, option => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.disabled = option.disabled || (option.parentElement.tagName === 'OPTGROUP' && option.parentElement.disabled);
+            const text = option.dataset.nombre || option.label;
+            const name = document.createElement('span');
+            name.textContent = text;
+            button.append(name);
+            if (option.dataset.documento) {
+                const documentNumber = document.createElement('small');
+                documentNumber.textContent = option.dataset.documento;
+                button.append(documentNumber);
+            }
+            button.addEventListener('click', () => {
+                if (select.matches(':disabled')) return;
+                select.selectedIndex = option.index;
+                select.dispatchEvent(new Event('input', { bubbles: true }));
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                details.open = false;
+                summary.focus();
+            });
+            list.append(button);
+            return { button, option, text: normalizeSelectText(`${text} ${option.dataset.documento || ''}`) };
         });
-        list.append(button);
-        return { button, option, text: normalizeSelectText(`${text} ${option.dataset.documento || ''}`) };
-    });
+        refreshSelection();
+        filterOptions();
+    }
 
     function refreshSelection() {
         const option = select.selectedOptions[0];
@@ -79,42 +86,94 @@ function enhanceAppSelect(select, template) {
             summary.focus();
         }
     });
-    select.form?.addEventListener('reset', () => queueMicrotask(refreshSelection));
+    select.form?.addEventListener('reset', () => queueMicrotask(() => {
+        details.open = false;
+        search.value = '';
+        refreshSelection();
+        filterOptions();
+    }));
     label?.addEventListener('click', event => {
         event.preventDefault();
         summary.focus();
     });
-    search.addEventListener('input', filterOptions);
-    summary.addEventListener('click', () => {
+    search.addEventListener('input', event => {
+        event.stopPropagation();
+        filterOptions();
+    });
+    search.addEventListener('change', event => event.stopPropagation());
+    summary.addEventListener('click', event => {
+        if (select.matches(':disabled')) {
+            event.preventDefault();
+            return;
+        }
         document.querySelectorAll('.app-select[open]').forEach(other => {
             if (other !== details) other.open = false;
         });
     });
     details.addEventListener('toggle', () => {
         if (!details.open) return;
+        refreshSelection();
         search.value = '';
         filterOptions();
-        if (searchLabel) search.focus();
+        search.focus();
     });
     details.addEventListener('keydown', event => {
+        if (event.target === search && event.key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            buttons.find(({ button }) => !button.hidden && !button.disabled)?.button.click();
+            return;
+        }
         if (event.key !== 'Escape' || !details.open) return;
         event.preventDefault();
         details.open = false;
         summary.focus();
     });
 
-    refreshSelection();
-    filterOptions();
+    function refreshDisabled() {
+        const disabled = select.matches(':disabled');
+        summary.setAttribute('aria-disabled', String(disabled));
+        summary.tabIndex = disabled ? -1 : 0;
+        if (disabled) details.open = false;
+    }
+
+    rebuildOptions();
+    refreshDisabled();
+    const observer = new MutationObserver(() => {
+        rebuildOptions();
+        refreshDisabled();
+    });
+    observer.observe(select, {
+        childList: true, subtree: true, characterData: true,
+        attributeFilter: ['disabled', 'hidden', 'selected', 'label', 'value', 'data-nombre', 'data-documento']
+    });
     select.after(details, error);
     select.hidden = true;
+    select.dataset.appSelect = '';
 }
 
+const appSelectSelector = 'select:not([data-app-select-native], .select2-hidden-accessible, .swal2-container select, [name$="_length"], [name$="-length"])';
+
 window.AppPageLifecycle.onPageLoad(function() {
-    const template = document.getElementById('app-select-template');
-    if (template) {
-        document.querySelectorAll('select[data-app-select]').forEach(select => enhanceAppSelect(select, template));
-    }
+    queueMicrotask(() => {
+        const template = document.getElementById('app-select-template');
+        if (template) {
+            document.querySelectorAll(appSelectSelector).forEach(select => enhanceAppSelect(select, template));
+        }
+    });
 });
+
+new MutationObserver(records => {
+    const template = document.getElementById('app-select-template');
+    if (!template) return;
+    for (const record of records) {
+        for (const node of record.addedNodes) {
+            if (!(node instanceof Element) || !node.isConnected) continue;
+            if (node.matches(appSelectSelector)) enhanceAppSelect(node, template);
+            node.querySelectorAll(appSelectSelector).forEach(select => enhanceAppSelect(select, template));
+        }
+    }
+}).observe(document.body, { childList: true, subtree: true });
 
 document.addEventListener('click', event => {
     document.querySelectorAll('.app-select[open]').forEach(details => {

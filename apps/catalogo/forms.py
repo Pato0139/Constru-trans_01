@@ -3,6 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.db import router
 
+from apps.compras.models import Proveedor
 from config.forms_base import StrictModelForm
 from config.validators import texto_sin_simbolos
 
@@ -23,6 +24,7 @@ class FiltrosMaterialForm(forms.Form):
         ("bajo", "Stock bajo"),
         ("disponible", "Stock disponible"),
     ]
+    marca = forms.CharField(required=False, max_length=100)
     estado = forms.ChoiceField(choices=ESTADOS_PRODUCTO, required=False)
     stock = forms.ChoiceField(choices=ESTADOS_STOCK, required=False)
     precio_min = forms.DecimalField(required=False, min_value=0, max_digits=12, decimal_places=2)
@@ -248,37 +250,71 @@ class MaterialForm(StrictModelForm):
         return material
 
 
+class NuevoMaterialForm(MaterialForm):
+    proveedor = forms.ModelChoiceField(
+        queryset=Proveedor.objects.none(),
+        empty_label="Selecciona el proveedor",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    costo_compra = forms.DecimalField(
+        label="Costo de compra unitario", min_value=Decimal("0.01"), max_digits=12, decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
+    )
+
+    def __init__(self, *args, proveedor_origen=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["proveedor"].queryset = Proveedor.objects.using(self.using).filter(
+            activo=True
+        ).order_by("nombre_empresa")
+        if proveedor_origen:
+            self.initial.update(proveedor=proveedor_origen, stock=0)
+            self.fields["proveedor"].disabled = True
+            self.fields["stock"].disabled = True
+            self.fields["stock"].help_text = "El stock aumenta cuando confirmes la entrada del proveedor."
+
+
 class MarcaForm(StrictModelForm):
+    nombre = forms.CharField(
+        label="Nombre de la marca",
+        max_length=10,
+        help_text="Hasta 10 caracteres. Empieza con una letra o un número.",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Ej.: Argos",
+            "style": "background: var(--color-surface) !important; color: var(--color-text) !important; border: 1px solid var(--color-border) !important;",
+        }),
+    )
+
     class Meta:
         model = Marca
         fields = ["nombre"]
-        labels = {"nombre": "Nombre de la Marca"}
-        widgets = {
-            "nombre": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "Ej: Argos",
-                    "style": "background: var(--color-surface) !important; color: var(--color-text) !important; border: 1px solid var(--color-border) !important;",
-                }
-            ),
-        }
 
     def clean_nombre(self):
-        nombre = self.cleaned_data.get("nombre", "").strip()
-        if not nombre:
-            raise forms.ValidationError("El nombre de la marca es obligatorio.")
+        nombre = self.cleaned_data["nombre"]
+        if not nombre[0].isalnum():
+            raise forms.ValidationError("El nombre debe empezar con una letra o un número.")
         if Marca.objects.filter(nombre__iexact=nombre).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError("Ya existe una marca con este nombre.")
         return nombre
 
 
 class UnidadMedidaForm(StrictModelForm):
+    nombre = forms.CharField(
+        label="Nombre de la Unidad",
+        max_length=10,
+        help_text="Hasta 10 caracteres.",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Ej: Kilogramo",
+            "style": "background: var(--color-surface) !important; color: var(--color-text) !important; border: 1px solid var(--color-border) !important;",
+        }),
+    )
+
     class Meta:
         model = UnidadMedida
         fields = ["codigo", "nombre", "abreviatura", "activa"]
         labels = {
             "codigo": "Código de Unidad",
-            "nombre": "Nombre de la Unidad",
             "abreviatura": "Abreviatura",
             "activa": "Activa",
         }
@@ -287,13 +323,6 @@ class UnidadMedidaForm(StrictModelForm):
                 attrs={
                     "class": "form-control",
                     "placeholder": "Ej: M3",
-                    "style": "background: var(--color-surface) !important; color: var(--color-text) !important; border: 1px solid var(--color-border) !important;",
-                }
-            ),
-            "nombre": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "Ej: Metro cúbico",
                     "style": "background: var(--color-surface) !important; color: var(--color-text) !important; border: 1px solid var(--color-border) !important;",
                 }
             ),
@@ -314,13 +343,6 @@ class UnidadMedidaForm(StrictModelForm):
             if not self.instance.pk and UnidadMedida.objects.filter(codigo=codigo).exists():
                 raise forms.ValidationError("Ya existe una unidad con este código.")
         return codigo
-
-    def clean_nombre(self):
-        nombre = self.cleaned_data.get("nombre")
-        if nombre:
-            return nombre.strip()
-        return nombre
-
 
 class CatalogoForm(StrictModelForm):
     class Meta:

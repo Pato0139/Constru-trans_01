@@ -2,6 +2,7 @@ import re
 
 from django import forms
 from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import F
 from django.forms import formset_factory, inlineformset_factory
 from django.utils import timezone
 
@@ -180,6 +181,8 @@ class MaterialStockSelect(forms.Select):
         option = super().create_option(name, value, label, selected, index, subindex, attrs)
         material = getattr(value, "instance", None)
         if material is not None:
+            estado = "" if material.activo else " · Inactivo"
+            option["label"] = f"{label} (#{material.pk}){estado}"
             stock = getattr(material, "stock", 0)
             try:
                 stock = material.stock_info.cantidad_actual
@@ -192,6 +195,8 @@ class MaterialStockSelect(forms.Select):
                 or "unidades"
             )
             option["attrs"]["data-stock"] = stock
+            if hasattr(material, "costo_ofertado"):
+                option["attrs"]["data-costo"] = str(material.costo_ofertado)
             option["attrs"]["data-precio"] = str(getattr(material, "precio_referencia", 0) or 0)
         return option
 
@@ -205,8 +210,8 @@ class ProveedorMaterialForm(forms.ModelForm):
             "precio_actual": forms.NumberInput(
                 attrs={
                     "class": "form-control",
-                    "min": "0",
-                    "step": "1000",
+                    "min": "0.01",
+                    "step": "0.01",
                     "inputmode": "decimal",
                     "placeholder": "0,00",
                     "title": "El precio debe ser mayor que cero.",
@@ -314,9 +319,12 @@ class EntradaDetalleCompraForm(forms.ModelForm):
 
     def __init__(self, *args, proveedor=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["material"].queryset = MaterialConstruccion.objects.filter(activo=True, proveedores_ofertantes__proveedor=proveedor, proveedores_ofertantes__activo=True).select_related(
-            "stock_info", "unidad_medida"
-        ).order_by("nombre")
+        self.fields["material"].queryset = (
+            MaterialConstruccion.objects.filter(
+                activo=True, proveedores_ofertantes__proveedor=proveedor, proveedores_ofertantes__activo=True,
+            ).annotate(costo_ofertado=F("proveedores_ofertantes__precio_actual"))
+            .select_related("stock_info", "unidad_medida").order_by("nombre")
+        )
         self.fields["precio_unitario"].min_value = 0.01
         self.fields["precio_unitario"].label = "Precio de compra unitario"
         self.fields["precio_venta_unitario"].label = "Precio de venta"

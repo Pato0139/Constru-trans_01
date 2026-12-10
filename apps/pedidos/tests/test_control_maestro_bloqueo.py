@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from apps.catalogo.models import MaterialConstruccion, UnidadMedida
 from apps.clientes.models import Cliente
-from apps.logistica.models import Vehiculo
+from apps.logistica.models import Entrega, Vehiculo
 from apps.logistica.services import (
     asignar_conductor_y_vehiculo,
     autorizar_despacho_por_pago,
@@ -104,6 +104,65 @@ class ControlMaestroBloqueoTests(TestCase):
             monto=self.pedido.total,
             estado=Pago.APROBADO,
         )
+
+    def test_historial_filtra_por_el_conductor_que_muestra_la_tabla(self):
+        self.conductor_user.apellidos = "Ramírez"
+        self.conductor_user.save(update_fields=["apellidos"])
+        self.client.force_login(self.admin)
+        historial = reverse("pedidos:historial_pedidos_admin")
+        asignado = Pedido.objects.create(
+            usuario=self.cliente_user, direccion_destino="Tunja",
+            conductor=self.conductor_perfil, estado=Pedido.ENTREGADO,
+        )
+        con_entrega = Pedido.objects.create(
+            usuario=self.cliente_user, direccion_destino="Tunja", estado=Pedido.ENTREGADO,
+        )
+        Entrega.objects.create(
+            pedido=con_entrega, direccion_entrega="Tunja", conductor=self.conductor_perfil,
+        )
+        historico = Pedido.objects.create(
+            usuario=self.cliente_user, direccion_destino="Tunja",
+            conductor_usuario_legacy=self.conductor_user, estado=Pedido.CANCELADO,
+        )
+        Pedido.objects.create(
+            usuario=self.cliente_user, direccion_destino="Tunja", estado=Pedido.ENTREGADO,
+        )
+
+        response = self.client.get(historial, {"conductor_nombre": "ramirez   cond"})
+        self.assertContains(response, 'name="conductor_nombre" value="ramirez   cond"')
+        self.assertCountEqual(response.context["pedidos"], [asignado, con_entrega, historico])
+
+        response = self.client.get(
+            historial,
+            {"conductor_nombre": "Conductor", "estado": Pedido.ENTREGADO},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertTemplateUsed(response, "pedidos/_lista_body.html")
+        self.assertCountEqual(response.context["pedidos"], [asignado, con_entrega])
+
+    def test_gestion_de_pedidos_combina_el_conductor_con_el_estado(self):
+        self.client.force_login(self.admin)
+        self.pedido.conductor = self.conductor_perfil
+        self.pedido.estado = Pedido.AUTORIZADO_DESPACHO
+        self.pedido.save()
+        sin_conductor = Pedido.objects.create(
+            usuario=self.cliente_user,
+            direccion_destino="Tunja",
+            estado=Pedido.AUTORIZADO_DESPACHO,
+        )
+        Pago.objects.create(
+            pedido=sin_conductor, metodo=Pago.METODO_CONTRAENTREGA,
+            monto=120000, estado=Pago.APROBADO,
+        )
+        url = reverse("pedidos:lista_pedidos_admin")
+        response = self.client.get(url, {"estado": Pedido.AUTORIZADO_DESPACHO})
+        self.assertContains(response, 'name="conductor_nombre"')
+        self.assertCountEqual(response.context["pedidos"], [self.pedido, sin_conductor])
+
+        response = self.client.get(
+            url, {"conductor_nombre": "test cond", "estado": Pedido.AUTORIZADO_DESPACHO},
+        )
+        self.assertEqual(response.context["pedidos"], [self.pedido])
 
     def test_control_maestro_bloqueado_en_frontend_cuando_vehiculo_asignado(self):
         """Al tener conductor y vehículo asignados, el Control Maestro se muestra deshabilitado en el HTML."""

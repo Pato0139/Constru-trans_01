@@ -44,6 +44,7 @@
                     <tr>
                         <th class="py-3 px-4 text-muted small text-uppercase fw-bold col-marca">Marca</th>
                         <th class="py-3 px-4 text-muted small text-uppercase fw-bold col-materiales">Materiales</th>
+                        <th scope="col" class="py-3 px-4 text-muted small text-uppercase fw-bold col-estado">Estado</th>
                         <th class="py-3 px-4 text-muted small text-uppercase fw-bold col-acciones">Acciones</th>
                     </tr>
                 </thead>
@@ -66,12 +67,14 @@
     }
 
     .marcas-table .col-marca {
-        width: 56%;
+        width: 46%;
         text-align: left !important;
+        overflow-wrap: anywhere;
     }
 
-    .marcas-table .col-materiales {
-        width: 22%;
+    .marcas-table .col-materiales,
+    .marcas-table .col-estado {
+        width: 16%;
         text-align: center !important;
     }
 

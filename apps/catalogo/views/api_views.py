@@ -66,6 +66,7 @@ def _materiales_listado(request, using):
     if not filtros.is_valid():
         error = next(iter(filtros.errors.values()))[0]
         return JsonResponse({"error": error}, status=400)
+    marca = filtros.cleaned_data["marca"]
     estado = filtros.cleaned_data["estado"]
     stock = filtros.cleaned_data["stock"]
     precio_min = filtros.cleaned_data["precio_min"]
@@ -75,7 +76,7 @@ def _materiales_listado(request, using):
     total = qs.count()
 
     has_filter = (
-        bool(params["search"] or tipo or material_query or id_query or estado or stock)
+        bool(params["search"] or tipo or material_query or id_query or marca or estado or stock)
         or precio_min is not None
         or precio_max is not None
     )
@@ -86,6 +87,8 @@ def _materiales_listado(request, using):
         qs = qs.filter(catalogo__codigo_catalogo=tipo)
     if material_query:
         qs = qs.filter(nombre__icontains=material_query)
+    if marca:
+        qs = qs.filter(marca__nombre__icontains=marca)
     if id_query:
         qs = qs.filter(pk=int(id_query)) if id_query.isascii() and id_query.isdecimal() and len(id_query) <= 10 else qs.none()
 

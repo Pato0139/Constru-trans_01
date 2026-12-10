@@ -31,6 +31,7 @@ window.AppPageLifecycle.onPageLoad(() => {
         icon: type,
         title: type === 'success' ? 'Entrada registrada' : 'No se pudo registrar',
         text: message,
+        customClass: { popup: 'inventory-entry-feedback' },
         timer: type === 'success' ? 1600 : undefined,
         showConfirmButton: type !== 'success',
       });
