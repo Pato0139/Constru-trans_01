@@ -38,7 +38,7 @@
                 {% csrf_token %}
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase d-block">
+                    <label for="{{ form.nombre.id_for_label }}" class="form-label small fw-bold text-muted text-uppercase d-block">
                         Nombre de la Marca
                     </label>
                     <div class="input-group">
@@ -47,6 +47,7 @@
                         </span>
                         {{ form.nombre }}
                     </div>
+                    <div id="{{ form.nombre.auto_id }}_helptext" class="form-text">{{ form.nombre.help_text }}</div>
                 </div>
 
                 <div class="d-grid gap-3">

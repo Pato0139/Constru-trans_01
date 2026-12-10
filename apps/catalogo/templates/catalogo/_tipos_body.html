@@ -16,6 +16,17 @@
         </span>
     </td>
     <td class="py-3 px-4 text-center">
+        {% if t.activo %}
+            <span class="badge bg-success-subtle text-success rounded-pill">
+                <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Activo
+            </span>
+        {% else %}
+            <span class="badge bg-danger-subtle text-danger rounded-pill">
+                <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Inactivo
+            </span>
+        {% endif %}
+    </td>
+    <td class="py-3 px-4 text-center">
         <div class="d-flex justify-content-center gap-2">
             <a href="{% url 'catalogo:editar_tipo_material' t.codigo_catalogo %}"
                 class="btn-action btn-table-action--edit"
@@ -36,7 +47,7 @@
 </tr>
 {% empty %}
 <tr>
-    <td colspan="4" class="text-center py-5">
+    <td colspan="5" class="text-center py-5">
         <div class="py-5">
             <i class="bi bi-tags text-muted mb-3 d-block u-inline-8ae57e885d"></i>
             <p class="text-muted fw-medium mb-0">No se encontraron tipos de material.</p>

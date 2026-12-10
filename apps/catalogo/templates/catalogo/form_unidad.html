@@ -46,13 +46,14 @@
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Nombre de la Unidad</label>
+                    <label for="{{ form.nombre.id_for_label }}" class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Nombre de la Unidad</label>
                     <div class="input-group">
                         <span class="input-group-text border-0 u-inline-b6cbaa05fa">
                             <i class="bi bi-card-text"></i>
                         </span>
                         {{ form.nombre }}
                     </div>
+                    <div id="{{ form.nombre.auto_id }}_helptext" class="form-text">{{ form.nombre.help_text }}</div>
                 </div>
 
                 <div class="mb-4">
@@ -79,7 +80,7 @@
                            aria-label="Agregar material" data-tooltip="Agregar material" title="Agregar material">
                             <i class="bi bi-arrow-left me-2"></i> Cancelar y Volver
                         </a>
-                        <a href="{% url 'catalogo:crear_material' %}" class="btn btn-secondary rounded-pill py-3 opacity-75 hover-opacity-100 w-100 u-inline-40a4768960"
+                        <a href="{% url 'catalogo:crear_material' %}" class="btn btn-outline-primary unidad-material-link rounded-pill py-3 w-100"
                            aria-label="Agregar material" data-tooltip="Agregar material" title="Agregar material">
                             <i class="bi bi-box-seam me-2"></i> Ir a Registrar Material
                         </a>
@@ -91,6 +92,10 @@
 </div>
 
 <style>
+    [data-theme="light"] .unidad-material-link:is(:hover, :focus-visible) {
+        background-color: var(--item-bg-hover);
+    }
+
     .fw-900 { font-weight: 900; }
     .fw-800 { font-weight: 800; }
     .text-accent { color: var(--color-accent) !important; }

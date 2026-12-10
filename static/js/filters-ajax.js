@@ -372,7 +372,7 @@
 
     function _updateClearBtnState(form, clearBtn) {
         if (!form || !clearBtn) return;
-        const inputs = form.querySelectorAll('input:not([type="hidden"]):not([type="submit"]), select');
+        const inputs = form.querySelectorAll('input:not([type="hidden"], [type="submit"], .app-select input), select');
         let hasActive = false;
         inputs.forEach(function (el) {
             if ((el.value || '').trim() !== '') hasActive = true;
@@ -393,6 +393,7 @@
         nit: /[^0-9-]/g,
         letters: /[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]/g,
         alnum: /[^a-zA-Z0-9\s-]/g,
+        placa_id: /[^a-zA-Z0-9#\s-]/g,
         address: /[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ0-9\s#.,°/-]/g,
     };
 
@@ -556,7 +557,7 @@
         if (card.dataset.ctFilterEnhanced === '1') return;
         const form = card.matches('form') ? card : card.querySelector('form') || card;
         const controls = Array.from(form.querySelectorAll(FILTER_CONTROLS)).filter(field =>
-            !field.closest('.d-none, [hidden]')
+            !field.closest('.app-select, .d-none, [hidden]:not(select[data-app-select])')
         );
         if (!controls.length) return;
 

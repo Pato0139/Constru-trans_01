@@ -35,7 +35,7 @@
 
     <!-- Contenedor de tabla -->
     <div class="inventory-page table-container inventory-materials-container rounded-4 overflow-hidden shadow-sm">
-        <div class="materiales-filter-bar">
+        <div class="materiales-filter-bar catalogo-productos-filtros">
             <p id="ayuda-precio-maximo" class="materiales-price-help small">
                 <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
                 <span><strong>Precio máximo.</strong> <strong>20000</strong> incluye hasta <strong>$20.999,99</strong>. Escribe <strong>20500</strong> para un tope de <strong>$20.500</strong>.</span>
@@ -80,6 +80,12 @@
 </div>
 
 <style>
+    @container (min-width: 48rem) {
+        .catalogo-productos-filtros .ct-filter-enhanced .ct-filter-grid--price {
+            grid-template-columns: minmax(0, 1.45fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.9fr);
+        }
+    }
+
     .materiales-filter-bar {
         border-bottom: 1px solid var(--color-border);
         padding-top: 0.875rem;

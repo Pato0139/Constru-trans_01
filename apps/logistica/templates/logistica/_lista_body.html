@@ -1,9 +1,10 @@
+{% load l10n %}
 {% for v in vehiculos %}
 <tr class="u-inline-e91738c112">
-    <td class="py-3 px-4 text-center fw-bold">#{{ v.id }}</td>
+    <td class="py-3 px-4 text-center fw-bold" data-order="{{ v.id|unlocalize }}">#{{ v.id }}</td>
     <td class="py-3 px-4"><span class="vehiculo-placa">{{ v.placa }}</span></td>
     <td class="py-3 px-4">{{ v.tipo }}</td>
-    <td class="py-3 px-4 text-muted">{{ v.capacidad }}</td>
+    <td class="py-3 px-4 text-muted" data-order="{{ v.capacidad|unlocalize }}">{{ v.capacidad }}</td>
     <td class="py-3 px-4">
         {% if v.conductor %}
         <div class="d-flex align-items-center gap-2">

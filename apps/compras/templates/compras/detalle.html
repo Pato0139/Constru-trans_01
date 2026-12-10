@@ -159,29 +159,6 @@
                     {% endif %}
                 </div>
             </div>
-
-            <!-- Card de Proveedor -->
-            <div class="card bg-dark border-secondary shadow-lg glass-card">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="bg-primary bg-opacity-10 p-3 rounded-3 me-3">
-                            <i class="fas fa-truck text-primary fs-4"></i>
-                        </div>
-                        <div>
-                            <h6 class="text-white mb-0">Proveedor Relacionado</h6>
-                            <p class="text-white-50 small mb-0">{{ compra.proveedor.contacto }}</p>
-                        </div>
-                    </div>
-                    <div class="d-grid gap-2">
-                        <a href="mailto:{{ compra.proveedor.email }}" class="btn btn-outline-info btn-sm">
-                            <i class="fas fa-envelope me-1"></i> Enviar Correo
-                        </a>
-                        <span class="btn btn-outline-light btn-sm" aria-label="Teléfono del proveedor">
-                            <i class="fas fa-phone me-1"></i> Llamar: {{ compra.proveedor.telefono }}
-                        </span>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
     <section class="card bg-dark border-secondary shadow-lg glass-card mt-4">

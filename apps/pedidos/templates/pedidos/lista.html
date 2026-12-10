@@ -49,6 +49,14 @@
                         <input type="text" id="filter-destino" name="destino" value="{{ destino_query }}"
                             class="form-control form-control-sm bg-surface text-main filter-input" placeholder="Dirección...">
                     </div>
+                    {% if mostrar_filtro_conductor %}
+                    <div class="standard-filter-field">
+                        <input type="search" id="filter-conductor" name="conductor_nombre" value="{{ conductor_query }}"
+                            class="form-control form-control-sm bg-surface text-main filter-input"
+                            data-filter-label="Conductor" aria-label="Conductor" placeholder="Escribe un nombre o apellido"
+                            maxlength="100" autocomplete="off">
+                    </div>
+                    {% endif %}
                     <div class="standard-filter-field" style="flex: 1 1 190px; min-width: 160px;">
                         <select id="filter-estado" name="estado" class="form-select form-select-sm bg-surface text-main filter-select">
                             {% if es_historial %}
@@ -56,7 +64,7 @@
                             <option value="entregado" {% if estado_query == 'entregado' %}selected{% endif %}>Entregado</option>
                             <option value="cancelado" {% if estado_query == 'cancelado' %}selected{% endif %}>Cancelado</option>
                             {% elif solo_autorizados_despacho %}
-                            <option value="">Estado logístico (Todos)</option>
+                            <option value="">Todos los estados</option>
                             <option value="autorizado_despacho" {% if estado_query == 'autorizado_despacho' or estado_query == 'vehiculo_asignado' %}selected{% endif %}>Autorizado para despacho</option>
                             <option value="en_ruta" {% if estado_query == 'en_ruta' %}selected{% endif %}>En Ruta</option>
                             <option value="entregado" {% if estado_query == 'entregado' %}selected{% endif %}>Entregado</option>

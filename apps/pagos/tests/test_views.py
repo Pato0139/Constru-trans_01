@@ -59,6 +59,37 @@ class PagoViewsTests(TestCase):
             precio_referencia=40000,
         )
 
+    def test_lista_pagos_filtra_por_el_nombre_del_cliente_mostrado(self):
+        pedido_admin = Pedido.objects.create(
+            usuario=self.admin,
+            cliente=self.otro.perfil_cliente,
+            direccion_destino="Tunja",
+            total=120000,
+        )
+        pago_cliente = Pago.objects.create(
+            pedido=self.pedido, metodo=Pago.METODO_NEQUI, monto=120000,
+        )
+        pago_pedido_admin = Pago.objects.create(
+            pedido=pedido_admin, metodo=Pago.METODO_CONTRAENTREGA, monto=120000,
+        )
+        self.client.force_login(self.admin)
+        url = reverse("pagos:lista_pagos")
+
+        response = self.client.get(url, {"cliente_nombre": "vista   clien"})
+        self.assertContains(response, 'name="cliente_nombre" value="vista   clien"')
+        self.assertQuerySetEqual(response.context["pagos"], [pago_cliente])
+        self.assertQuerySetEqual(
+            self.client.get(url, {"cliente_nombre": "Admin Pago"}).context["pagos"], [],
+        )
+
+        response = self.client.get(
+            url,
+            {"cliente_nombre": "cliente", "metodo": Pago.METODO_CONTRAENTREGA},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertTemplateUsed(response, "pagos/_tabla_body.html")
+        self.assertQuerySetEqual(response.context["pagos"], [pago_pedido_admin])
+
     def test_cliente_registra_pago_pendiente(self):
         self.client.login(username="clientepagoview", password="password123")
         comprobante = SimpleUploadedFile(

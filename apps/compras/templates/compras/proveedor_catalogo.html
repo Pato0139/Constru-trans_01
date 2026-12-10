@@ -4,18 +4,27 @@
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/compras/proveedores.css' %}?v=2.7">{% endblock %}
 {% block content %}
 <section class="supplier-page supplier-profile">
-    <header class="supplier-hero"><div><p class="supplier-eyebrow">Abastecimiento · Catálogo del proveedor</p><h2 class="supplier-title">{{ proveedor.nombre_empresa }}</h2><p class="supplier-subtitle">Administra los materiales que ofrece y sus precios de compra. Guardar este catálogo no cambia el inventario ni el precio de venta.</p></div><div class="supplier-profile-actions"><a href="{% url 'compras:perfil_proveedor' proveedor.codigo_proveedor %}" class="btn btn-outline-light rounded-pill px-3">Volver al proveedor</a><a href="{% url 'compras:crear_compra' %}?proveedor={{ proveedor.codigo_proveedor }}" class="btn btn-warning rounded-pill px-3"><i class="bi bi-box-arrow-in-down me-1"></i>Registrar entrada</a><a href="{% url 'catalogo:crear_material' %}?next={% url 'compras:catalogo_proveedor' proveedor.codigo_proveedor %}" class="btn btn-outline-info rounded-pill px-3"><i class="bi bi-plus-circle me-1"></i>Crear material</a></div></header>
+    <header class="supplier-hero"><div><p class="supplier-eyebrow">Abastecimiento · Catálogo del proveedor</p><h2 class="supplier-title">{{ proveedor.nombre_empresa }}</h2><p class="supplier-subtitle">Administra los materiales que ofrece y sus precios de compra. Guardar este catálogo no cambia el inventario ni el precio de venta.</p></div><div class="supplier-profile-actions"><a href="{% url 'compras:perfil_proveedor' proveedor.codigo_proveedor %}" class="btn btn-outline-light rounded-pill px-3">Volver al proveedor</a><a href="{% url 'compras:crear_compra' %}?proveedor={{ proveedor.codigo_proveedor }}" class="btn btn-warning rounded-pill px-3"><i class="bi bi-box-arrow-in-down me-1"></i>Registrar entrada</a><a href="{% url 'catalogo:crear_material' %}?proveedor={{ proveedor.pk }}&amp;next={% url 'compras:catalogo_proveedor' proveedor.codigo_proveedor %}" class="btn btn-outline-info rounded-pill px-3"><i class="bi bi-plus-circle me-1"></i>Crear material</a></div></header>
     {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
     <section class="supplier-panel"><div class="supplier-panel__header"><i class="bi bi-box-seam"></i>Materiales ofrecidos</div>
         <form method="post" class="p-3" id="supplier-catalog-form">{% csrf_token %}{{ formset.management_form }}
             {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
             <div class="alert alert-info">El precio de compra ofertado pertenece a este proveedor y no actualiza el precio de venta del catálogo.</div>
             <div class="supplier-table-wrap"><table class="supplier-table" id="supplier-catalog-formset"><thead><tr><th>#</th><th>Material</th><th>Stock actual</th><th>Precio de compra ofertado</th><th>Referencia</th><th>Observaciones</th><th>Activo</th><th>Quitar</th></tr></thead><tbody>
-                {% for f in formset %}<tr class="supplier-formset-row"><td class="supplier-row-count">{{ forloop.counter }}</td><td>{{ f.non_field_errors }}{% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}{{ f.material }}{{ f.material.errors }}</td><td class="supplier-stock-current"><span class="supplier-stock-value">{{ f.instance.material.stock_info.cantidad_actual|default:f.instance.material.stock|default:0 }}</span></td><td>{{ f.precio_actual }}{{ f.precio_actual.errors }}</td><td>{{ f.referencia_proveedor }}{{ f.referencia_proveedor.errors }}</td><td>{{ f.observaciones }}{{ f.observaciones.errors }}</td><td>{{ f.activo }}{{ f.activo.errors }}</td><td><span class="supplier-delete-field">{{ f.DELETE }}</span><button type="button" class="btn btn-sm btn-outline-danger supplier-remove-row" aria-label="Quitar material"><i class="bi bi-trash"></i></button></td></tr>{% endfor %}
+                {% for f in formset %}
+                    {% include "compras/_oferta_fila.html" with numero=forloop.counter %}
+                {% endfor %}
             </tbody></table></div>
-            <div class="supplier-editor-actions"><button type="button" class="btn btn-outline-info" id="add-material-row"><i class="bi bi-plus-circle me-1"></i>Agregar material</button><button type="submit" class="btn btn-warning"><i class="bi bi-check2 me-1"></i>Guardar catálogo</button></div>
+            <template id="empty-supplier-row"><table><tbody>
+                {% include "compras/_oferta_fila.html" with f=formset.empty_form numero="" %}
+            </tbody></table></template>
+            <div class="supplier-editor-actions">
+                <button type="button" class="btn btn-outline-info" id="add-material-row"><i class="bi bi-plus-circle me-1"></i>Agregar material</button>
+                <button type="submit" class="btn btn-outline-secondary">Guardar catálogo</button>
+                {% if proveedor.activo %}<button type="submit" name="continuar" value="entrada" class="btn btn-warning">Guardar y registrar entrada</button>{% endif %}
+            </div>
         </form>
     </section>
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/compras/proveedores.js' %}?v=2.7"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/compras/proveedores.js' %}?v=2.8"></script>{% endblock %}

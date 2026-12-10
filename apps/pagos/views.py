@@ -7,7 +7,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.db import router, transaction
-from django.db.models import Q
+from django.db.models import Case, Q, Value, When
+from django.db.models.functions import Concat
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -122,6 +123,7 @@ def lista_pagos(request):
             _cache.set("pedidos:vencimiento_check_ok", True, 60)
     usuario = _usuario_actual(request)
     query = request.GET.get("q", "").strip()
+    cliente_nombre = request.GET.get("cliente_nombre", "").strip()
     estado = request.GET.get("estado", "").strip()
     metodo = request.GET.get("metodo", "").strip()
 
@@ -145,6 +147,22 @@ def lista_pagos(request):
             | Q(pedido__usuario__nombres__icontains=query)
             | Q(pedido__usuario__apellidos__icontains=query)
         )
+    if cliente_nombre:
+        pagos = pagos.alias(
+            nombre_cliente=Case(
+                When(
+                    pedido__cliente__isnull=False,
+                    then=Concat(
+                        "pedido__cliente__usuario__nombres",
+                        Value(" "),
+                        "pedido__cliente__usuario__apellidos",
+                    ),
+                ),
+                default=Concat("pedido__usuario__nombres", Value(" "), "pedido__usuario__apellidos"),
+            )
+        )
+        for palabra in cliente_nombre.split():
+            pagos = pagos.filter(nombre_cliente__icontains=palabra)
     if estado == Pago.REQUIERE_CORRECCION:
         pagos = pagos.filter(estado=Pago.RECHAZADO).exclude(pedido__estado=Pedido.CANCELADO)
     elif estado:
@@ -167,6 +185,7 @@ def lista_pagos(request):
             "estado_actual": estado,
             "metodo_actual": metodo,
             "query_actual": query,
+            "cliente_nombre_actual": cliente_nombre,
             "estados": Pago.ESTADOS_GESTION,
             "metodos": Pago.METODOS,
         },

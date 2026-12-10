@@ -17,8 +17,14 @@
             <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
         </div>
         <div class="col-md-3">
-            <input type="search" name="q" value="{{ query }}" class="form-control form-control-sm bg-surface text-white filter-input"
+            <input type="search" name="q" value="{{ query_actual }}" class="form-control form-control-sm bg-surface text-white filter-input"
                 placeholder="Pago, pedido o referencia" aria-label="Buscar pagos" autocomplete="off">
+        </div>
+        <div class="col-md-3">
+            <input type="search" name="cliente_nombre" value="{{ cliente_nombre_actual }}"
+                class="form-control form-control-sm bg-surface text-white filter-input"
+                data-filter-label="Nombre del cliente" placeholder="Escribe un nombre o apellido"
+                aria-label="Nombre del cliente" autocomplete="off">
         </div>
         <div class="col-md-2">
             <select name="estado" class="form-select form-select-sm bg-surface text-white filter-select" aria-label="Filtrar por estado">
