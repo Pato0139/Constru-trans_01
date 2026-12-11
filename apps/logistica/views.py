@@ -29,7 +29,12 @@ from .models import (
     Seguimiento,
     Vehiculo,
 )
-from .services import notificar_evento_logistico, reagendar_entrega, reasignar_recursos_entrega
+from .services import (
+    notificar_evento_logistico,
+    notificar_reserva_vehiculo,
+    reagendar_entrega,
+    reasignar_recursos_entrega,
+)
 
 
 @lru_cache(maxsize=4)
@@ -256,10 +261,10 @@ def crear_vehiculo(request):
             with transaction.atomic():
                 vehiculo.save()
                 if conductor_id and conductor_perfil:
-                    ConductorVehiculo.objects.create(
-                        conductor=conductor_perfil,
-                        vehiculo=vehiculo,
+                    reserva = ConductorVehiculo.objects.create(
+                        conductor=conductor_perfil, vehiculo=vehiculo,
                     )
+                    notificar_reserva_vehiculo(reserva)
             messages.success(request, f"Vehículo {placa} registrado correctamente.")
             return redirect("logistica:lista_vehiculos")
         except IntegrityError:
@@ -411,9 +416,10 @@ def editar_vehiculo(request, id):
                             ).update(fecha_fin=now())
 
                             if conductor_id and conductor_perfil:
-                                ConductorVehiculo.objects.using(db_alias).create(
+                                reserva = ConductorVehiculo.objects.using(db_alias).create(
                                     conductor=conductor_perfil, vehiculo=vehiculo
                                 )
+                                notificar_reserva_vehiculo(reserva)
 
                     messages.success(request, f"Vehículo {vehiculo.placa} actualizado.")
                     return redirect("logistica:lista_vehiculos")
@@ -599,6 +605,8 @@ def reasignar_entrega(request, pedido_id):
                 vehiculo_id=form.cleaned_data["vehiculo"].pk if form.cleaned_data["vehiculo"] else None,
                 motivo=motivo,
                 detalle_motivo=detalle_motivo,
+                emergencia=form.cleaned_data["motivo"] == "emergencia_carga",
+                peso_toneladas=form.cleaned_data.get("peso_toneladas"),
                 using=entrega._state.db or pedido._state.db or "default",
             )
         except ValidationError as exc:
@@ -612,6 +620,8 @@ def reasignar_entrega(request, pedido_id):
                 f"vehículo: {cambio['vehiculo_anterior_placa'] or 'Sin asignar'} → {cambio['vehiculo_nuevo_placa']}. "
                 f"Motivo: {motivo}. {detalle_motivo}".strip()
             )
+            if cambio["peso_emergencia"]:
+                descripcion += f" Peso verificado: {cambio['peso_emergencia']} t."
             registrar_actividad(request, "editar", "pedido", pedido.codigo_pedido, descripcion)
             notificar_evento_logistico(
                 "reasignacion",

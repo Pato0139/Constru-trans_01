@@ -27,6 +27,8 @@ window.AppPageLifecycle.onPageLoad(function() {
   const currentVehicle = form.dataset.vehicleId;
   const vehicleHelp = document.getElementById('reasignacion-vehiculo-ayuda');
 
+  const weight = document.getElementById('id_peso_toneladas');
+  const weightGroup = document.getElementById('carga-emergencia');
   function updateVehicles() {
     const driverId = driver.value || currentDriver;
     const driverOption = Array.from(driver.options).find(option => option.value === driverId);
@@ -34,9 +36,26 @@ window.AppPageLifecycle.onPageLoad(function() {
     const reservedVehicle = driverOption?.dataset.vehiculoReservado;
     const choices = Array.from(vehicle.options);
 
+    const emergency = reason.value === 'emergencia_carga';
+    weightGroup.hidden = !emergency;
+    weight.required = emergency && !weight.disabled;
+    vehicle.required = emergency;
+    if (!emergency && !weight.disabled) weight.value = '';
+    const atLimit = choices.filter(option => option.dataset.conductor === driverId && option.dataset.enUso).length >= 2;
+    const primary = activeVehicle && choices.find(option => option.value === activeVehicle);
+    const capacity = Number(primary?.dataset.capacidad);
+    const load = weight.valueAsNumber;
     choices.forEach(option => {
       if (!option.value) return;
-      if (activeVehicle) {
+      if (emergency) {
+        const transfer = option.value === currentVehicle && !option.dataset.enUso &&
+          ['disponible', 'en_ruta'].includes(option.dataset.estado);
+        const available = !option.dataset.conductor && option.dataset.estado === 'disponible';
+        const larger = Number(option.dataset.capacidad) > capacity;
+        option.hidden = atLimit || !currentDriver || driverId === currentDriver || !activeVehicle ||
+          !larger || (!transfer && !available) || Boolean(option.dataset.enUso) ||
+          (load > 0 && Number(option.dataset.capacidad) < load);
+      } else if (activeVehicle) {
         option.hidden = option.value !== activeVehicle;
       } else {
         const owner = option.dataset.conductor;
@@ -49,6 +68,19 @@ window.AppPageLifecycle.onPageLoad(function() {
     const keepCurrent = choices.find(option => !option.value);
     keepCurrent.hidden = Boolean(activeVehicle || !current || current.hidden);
 
+    if (emergency) {
+      keepCurrent.hidden = false;
+      keepCurrent.textContent = 'Selecciona un vehículo de mayor capacidad';
+      if (vehicle.selectedOptions[0]?.hidden) vehicle.value = '';
+      vehicleHelp.textContent = atLimit
+        ? 'El conductor ya tiene dos vehículos asignados.'
+        : !primary || driverId === currentDriver
+        ? 'Selecciona otro conductor que ya tenga entregas activas.'
+        : `Vehículo habitual: ${primary.dataset.nombre} (${capacity} t). La carga debe superar esa capacidad.`;
+      vehicle.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    keepCurrent.textContent = 'Conservar vehículo actual';
     if (activeVehicle) {
       vehicle.value = choices.some(option => option.value === activeVehicle) ? activeVehicle : '';
     } else {
@@ -63,6 +95,8 @@ window.AppPageLifecycle.onPageLoad(function() {
     vehicle.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  reason.addEventListener('change', updateVehicles);
+  weight.addEventListener('input', updateVehicles);
   driver.addEventListener('change', updateVehicles);
   vehicle.addEventListener('change', updatePreview);
   updateVehicles();

@@ -5,6 +5,26 @@
 {% block header_title %}Panel del Conductor{% endblock %}
 
 {% block content %}
+{% if request.user.rol == "conductor" %}
+<section class="card p-3 mb-3" aria-labelledby="vehiculos-titulo">
+    <h2 id="vehiculos-titulo" class="h5 mb-2"><i class="bi bi-truck me-2"></i>Vehículos a mi cargo</h2>
+    <div class="row g-2">
+        {% for ficha in vehiculos_cargo %}
+        <div class="col-md">
+            <div class="border rounded-3 p-3 h-100">
+                <strong class="fs-5 me-2">{{ ficha.vehiculo.placa }}</strong>
+                {{ ficha.vehiculo.tipo_vehiculo }} · {{ ficha.vehiculo.marca }} {{ ficha.vehiculo.modelo }} · {{ ficha.vehiculo.capacidad_carga }} t
+                <div class="mt-2">
+                    {% for codigo in ficha.pedidos %}
+                    <span class="driver-order-pill">#CT-{{ codigo }}</span>
+                    {% empty %}Sin entregas pendientes{% endfor %}
+                </div>
+            </div>
+        </div>
+        {% empty %}<div class="col text-muted">Sin vehículo asignado</div>{% endfor %}
+    </div>
+</section>
+{% endif %}
 
 <div class="row g-4 mb-4">
     <div class="col-12">
@@ -265,6 +285,7 @@
                 <tr>
                     <td class="col-envio">
                         <span class="driver-order-pill">#CT-{{ entrega.pedido.codigo_pedido }}</span>
+                        {% if entrega.vehiculo_id %}<small class="d-block">{{ entrega.vehiculo.placa }}</small>{% endif %}
                     </td>
                     <td class="col-destino">
                         <div class="driver-address">

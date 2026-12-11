@@ -1,7 +1,9 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.urls import reverse
 
 from apps.logistica.models import ConductorVehiculo, Vehiculo
 from apps.logistica.services import (
@@ -9,6 +11,7 @@ from apps.logistica.services import (
     confirmar_preparacion_e_iniciar_ruta,
     marcar_pedido_entregado,
     obtener_vehiculo_activo_conductor,
+    reasignar_recursos_entrega,
 )
 from apps.pagos.models import Pago
 from apps.pedidos.models import Pedido
@@ -192,3 +195,79 @@ class VehiculoUnicoPorConductorTests(TestCase):
         entrega4 = asignar_conductor_y_vehiculo(pedido4, self.edward_user, self.vehiculo_a, usuario_admin=self.admin)
         self.assertEqual(entrega4.vehiculo_id, self.vehiculo_a.pk)
 
+    def test_panel_muestra_reserva_sin_entregas(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("usuarios:asignar_vehiculo_conductor", args=[self.zapata_user.pk]),
+            {"vehiculo": self.vehiculo_a.pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(self.zapata_user.notificaciones.filter(
+            mensaje__contains=self.vehiculo_a.placa, link=reverse("usuarios:panel_conductor")
+        ).exists())
+        self.client.force_login(self.zapata_user)
+        response = self.client.get(reverse("usuarios:panel_conductor"))
+        self.assertContains(response, self.vehiculo_a.placa)
+        self.assertContains(response, "Sin entregas pendientes")
+
+    def test_recibe_otro_pedido_en_ruta_sin_cambiar_vehiculo(self):
+        primero, segundo = self._crear_pedido_autorizado(), self._crear_pedido_autorizado()
+        asignar_conductor_y_vehiculo(primero, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
+        confirmar_preparacion_e_iniciar_ruta(primero, self.zapata_user)
+        conductores, vehiculos = _obtener_recursos_transporte_para_pedido(segundo)
+        self.assertIn(self.zapata_user, conductores)
+        self.assertIn(self.vehiculo_a, vehiculos)
+        asignar_conductor_y_vehiculo(segundo, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
+        with self.assertRaises(ValueError):
+            self.zapata_perfil.asignar_vehiculo(self.vehiculo_b)
+        marcar_pedido_entregado(primero, self.zapata_user)
+        self.assertEqual(obtener_vehiculo_activo_conductor(self.zapata_perfil), self.vehiculo_a)
+
+    def test_emergencia_exige_mayor_carga_limita_a_dos_y_libera_por_vehiculo(self):
+        self.vehiculo_b.capacidad_carga = Decimal("10")
+        self.vehiculo_b.save()
+        primero, segundo = self._crear_pedido_autorizado(), self._crear_pedido_autorizado()
+        asignar_conductor_y_vehiculo(primero, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
+        entrega = asignar_conductor_y_vehiculo(segundo, self.edward_user, self.vehiculo_b, usuario_admin=self.admin)
+        for peso in (None, 5, 11):
+            with self.assertRaises(ValidationError):
+                reasignar_recursos_entrega(
+                    entrega.pk, self.zapata_perfil.pk, self.vehiculo_b.pk, motivo="Emergencia",
+                    emergencia=True, peso_toneladas=peso,
+                )
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("logistica:reasignar_entrega", args=[segundo.pk]), {
+            "motivo": "emergencia_carga", "conductor": self.zapata_perfil.pk,
+            "vehiculo": self.vehiculo_b.pk, "peso_toneladas": "8",
+        })
+        self.assertEqual(response.status_code, 302)
+        abiertas = ConductorVehiculo.objects.filter(conductor=self.zapata_perfil, fecha_fin__isnull=True)
+        self.assertEqual(abiertas.count(), 2)
+        self.client.force_login(self.zapata_user)
+        with patch("apps.usuarios.views.get_route_weather", return_value=None):
+            panel = self.client.get(reverse("usuarios:panel_conductor"))
+        self.assertEqual(
+            [(f["vehiculo"], f["pedidos"]) for f in panel.context["vehiculos_cargo"]],
+            [(self.vehiculo_a, [primero.pk]), (self.vehiculo_b, [segundo.pk])],
+        )
+        adicional = self._crear_pedido_autorizado()
+        asignar_conductor_y_vehiculo(adicional, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
+        confirmar_preparacion_e_iniciar_ruta(primero, self.zapata_user)
+        marcar_pedido_entregado(primero, self.zapata_user)
+        self.assertEqual(obtener_vehiculo_activo_conductor(self.zapata_perfil), self.vehiculo_a)
+        tercero = self._crear_pedido_autorizado()
+        grande = Vehiculo.objects.create(placa="ZZZ999", marca="Ford", modelo="F", tipo_vehiculo="Turbo", capacidad_carga=15)
+        otra = asignar_conductor_y_vehiculo(tercero, self.edward_user, grande, usuario_admin=self.admin)
+        with self.assertRaisesMessage(ValidationError, "dos vehículos"):
+            reasignar_recursos_entrega(
+                otra.pk, self.zapata_perfil.pk, grande.pk, motivo="Emergencia",
+                emergencia=True, peso_toneladas=12,
+            )
+        confirmar_preparacion_e_iniciar_ruta(segundo, self.zapata_user)
+        with self.assertRaises(ValidationError):
+            confirmar_preparacion_e_iniciar_ruta(adicional, self.zapata_user)
+        marcar_pedido_entregado(segundo, self.zapata_user)
+        self.assertEqual(abiertas.get().vehiculo, self.vehiculo_a)
+        confirmar_preparacion_e_iniciar_ruta(adicional, self.zapata_user)
+        marcar_pedido_entregado(adicional, self.zapata_user)
+        self.assertFalse(abiertas.exists())

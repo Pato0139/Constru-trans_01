@@ -34,10 +34,12 @@
         {% endif %}
     </td>
     <td class="col-vehiculo">
-        {% if conductor.vehiculo_asignado_obj %}
+        {% if conductor.vehiculos_asignados %}
+            {% for vehiculo in conductor.vehiculos_asignados %}
             <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-2 py-1 text-nowrap">
-                <i class="bi bi-truck me-1"></i>{{ conductor.vehiculo_asignado_obj.placa }}
+                <i class="bi bi-truck me-1"></i>{{ vehiculo.placa }}
             </span>
+            {% endfor %}
         {% elif conductor.vehiculo_actual %}
             <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-2 py-1 text-nowrap">
                 <i class="bi bi-truck me-1"></i>{{ conductor.vehiculo_actual.placa }}

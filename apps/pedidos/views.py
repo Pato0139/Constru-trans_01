@@ -21,6 +21,7 @@ from apps.logistica.services import (
     confirmar_preparacion_e_iniciar_ruta,
     marcar_pedido_entregado,
     obtener_vehiculo_activo_conductor,
+    priorizar_vehiculo_habitual,
     verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago,
 )
 from apps.usuarios.models import Conductor, Usuario
@@ -414,27 +415,7 @@ def _obtener_recursos_transporte_para_pedido(orden):
         except Exception:
             pass
 
-    conductores_ocupados_ids = set(
-        Entrega.objects.filter(
-            Q(estado="en_ruta") | Q(pedido__estado=Pedido.EN_RUTA),
-            conductor__isnull=False,
-        )
-        .exclude(pedido=orden)
-        .values_list("conductor__usuario_id", flat=True)
-    )
-    # También cubrir pedidos en ruta que aún conservan la asignación en los
-    # campos legacy del pedido, aunque no tengan una Entrega sincronizada.
-    conductores_ocupados_ids.update(
-        Pedido.objects.filter(estado=Pedido.EN_RUTA, conductor__isnull=False)
-        .exclude(pk=orden.pk)
-        .values_list("conductor__usuario_id", flat=True)
-    )
-    conductores_ocupados_ids.update(
-        Pedido.objects.filter(estado=Pedido.EN_RUTA, conductor_usuario_legacy__isnull=False)
-        .exclude(pk=orden.pk)
-        .values_list("conductor_usuario_legacy_id", flat=True)
-    )
-
+    # Los conductores en ruta pueden recibir pedidos pendientes con su mismo vehículo.
     conductores = list(
         Usuario.objects.filter(
             rol="conductor",
@@ -442,12 +423,11 @@ def _obtener_recursos_transporte_para_pedido(orden):
             is_active=True,
             perfil_conductor__estado="activo",
         )
-        .exclude(pk__in=conductores_ocupados_ids)
         .select_related("perfil_conductor")
         .prefetch_related(
             Prefetch(
                 "perfil_conductor__asignaciones_vehiculo",
-                queryset=ConductorVehiculo.objects.filter(fecha_fin__isnull=True).select_related("vehiculo"),
+                queryset=ConductorVehiculo.objects.filter(fecha_fin__isnull=True).select_related("vehiculo").order_by("fecha_asignacion", "pk"),
                 to_attr="asignaciones_activas",
             )
         )
@@ -455,7 +435,7 @@ def _obtener_recursos_transporte_para_pedido(orden):
     )
 
     # Mapa: conductor_usuario_id -> primer vehículo activo en entregas sin finalizar
-    entregas_activas = (
+    entregas_activas = priorizar_vehiculo_habitual(
         Entrega.objects.filter(
             estado__in=["pendiente", "en_ruta"],
             vehiculo__isnull=False,
@@ -463,7 +443,6 @@ def _obtener_recursos_transporte_para_pedido(orden):
         .exclude(pedido__estado__in=[Pedido.ENTREGADO, Pedido.CANCELADO])
         .exclude(pedido=orden)
         .select_related("conductor__usuario", "vehiculo")
-        .order_by("fecha_asignacion", "id_entrega")
     )
 
     vehiculo_activo_por_conductor_uid = {}

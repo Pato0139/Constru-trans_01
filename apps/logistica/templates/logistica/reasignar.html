@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/logistica/reasignar-transporte.js' %}"></script>
+<script src="{% static 'js/logistica/reasignar-transporte.js' %}?v=2"></script>
 {% endblock %}
 
 {% block content %}
@@ -59,7 +59,7 @@
             <section class="resource-selection-section">
               <div class="section-heading">
                 <span class="section-step">1</span>
-                <div><h2>Recursos del envío</h2><p>Elige el conductor para ver los vehículos que puede usar.</p></div>
+                <div><h2>Recursos del envío</h2><p>Para asignar un segundo vehículo, elige «Emergencia por mayor carga» en Motivo.</p></div>
               </div>
               <div class="row g-3">
                 <div class="col-md-6">
@@ -104,6 +104,12 @@
                   {{ form.detalle_motivo }}
                   {% for error in form.detalle_motivo.errors %}<div class="field-error"><i class="bi bi-exclamation-circle"></i>{{ error }}</div>{% endfor %}
                 </div>
+              </div>
+              <div class="mt-3" id="carga-emergencia" hidden>
+                <label class="form-label" for="id_peso_toneladas">{{ form.peso_toneladas.label }}</label>
+                {{ form.peso_toneladas }}
+                <small class="field-hint">{% if form.peso_calculado %}Peso calculado a partir de los materiales del pedido.{% else %}Usa el peso verificado de toda la carga. No conviertas sacos o metros cúbicos directamente a toneladas.{% endif %}</small>
+                {% for error in form.peso_toneladas.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
               </div>
             </section>
 

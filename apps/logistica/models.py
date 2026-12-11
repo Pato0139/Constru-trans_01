@@ -203,16 +203,20 @@ class ConductorVehiculo(models.Model):
             db_alias = self._state.db or router.db_for_read(type(self), instance=self)
             self._validar_asignacion_activa(db_alias)
 
-    def _validar_asignacion_activa(self, db_alias):
+    def _validar_asignacion_activa(self, db_alias, *, emergencia=False):
         activas = ConductorVehiculo.objects.using(db_alias).filter(
             fecha_fin__isnull=True
         ).exclude(pk=self.pk)
         if activas.filter(vehiculo_id=self.vehiculo_id).exists():
             raise ValidationError("Este vehículo ya tiene una asignación activa.")
-        if activas.filter(conductor_id=self.conductor_id).exists():
+        propias = activas.filter(conductor_id=self.conductor_id)
+        if propias.count() >= 2:
+            raise ValidationError("El conductor ya tiene dos vehículos asignados.")
+        if propias.exists() and not emergencia:
             raise ValidationError("Este conductor ya tiene un vehículo asignado.")
 
     def save(self, *args, **kwargs):
+        emergencia = kwargs.pop("emergencia", False)
         db_alias = kwargs.get("using") or self._state.db or router.db_for_write(type(self), instance=self)
         if self.vehiculo_id and self.fecha_fin is None:
             conductor_model = self._meta.get_field("conductor").related_model
@@ -221,7 +225,7 @@ class ConductorVehiculo(models.Model):
                     pk=self.conductor_id
                 ).exists()
                 Vehiculo.objects.using(db_alias).select_for_update().filter(pk=self.vehiculo_id).exists()
-                self._validar_asignacion_activa(db_alias)
+                self._validar_asignacion_activa(db_alias, emergencia=emergencia)
                 return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
 

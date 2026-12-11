@@ -17,6 +17,11 @@
                 class="form-control form-control-sm bg-surface filter-input"
                 placeholder="ID pago (#PAG) o pedido (#CT)" aria-label="Buscar en mis pagos" autocomplete="off">
         </div>
+        <div class="col-12 col-sm-6 col-md-3 col-xl-2">
+            <input type="text" name="importe" value="{{ importe }}" inputmode="decimal"
+                class="form-control form-control-sm bg-surface filter-input" maxlength="18"
+                data-filter-label="Importe" aria-label="Importe exacto en pesos" placeholder="Ej. 75.000" autocomplete="off">
+        </div>
         <div class="col-6 col-md-3 col-xl-2">
             <select name="estado" class="form-select form-select-sm bg-surface filter-select"
                 aria-label="Filtrar por estado del pago" onchange="this.form.submit()">
@@ -117,7 +122,13 @@
                 <tr>
                     <td colspan="6" class="text-center py-5 text-muted">
                         <i class="bi bi-wallet2 display-6 d-block mb-2 opacity-50"></i>
-                        No tienes pagos registrados aún.
+                        {% if importe_invalido %}
+                            Escribe un importe válido, por ejemplo 75.000 o 75000.
+                        {% elif has_filters %}
+                            No hay pagos que coincidan con los filtros.
+                        {% else %}
+                            No tienes pagos registrados aún.
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

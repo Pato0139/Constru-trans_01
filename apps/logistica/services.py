@@ -5,7 +5,8 @@ from decimal import Decimal
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
@@ -34,6 +35,15 @@ def _entregas_activas_vehiculo(db_alias, vehiculo_id, *, excluir_entrega_id=None
     return qs
 
 
+def priorizar_vehiculo_habitual(entregas):
+    """Mantener el orden de las reservas aunque se complete el primer pedido."""
+    inicio = ConductorVehiculo.objects.filter(
+        conductor_id=OuterRef("conductor_id"), vehiculo_id=OuterRef("vehiculo_id"),
+        fecha_fin__isnull=True,
+    ).order_by("fecha_asignacion").values("fecha_asignacion")[:1]
+    return entregas.order_by(Coalesce(Subquery(inicio), "fecha_asignacion"), "pk")
+
+
 def obtener_vehiculo_activo_conductor(conductor_perfil, *, db_alias="default", excluir_pedido_id=None):
     """
     Devuelve el primer vehículo activamente asignado al conductor mientras tenga
@@ -50,12 +60,11 @@ def obtener_vehiculo_activo_conductor(conductor_perfil, *, db_alias="default", e
         )
         .exclude(pedido__estado__in=[Pedido.ENTREGADO, Pedido.CANCELADO])
         .select_related("vehiculo")
-        .order_by("fecha_asignacion", "id_entrega")
     )
     if excluir_pedido_id is not None:
         entregas_qs = entregas_qs.exclude(pedido_id=excluir_pedido_id)
 
-    primera_entrega = entregas_qs.first()
+    primera_entrega = priorizar_vehiculo_habitual(entregas_qs).first()
     if primera_entrega and primera_entrega.vehiculo:
         return primera_entrega.vehiculo
     return None
@@ -89,6 +98,7 @@ def _cerrar_asignacion_vehiculo_si_libre(
     """Cierra solo la relación conductor/vehículo cuando ya no quedan entregas activas."""
     if not vehiculo_id or not conductor_id:
         return
+    Conductor.objects.using(db_alias).select_for_update().filter(pk=conductor_id).exists()
     if _entregas_activas_vehiculo(
         db_alias,
         vehiculo_id,
@@ -130,6 +140,19 @@ def _resolver_usuario_en_db(usuario, db_alias="default"):
     if getattr(usuario, "username", None):
         return Usuario.objects.using(db_alias).filter(username=usuario.username).first()
     return None
+
+
+def notificar_reserva_vehiculo(asignacion):
+    """Avisar también cuando administración asigna un vehículo sin pedido."""
+    vehiculo = asignacion.vehiculo
+    usuario_id = asignacion.conductor.usuario_id
+    Notificacion.objects.using(asignacion._state.db).create(
+        usuario_id=usuario_id,
+        titulo=f"Vehículo asignado · {vehiculo.placa}",
+        mensaje=f"Tienes a tu cargo {vehiculo.tipo_vehiculo} {vehiculo.marca} {vehiculo.modelo}, placa {vehiculo.placa}.",
+        link=reverse("usuarios:panel_conductor"),
+    )
+    transaction.on_commit(lambda: cache.delete(f"notif_user_{usuario_id}"), using=asignacion._state.db)
 
 
 def crear_notificacion_unica(usuario, titulo, mensaje, tipo="info", link=None, using="default"):
@@ -253,7 +276,7 @@ def notificar_evento_logistico(evento, pedido, actor=None, extra_info="", using=
             titulo_cond = f"Nuevo envío asignado - Pedido #CT-{codigo}"
             msg_cond = (
                 f"Tienes asignado el pedido #CT-{codigo} con destino a "
-                f"{pedido.direccion_destino}. Revisa los materiales para alistamiento."
+                f"{pedido.direccion_destino}. {extra_info}"
             )
             crear_notificacion_unica(
                 conductor_usr,
@@ -289,7 +312,7 @@ def notificar_evento_logistico(evento, pedido, actor=None, extra_info="", using=
                 crear_notificacion_unica(
                     conductor_usr,
                     f"Envío actualizado - Pedido #CT-{codigo}",
-                    f"Tienes una actualización en el pedido #CT-{codigo}. Revisa los datos de la entrega.",
+                    f"Tienes una actualización en el pedido #CT-{codigo}. {extra_info}",
                     tipo="info",
                     link=link_pedido,
                     using=db_alias,
@@ -695,29 +718,7 @@ def asignar_conductor_y_vehiculo(pedido, conductor_usuario_o_id, vehiculo_o_id, 
         elif conductor_perfil.estado != "activo":
             raise ValidationError("El perfil del conductor seleccionado se encuentra inactivo.")
 
-        # Un conductor puede recibir pedidos autorizados mientras aún no ha
-        # iniciado una entrega. Se bloquea únicamente cuando ya está en ruta.
-        envios_activos_conductor = (
-            Entrega.objects.using(db_alias)
-            .filter(
-                Q(estado="en_ruta") | Q(pedido__estado=Pedido.EN_RUTA),
-                conductor=conductor_perfil,
-            )
-            .exclude(pedido=orden)
-        )
-        pedido_en_ruta_legacy = (
-            Pedido.objects.using(db_alias)
-            .filter(estado=Pedido.EN_RUTA)
-            .filter(Q(conductor=conductor_perfil) | Q(conductor_usuario_legacy=conductor_user))
-            .exclude(pk=orden.pk)
-            .exists()
-        )
-        if envios_activos_conductor.exists() or pedido_en_ruta_legacy:
-            raise ValidationError(
-                f"El conductor {conductor_user.nombre_mostrar} ya está en ruta con otro pedido."
-            )
-
-        # Un conductor solo puede usar un único vehículo mientras tenga entregas activas.
+        # Estar en ruta no impide recibir otro pedido con el vehículo habitual.
         Conductor.objects.using(db_alias).select_for_update().filter(pk=conductor_perfil.pk).exists()
         vehiculo_activo_conductor = obtener_vehiculo_activo_conductor(conductor_perfil, db_alias=db_alias)
 
@@ -874,8 +875,46 @@ def _verificar_permiso_operacion_envio(orden, entrega, usuario, db_alias="defaul
     return True
 
 
+def peso_pedido_toneladas(pedido):
+    """Solo convertir unidades de masa. Los bultos y volúmenes requieren pesaje."""
+    factores = {"t": 1, "tn": 1, "ton": 1, "tonelada": 1, "toneladas": 1,
+                "kg": 1000, "kilo": 1000, "kilos": 1000, "kilogramo": 1000, "kilogramos": 1000}
+    peso = Decimal("0")
+    for detalle in pedido.detalles.select_related("material__unidad_medida"):
+        unidad = detalle.material.unidad_medida
+        if not unidad:
+            return None
+        divisor = factores.get(unidad.abreviatura.strip().lower()) or factores.get(unidad.nombre.strip().lower())
+        if not divisor:
+            return None
+        peso += Decimal(detalle.cantidad) / divisor
+    return peso or None
+
+
+def _validar_emergencia(entrega, conductor, actual, nuevo, peso, alias):
+    if not entrega.conductor_id or entrega.conductor_id == conductor.pk or not actual:
+        raise ValidationError("La emergencia requiere transferir el pedido a otro conductor con entregas activas.")
+    activas = Entrega.objects.using(alias).filter(
+        conductor=conductor, estado__in=ESTADOS_ENTREGA_ACTIVA, vehiculo__isnull=False
+    ).exclude(pedido__estado__in=[Pedido.ENTREGADO, Pedido.CANCELADO])
+    if activas.exclude(vehiculo=actual).exists():
+        raise ValidationError("El conductor ya tiene dos vehículos asignados.")
+    if nuevo.estado not in ("disponible", "en_ruta"):
+        raise ValidationError("El vehículo para la emergencia no está disponible.")
+    calculado = peso_pedido_toneladas(entrega.pedido)
+    if calculado is not None and peso is not None and peso != calculado:
+        raise ValidationError("El peso indicado no coincide con los materiales del pedido.")
+    peso = calculado or peso
+    if peso is None or peso <= actual.capacidad_carga:
+        raise ValidationError(f"La carga debe superar la capacidad de {actual.placa} ({actual.capacidad_carga} t).")
+    if peso > nuevo.capacidad_carga:
+        raise ValidationError(f"El vehículo {nuevo.placa} no tiene capacidad para {peso} t.")
+    return peso
+
+
 def reasignar_recursos_entrega(
-    entrega_id, conductor_id=None, vehiculo_id=None, motivo="", detalle_motivo="", using=None
+    entrega_id, conductor_id=None, vehiculo_id=None, motivo="", detalle_motivo="", using=None,
+    *, emergencia=False, peso_toneladas=None,
 ):
     """Reasigna uno o ambos recursos sin cambiar el estado logístico del envío."""
     db_alias = using or "default"
@@ -919,7 +958,17 @@ def reasignar_recursos_entrega(
         ).filter(pk=nuevo_vehiculo_id).first()
         if vehiculo is None:
             raise ValidationError("El vehículo seleccionado no existe.")
-        if vehiculo_activo and vehiculo_activo.pk != vehiculo.pk:
+        if entrega.estado == "en_ruta" and Entrega.objects.using(db_alias).filter(
+            conductor=conductor, estado="en_ruta"
+        ).exclude(pk=entrega.pk).exclude(vehiculo=vehiculo).exclude(
+            pedido__estado__in=[Pedido.ENTREGADO, Pedido.CANCELADO]
+        ).exists():
+            raise ValidationError("El conductor ya está en ruta con otro vehículo.")
+        if emergencia:
+            peso_toneladas = _validar_emergencia(
+                entrega, conductor, vehiculo_activo, vehiculo, peso_toneladas, db_alias
+            )
+        elif vehiculo_activo and vehiculo_activo.pk != vehiculo.pk:
             raise ValidationError(
                 f"El conductor ya tiene asignado {vehiculo_activo.placa} en una entrega activa. "
                 "Usa ese vehículo o selecciona otro conductor."
@@ -989,11 +1038,8 @@ def reasignar_recursos_entrega(
             vehiculo_id=nuevo_vehiculo_id,
             fecha_fin__isnull=True,
         ).exists():
-            ConductorVehiculo.objects.using(db_alias).create(
-                conductor=conductor,
-                vehiculo=vehiculo,
-                fecha_asignacion=ahora,
-            )
+            asignacion = ConductorVehiculo(conductor=conductor, vehiculo=vehiculo)
+            asignacion.save(using=db_alias, emergencia=emergencia)
         orden.conductor = conductor
         orden.conductor_usuario_legacy = conductor.usuario
         orden.save(using=db_alias, update_fields=["conductor", "conductor_usuario_legacy"])
@@ -1004,6 +1050,7 @@ def reasignar_recursos_entrega(
             vehiculo.save(using=db_alias, update_fields=["estado"])
 
         entrega._reasignacion = {
+            "peso_emergencia": peso_toneladas if emergencia else None,
             "conductor_anterior": conductor_anterior_id,
             "conductor_nuevo": conductor.pk,
             "vehiculo_anterior": vehiculo_anterior_id,
@@ -1105,7 +1152,14 @@ def confirmar_preparacion_e_iniciar_ruta(entrega_o_pedido, usuario, using=None):
             Conductor.objects.using(db_alias), db_alias
         ).get(pk=entrega.conductor_id)
         vehiculo_asignado = _vehiculo_asignado(conductor, db_alias)
-        if vehiculo_asignado and vehiculo_asignado.pk != entrega.vehiculo_id:
+        if Entrega.objects.using(db_alias).filter(conductor=conductor, estado="en_ruta").exclude(
+            pedido__estado__in=[Pedido.ENTREGADO, Pedido.CANCELADO]
+        ).exclude(vehiculo_id=entrega.vehiculo_id).exists():
+            raise ValidationError("Finaliza la ruta del otro vehículo antes de iniciar esta entrega.")
+        reserva_propia = ConductorVehiculo.objects.using(db_alias).filter(
+            conductor=conductor, vehiculo_id=entrega.vehiculo_id, fecha_fin__isnull=True
+        ).exists()
+        if vehiculo_asignado and vehiculo_asignado.pk != entrega.vehiculo_id and not reserva_propia:
             raise ValidationError(
                 f"El conductor tiene asignado {vehiculo_asignado.placa}. Revisa el vehículo antes de iniciar la ruta."
             )

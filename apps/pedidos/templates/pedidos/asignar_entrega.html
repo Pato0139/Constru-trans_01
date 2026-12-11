@@ -62,7 +62,7 @@
                             <option value="">-- Selecciona un conductor activo --</option>
                             {% for c in conductores %}
                             <option value="{{ c.id }}"
-                                    data-vehiculo-id="{{ c.vehiculo_asignado.id_vehiculo|default:'' }}"
+                                    data-vehiculo-id="{{ c.vehiculo_activo_id|default:c.vehiculo_reservado_id|default:'' }}"
                                     {% if orden.conductor_id == c.conductor_profile.pk %}selected{% endif %}>
                                 {{ c.nombres }} {{ c.apellidos }} (Lic. {{ c.conductor_profile.numero_licencia|default:"PEND" }})
                             </option>

@@ -145,6 +145,32 @@ class PanelesClienteTests(TestCase):
         self.assertIn(pedido_cancelado, pedidos_historial)
         self.assertNotIn(pedido_activo, pedidos_historial)
 
+    def test_historial_por_destino_y_estado(self):
+        for ciudad, estado in [("Duitama", Pedido.ENTREGADO), ("Sogamoso", Pedido.ENTREGADO),
+                               ("Duitama", Pedido.CANCELADO)]:
+            Pedido.objects.create(usuario=self.user1, cliente=self.cliente1,
+                                  direccion_destino=f"{ciudad} Calle 12", estado=estado)
+        self.client.force_login(self.user1)
+        url = reverse("clientes:historial_pedidos")
+        respuesta = self.client.get(url, {"destino": "duita", "estado": Pedido.ENTREGADO})
+        self.assertContains(respuesta, 'name="destino"')
+        self.assertEqual([p.direccion_destino for p in respuesta.context["pedidos"]], ["Duitama Calle 12"])
+        self.assertEqual(len(self.client.get(url, {"destino": "calle 12"}).context["pedidos"]), 3)
+
+    def test_pagos_por_importe_exacto(self):
+        for monto in ("75000", "750000"):
+            pedido = Pedido.objects.create(usuario=self.user1, cliente=self.cliente1)
+            Pago.objects.create(pedido=pedido, metodo=Pago.METODO_CONTRAENTREGA,
+                                monto=Decimal(monto), estado=Pago.PENDIENTE)
+        self.client.force_login(self.user1)
+        url = reverse("pagos:mis_pagos")
+        for valor in ("75000", "75.000", "$ 75.000,00"):
+            respuesta = self.client.get(url, {"importe": valor, "estado": Pago.PENDIENTE})
+            self.assertContains(respuesta, 'name="importe"')
+            self.assertEqual([p.monto for p in respuesta.context["pagos"]], [Decimal("75000")])
+        self.assertContains(self.client.get(url, {"importe": "75.0.0"}), "Escribe un importe válido")
+        self.assertEqual(len(self.client.get(url).context["pagos"]), 2)
+
     def test_cliente_solo_ve_sus_propios_pagos(self):
         pedido1 = Pedido.objects.create(
             usuario=self.user1,

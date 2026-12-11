@@ -1,5 +1,6 @@
 import logging
 import mimetypes
+import re
 from decimal import Decimal
 
 from django.contrib import messages
@@ -834,6 +835,17 @@ def mis_pagos(request):
     estado = (request.GET.get("estado") or "").strip()
     fecha = (request.GET.get("fecha") or "").strip()
 
+    importe = request.GET.get("importe", "").strip()
+    importe_invalido = False
+    if importe:
+        # Aceptar pesos con agrupación colombiana y centavos opcionales.
+        if re.fullmatch(r"\$?\s*(?:[0-9]{1,10}|[0-9]{1,3}(?:\.[0-9]{3}){1,3})(?:,[0-9]{1,2})?", importe):
+            monto = Decimal(importe.lstrip("$").strip().replace(".", "").replace(",", "."))
+            importe_invalido = monto >= Decimal("10000000000")
+        else:
+            importe_invalido = True
+        pagos = pagos.none() if importe_invalido else pagos.filter(monto=monto)
+
     if q:
         q_num = q.upper().replace("#PAG-", "").replace("PAG-", "").replace("#CT-", "").replace("CT-", "").strip()
         filtro_q = Q(observaciones__icontains=q) | Q(metodo__icontains=q)
@@ -856,7 +868,9 @@ def mis_pagos(request):
             "estado_actual": estado,
             "fecha_actual": fecha,
             "estados": Pago.ESTADOS,
-            "has_filters": bool(q or estado or fecha),
+            "importe": importe,
+            "importe_invalido": importe_invalido,
+            "has_filters": bool(q or estado or fecha or importe),
         },
     )
 
