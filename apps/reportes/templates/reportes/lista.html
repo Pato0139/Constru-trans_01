@@ -4,7 +4,7 @@
 {% block title %}Análisis del Sistema - ConstruTrans{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/reportes/lista.css' %}?v=1.8">
+<link rel="stylesheet" href="{% static 'css/reportes/lista.css' %}?v=1.9">
 {% endblock %}
 
 {% block content %}
@@ -184,31 +184,44 @@
             <div>
                 <h3 id="exportar-reportes">Exportar reportes detallados</h3>
                 {% if modo_consulta == 'fechas' %}
-                <p>Las descargas usan el período seleccionado. El inventario vigente se descarga desde Reporte general.</p>
+                <p>Elige un estado específico en cada bloque o déjalo en «Todos» para descargar todo el período seleccionado. El inventario vigente se descarga desde Reporte general.</p>
                 {% else %}
-                <p>Materiales muestra el inventario vigente.</p>
+                <p>Elige un estado específico en cada bloque o déjalo en «Todos» para descargar el reporte completo. Materiales muestra el inventario vigente.</p>
                 {% endif %}
             </div>
         </header>
         <div class="report-exports__grid">
-            {% for tipo, label, icon in "clientes,Clientes,people-fill|materiales,Materiales,box-seam-fill|ventas,Ventas,cash-stack|pedidos,Pedidos,cart-fill"|split_list %}
-            {% if tipo != 'materiales' or modo_consulta == 'general' %}
-            <article class="report-export">
-                <h4><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label }}</h4>
-                {% if tipo == 'materiales' %}<span class="report-export__note">Inventario vigente</span>{% endif %}
-                <div class="report-export__formats" role="group" aria-label="Formatos del reporte de {{ label|lower }}">
-                    <a download aria-label="Descargar PDF de {{ label|lower }}" href="{% url 'reportes:exportar_reporte_pdf' tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
+            {% for card in tarjetas_exportacion %}
+            <article class="report-export" data-report-export-card data-report-tipo="{{ card.tipo }}">
+                <div class="report-export__top">
+                    <h4><i class="bi bi-{{ card.icon }}" aria-hidden="true"></i> {{ card.label }}</h4>
+                    <span class="report-export__count" data-report-count>{{ card.total }} reg.</span>
+                </div>
+                {% if card.note %}<span class="report-export__note">{{ card.note }}</span>{% endif %}
+                <div class="report-export__filter">
+                    <label class="report-export__filter-label" for="filtro-reporte-{{ card.tipo }}">Estado a exportar</label>
+                    <select id="filtro-reporte-{{ card.tipo }}"
+                        class="form-select form-select-sm report-export__select"
+                        data-report-filter-select
+                        data-app-select-native
+                        aria-label="Filtrar reporte de {{ card.label|lower }} por estado">
+                        {% for opt in card.filtros %}
+                        <option value="{{ opt.value }}" data-count="{{ opt.count }}">{{ opt.label }} ({{ opt.count }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="report-export__formats" role="group" aria-label="Formatos del reporte de {{ card.label|lower }}">
+                    <a download data-report-link data-base-href="{% url 'reportes:exportar_reporte_pdf' card.tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}" aria-label="Descargar PDF de {{ card.label|lower }}" href="{% url 'reportes:exportar_reporte_pdf' card.tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
                         <i class="bi bi-file-earmark-pdf text-danger" aria-hidden="true"></i> PDF
                     </a>
-                    <a download aria-label="Descargar Excel de {{ label|lower }}" href="{% url 'reportes:exportar_reporte_excel' tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
+                    <a download data-report-link data-base-href="{% url 'reportes:exportar_reporte_excel' card.tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}" aria-label="Descargar Excel de {{ card.label|lower }}" href="{% url 'reportes:exportar_reporte_excel' card.tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
                         <i class="bi bi-file-earmark-excel text-success" aria-hidden="true"></i> Excel
                     </a>
-                    <a download aria-label="Descargar XML de {{ label|lower }}" href="{% url 'reportes:exportar_reporte_xml' tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
+                    <a download data-report-link data-base-href="{% url 'reportes:exportar_reporte_xml' card.tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}" aria-label="Descargar XML de {{ card.label|lower }}" href="{% url 'reportes:exportar_reporte_xml' card.tipo %}{% if query_exportacion %}?{{ query_exportacion }}{% endif %}">
                         <i class="bi bi-file-earmark-code text-info" aria-hidden="true"></i> XML
                     </a>
                 </div>
             </article>
-            {% endif %}
             {% endfor %}
         </div>
     </section>
@@ -296,7 +309,7 @@
             <div class="stats-card p-4 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h6 class="text-white fw-bold mb-0">
-                        <i class="bi bi-exclamation-triangle text-danger me-2"></i> Stock Crítico (< 10)
+                        <i class="bi bi-exclamation-triangle text-danger me-2"></i> Stock Crítico
                     </h6>
                 </div>
                 <div class="table-responsive">
@@ -686,6 +699,48 @@
         const resizeHandler = () => chart.resize();
         window.__ordersChartResize = resizeHandler;
         window.addEventListener('resize', resizeHandler);
+    })();
+
+    (() => {
+        function bindReportExportFilters() {
+            document.querySelectorAll('[data-report-export-card]').forEach((card) => {
+                const select = card.querySelector('[data-report-filter-select]');
+                if (!select || select.dataset.bound === '1') return;
+                select.dataset.bound = '1';
+
+                const countEl = card.querySelector('[data-report-count]');
+                const links = Array.from(card.querySelectorAll('[data-report-link]'));
+
+                const syncCard = () => {
+                    const estado = (select.value || '').trim();
+                    const selectedOpt = select.selectedOptions[0];
+                    if (countEl && selectedOpt?.dataset.count !== undefined) {
+                        countEl.textContent = `${selectedOpt.dataset.count} reg.`;
+                    }
+                    card.classList.toggle('report-export--filtered', Boolean(estado));
+
+                    links.forEach((link) => {
+                        const baseHref = link.dataset.baseHref || link.getAttribute('href') || '';
+                        const url = new URL(baseHref, window.location.origin);
+                        if (estado) {
+                            url.searchParams.set('estado', estado);
+                        } else {
+                            url.searchParams.delete('estado');
+                        }
+                        link.setAttribute('href', `${url.pathname}${url.search}`);
+                    });
+                };
+
+                select.addEventListener('change', syncCard);
+                syncCard();
+            });
+        }
+
+        bindReportExportFilters();
+        if (window.AppPageLifecycle && typeof window.AppPageLifecycle.onPageLoad === 'function') {
+            window.AppPageLifecycle.onPageLoad(bindReportExportFilters);
+        }
+        document.addEventListener('app:page-loaded', bindReportExportFilters);
     })();
 </script>
 {% endblock %}

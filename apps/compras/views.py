@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from decimal import Decimal
 
@@ -11,6 +12,7 @@ from django.db.models import Prefetch, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -524,34 +526,75 @@ def perfil_proveedor(request, codigo_proveedor):
     fecha_hasta = request.GET.get("fecha_hasta", "").strip()
     filtro_material = request.GET.get("material", "").strip()
     factura = request.GET.get("factura", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    estados_validos = {codigo for codigo, _ in Compra.ESTADOS}
+    if estado not in estados_validos:
+        estado = ""
+
+    fecha_desde_dt = parse_date(fecha_desde) if fecha_desde else None
+    fecha_hasta_dt = parse_date(fecha_hasta) if fecha_hasta else None
+
     detalles_filtrados = detalles_base
-    if fecha_desde:
-        detalles_filtrados = detalles_filtrados.filter(compra__fecha_compra__date__gte=fecha_desde)
-    if fecha_hasta:
-        detalles_filtrados = detalles_filtrados.filter(compra__fecha_compra__date__lte=fecha_hasta)
+    if fecha_desde_dt:
+        detalles_filtrados = detalles_filtrados.filter(compra__fecha_compra__date__gte=fecha_desde_dt)
+    if fecha_hasta_dt:
+        detalles_filtrados = detalles_filtrados.filter(compra__fecha_compra__date__lte=fecha_hasta_dt)
     if filtro_material:
         detalles_filtrados = detalles_filtrados.filter(
             Q(material_nombre__icontains=filtro_material) | Q(material__nombre__icontains=filtro_material)
         )
     if factura:
         filtros_factura = Q(compra__numero_factura__icontains=factura)
-        if factura.isdigit():
+        match_orden = re.fullmatch(r"ENT-(\d{4})-(\d+)", factura.upper())
+        if match_orden:
+            filtros_factura |= Q(
+                compra__fecha_compra__year=int(match_orden.group(1)),
+                compra__id_compra=int(match_orden.group(2)),
+            )
+        elif factura.isdigit():
             filtros_factura |= Q(compra__id_compra=int(factura))
         detalles_filtrados = detalles_filtrados.filter(filtros_factura)
+    if estado:
+        detalles_filtrados = detalles_filtrados.filter(compra__estado=estado)
+
+    historial_compras = list(
+        detalles_filtrados.select_related("compra", "material", "material__unidad_medida").order_by(
+            "-compra__fecha_compra", "-id_detalle_compra"
+        )
+    )
+    materiales_asociados = list(
+        proveedor.materiales_ofertados.select_related("material", "material__unidad_medida")
+    )
+    materiales_suministrados = sorted(
+        {
+            *(d.material_nombre or d.material.nombre for d in detalles_compra),
+            *(rel.material.nombre for rel in materiales_asociados),
+        }
+    )
+    filtros_historial = {
+        "fecha_desde": fecha_desde if fecha_desde_dt else "",
+        "fecha_hasta": fecha_hasta if fecha_hasta_dt else "",
+        "material": filtro_material,
+        "factura": factura,
+        "estado": estado,
+    }
 
     return render(
         request,
         "compras/proveedor_perfil.html",
         {
             "proveedor": proveedor,
-            "historial_compras": detalles_filtrados.select_related("compra", "material", "material__unidad_medida").order_by("-compra__fecha_compra"),
+            "historial_compras": historial_compras,
+            "total_historial_sin_filtro": len(detalles_compra),
             "total_comprado": total_comprado,
             "total_entradas": total_entradas,
             "ultima_compra": ultima_compra,
             "material_frecuente": material_frecuente,
-            "materiales_asociados": proveedor.materiales_ofertados.select_related("material", "material__unidad_medida"),
-            "materiales_suministrados": sorted({d.material_nombre or d.material.nombre for d in detalles_compra}),
-            "filtros_historial": {"fecha_desde": fecha_desde, "fecha_hasta": fecha_hasta, "material": filtro_material, "factura": factura},
+            "materiales_asociados": materiales_asociados,
+            "materiales_suministrados": materiales_suministrados,
+            "estados_compra": Compra.ESTADOS,
+            "filtros_historial": filtros_historial,
+            "tiene_filtros_historial": any(filtros_historial.values()),
         },
     )
 

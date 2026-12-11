@@ -1,5 +1,41 @@
 const normalizeSelectText = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
+// La capa superior evita que las tablas y tarjetas recorten el menú.
+let activeSelectPanel;
+function positionSelectPanel() {
+    if (!activeSelectPanel) return;
+    const { details, summary, panel } = activeSelectPanel;
+    if (!details.isConnected || !details.open || !summary.getClientRects().length) {
+        details.open = false;
+        activeSelectPanel = null;
+        return;
+    }
+    const rect = summary.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const left = (viewport?.offsetLeft || 0) + 8;
+    const top = (viewport?.offsetTop || 0) + 8;
+    const bottom = top + (viewport?.height || innerHeight) - 16;
+    const right = left + (viewport?.width || document.documentElement.clientWidth) - 16;
+    if (rect.bottom < top || rect.top > bottom || rect.right < left || rect.left > right) {
+        details.open = false;
+        return;
+    }
+    const below = bottom - rect.bottom - 6;
+    const above = rect.top - top - 6;
+    const width = Math.min(Math.max(rect.width, 220), right - left);
+    panel.style.width = width + 'px';
+    panel.style.left = Math.max(left, Math.min(rect.left, right - width)) + 'px';
+    const up = below < 320 && above > below;
+    panel.style.maxHeight = Math.max(0, up ? above : below) + 'px';
+    panel.style.top = (up ? rect.top - 6 - panel.offsetHeight : rect.bottom + 6) + 'px';
+}
+window.addEventListener('resize', positionSelectPanel);
+window.visualViewport?.addEventListener('resize', positionSelectPanel);
+window.visualViewport?.addEventListener('scroll', positionSelectPanel);
+document.addEventListener('scroll', event => {
+    if (activeSelectPanel && !activeSelectPanel.panel.contains(event.target)) positionSelectPanel();
+}, true);
+
 function enhanceAppSelect(select, template) {
     if (
         select.hidden
@@ -15,6 +51,8 @@ function enhanceAppSelect(select, template) {
 
     const details = template.content.firstElementChild.cloneNode(true);
     const summary = details.querySelector('summary');
+    const panel = details.querySelector('.app-select-panel');
+    if (panel.showPopover) panel.popover = 'manual';
     const selected = details.querySelector('.app-select-value');
     const search = details.querySelector('input');
     const list = details.querySelector('.app-select-list');
@@ -79,6 +117,7 @@ function enhanceAppSelect(select, template) {
         const query = normalizeSelectText(search.value);
         buttons.forEach(({ button, option, text }) => { button.hidden = option.hidden || !text.includes(query); });
         empty.hidden = buttons.some(({ button }) => !button.hidden);
+        if (activeSelectPanel?.panel === panel) positionSelectPanel();
     }
 
     select.addEventListener('change', () => {
@@ -119,11 +158,24 @@ function enhanceAppSelect(select, template) {
         });
     });
     details.addEventListener('toggle', () => {
-        if (!details.open) return;
+        if (!details.open || !details.isConnected) {
+            if (activeSelectPanel?.panel === panel) activeSelectPanel = null;
+            if (panel.isConnected && panel.hidePopover) panel.hidePopover();
+            return;
+        }
         refreshSelection();
         search.value = '';
         filterOptions();
-        search.focus();
+        if (panel.showPopover) {
+            panel.showPopover();
+            activeSelectPanel = { details, summary, panel };
+            positionSelectPanel();
+        }
+        list.scrollTop = 0;
+        search.focus({ preventScroll: true });
+    });
+    details.addEventListener('focusout', event => {
+        if (event.relatedTarget && !details.contains(event.relatedTarget)) details.open = false;
     });
     details.addEventListener('keydown', event => {
         if (event.target === search && event.key === 'Enter') {

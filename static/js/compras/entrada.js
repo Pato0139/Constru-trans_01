@@ -116,6 +116,7 @@
       event.preventDefault();
       const count = Array.from(rows.querySelectorAll('[data-entry-line]:not([hidden]) .material-select'))
         .filter(select => select.value).length;
+      const materials = count === 1 ? '1 material' : `${count} materiales`;
       const amount = document.getElementById('entry-total')?.textContent || '$0';
       const proceed = () => {
         if (!button) return;
@@ -124,17 +125,17 @@
       };
       if (window.Swal?.fire) {
         window.Swal.fire({
-          title: '¿Confirmar entrada de materiales?',
-          html: `<p>Se registrarán <strong>${count}</strong> materiales por un total de <strong>${amount}</strong>.</p><p>El inventario se actualizará al confirmar.</p>`,
+          title: '¿Confirmar entrada?',
+          html: `<p>${materials} por un total de <strong>${amount}</strong>.</p><p class="mb-0">Al confirmar se actualizará el inventario.</p>`,
           icon: 'question',
           showCancelButton: true,
           confirmButtonText: 'Confirmar entrada',
           cancelButtonText: 'Revisar datos',
           reverseButtons: true,
-          customClass: {popup: 'ct-alert-popup', confirmButton: 'btn btn-warning', cancelButton: 'btn btn-outline-light'},
+          customClass: {popup: 'entry-confirm', confirmButton: 'btn btn-warning', cancelButton: 'btn entry-review'},
           buttonsStyling: false,
         }).then(result => { if (result.isConfirmed) proceed(); });
-      } else if (window.confirm(`¿Confirmas la entrada de ${count} materiales por ${amount}?`)) {
+      } else if (window.confirm(`¿Confirmas la entrada de ${materials} por ${amount}?`)) {
         proceed();
       }
     });
