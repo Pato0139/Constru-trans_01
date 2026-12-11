@@ -74,7 +74,7 @@
 <!-- Tabla de Conductores -->
 <div class="table-container conductores-table-card p-0 rounded-4 shadow-sm" style="border: 1px solid var(--color-border);">
     <div class="conductores-scroll">
-        <table class="table table-hover align-middle mb-0 conductores-table">
+        <table class="table table-hover align-middle mb-0 conductores-table no-datatable">
             <thead>
                 <tr class="text-muted small text-uppercase" style="border-bottom: 1px solid var(--color-border); background: var(--item-bg);">
                     <th class="py-3 px-3 col-conductor">Conductor</th>
@@ -91,6 +91,7 @@
             </tbody>
         </table>
     </div>
+    {% include "partials/ajax_pagination.html" with page_obj=conductores tbody_id="conductores-tbody" %}
 </div>
 
 <style>

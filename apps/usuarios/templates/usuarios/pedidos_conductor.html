@@ -13,22 +13,28 @@
 {% block content %}
 <!-- Standardized Filter Bar -->
 <div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
-    <form method="GET" class="w-100 standard-filter-form">
+    <form method="GET" class="w-100 standard-filter-form" data-ajax-filter-form="true" data-tbody-id="pedidos-conductor-tbody">
         <div class="standard-filter-layout">
             <div class="standard-filter-label">
                 <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
             </div>
-            <div class="standard-filter-field">
+            <div class="standard-filter-field" style="flex: 0.9 1 0; min-width: 0;">
                 <input type="text" name="id_pedido" value="{{ id_pedido|default:'' }}"
+                    data-filter-rule="placa_id"
                     class="form-control form-control-sm bg-surface text-main filter-input"
-                    placeholder="Código de pedido...">
+                    placeholder="Pedido (#CT-...)">
             </div>
-            <div class="standard-filter-field">
+            <div class="standard-filter-field" style="flex: 1.35 1 0; min-width: 0;">
                 <input type="text" name="destino" value="{{ destino|default:'' }}"
                     class="form-control form-control-sm bg-surface text-main filter-input"
                     placeholder="Dirección o destino...">
             </div>
-            <div class="standard-filter-field">
+            <div class="standard-filter-field" style="flex: 1.15 1 0; min-width: 0;">
+                <input type="text" name="cliente" value="{{ cliente|default:'' }}"
+                    class="form-control form-control-sm bg-surface text-main filter-input"
+                    placeholder="Nombre del cliente...">
+            </div>
+            <div class="standard-filter-field" style="flex: 0.95 1 0; min-width: 0;">
                 <select name="estado" class="form-select form-select-sm bg-surface text-main filter-select">
                     <option value="">Estado (Todos)</option>
                     {% for val, label in estados %}
@@ -58,12 +64,12 @@
             <p class="text-muted small mb-0">Gestión de despachos pendientes y en trayecto.</p>
         </div>
         <span class="badge bg-warning text-dark px-3 py-2 fw-bold">
-            {{ entregas|length }} Envíos Listados
+            {{ entregas.paginator.count }} Envíos Listados
         </span>
     </div>
 
     <div class="table-responsive">
-        <table class="table table-hover align-middle">
+        <table class="table table-hover align-middle no-datatable">
             <thead>
                 <tr class="text-muted small text-uppercase">
                     <th>Pedido</th>
@@ -73,7 +79,7 @@
                     <th class="text-center">Acciones</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="pedidos-conductor-tbody">
                 {% for entrega in entregas %}
                 <tr>
                     <td>
@@ -139,6 +145,7 @@
             </tbody>
         </table>
     </div>
+    {% include "partials/ajax_pagination.html" with page_obj=entregas tbody_id="pedidos-conductor-tbody" %}
 </div>
 
 <!-- Modales de Finalizar Entrega fuera de la tabla para evitar que el backdrop los cubra -->

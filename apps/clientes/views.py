@@ -381,13 +381,21 @@ def mis_pedidos(request):
         return redirect("usuarios:panel")
 
     # Solo pedidos activos (no en estado final: entregado o cancelado)
+    from django.core.cache import cache as _cache
+
     from apps.logistica.services import (
         verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago,
     )
     from apps.pedidos.utils import eliminar_pedidos_checkout_incompletos
+    from config.pagination import es_peticion_ajax, paginar_queryset, render_tabla_ajax
 
-    verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago()
-    eliminar_pedidos_checkout_incompletos(using=_obtener_alias_db(), usuario=usuario)
+    if not es_peticion_ajax(request):
+        if not _cache.get("pedidos:vencimiento_check_ok"):
+            verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago()
+            _cache.set("pedidos:vencimiento_check_ok", True, 60)
+        if not _cache.get(f"pedidos:checkout_cleanup:{usuario.pk}"):
+            eliminar_pedidos_checkout_incompletos(using=_obtener_alias_db(), usuario=usuario)
+            _cache.set(f"pedidos:checkout_cleanup:{usuario.pk}", True, 60)
     pedidos = (
         pedidos_visibles_para_cliente(usuario, usuario_remoto)
         .exclude(estado__in=["entregado", "cancelado"])
@@ -400,13 +408,16 @@ def mis_pedidos(request):
     )
 
     # Get filter parameters
-    destino = request.GET.get("destino", "")
-    estado = request.GET.get("estado", "")
-    q = request.GET.get("q", "")
+    destino = request.GET.get("destino", "").strip()
+    fecha = request.GET.get("fecha", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    q = request.GET.get("q", "").strip()
 
     # Apply filters
     if destino:
         pedidos = pedidos.filter(direccion_destino__icontains=destino)
+    if fecha:
+        pedidos = pedidos.filter(fecha_solicitud__date=fecha)
     if estado:
         if estado == "pendiente_correccion_pago":
             pedidos = pedidos.filter(estado="pendiente", pago__estado="rechazado")
@@ -415,52 +426,36 @@ def mis_pedidos(request):
         else:
             pedidos = pedidos.filter(estado=estado)
     if q:
+        q_limpio = q.upper().replace("#CT-", "").replace("CT-", "").replace("#", "").strip()
         pedidos = pedidos.filter(
-            Q(codigo_pedido__icontains=q)
+            Q(codigo_pedido__icontains=q_limpio or q)
             | Q(direccion_destino__icontains=q)
             | Q(estado__icontains=q)
             | Q(direccion_origen__icontains=q)
         )
 
-    # Prepare filter fields
-    filter_fields = [
-        {"type": "text", "name": "q", "placeholder": "Buscar...", "value": q, "size": "3"},
-        {
-            "type": "text",
-            "name": "destino",
-            "placeholder": "Destino",
-            "value": destino,
-            "size": "3",
-        },
-        {
-            "type": "select",
-            "name": "estado",
-            "placeholder": "Estado (Todos)",
-            "value": estado,
-            "size": "3",
-            "options": [
-                {"value": "pendiente", "label": "Pendiente"},
-                {"value": "pendiente_correccion_pago", "label": "Pendiente de corrección de pago"},
-                {"value": "autorizado_despacho", "label": "Autorizado para despacho"},
-                {"value": "en_ruta", "label": "En Ruta"},
-            ],
-        },
-    ]
+    pedidos_page = paginar_queryset(request, pedidos, per_page=15)
 
-    has_filters = any([destino, estado, q])
+    if es_peticion_ajax(request):
+        return render_tabla_ajax(
+            request,
+            "clientes/_mis_pedidos_body.html",
+            {"pedidos": pedidos_page},
+            tbody_id="mis-pedidos-tbody",
+            page_obj=pedidos_page,
+        )
+
+    has_filters = any([destino, fecha, estado, q])
     pago_completado = request.session.pop("pago_completado_reciente", False)
     context = {
-        "pedidos": pedidos,
-        "filter_fields": filter_fields,
+        "pedidos": pedidos_page,
         "has_filters": has_filters,
         "q": q,
         "destino": destino,
+        "fecha": fecha,
         "estado": estado,
         "pago_completado": pago_completado,
     }
-
-    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return render(request, "clientes/_mis_pedidos_body.html", {"pedidos": pedidos})
 
     return render(request, "clientes/mis_pedidos.html", context)
 

@@ -42,7 +42,31 @@
         return form.dataset.ajaxFilterForm === 'true' || Boolean(form.dataset.tbodyId);
     }
 
+    function _extractAndSyncPagination(html, fallbackTbodyId) {
+        if (!html || !html.includes('data-ajax-pagination-sync')) {
+            return html;
+        }
+        const regex = /<template\s+data-ajax-pagination-sync="([^"]+)"[^>]*>([\s\S]*?)<\/template>/gi;
+        const cleaned = html.replace(regex, function (_match, targetId, innerHtml) {
+            const id = targetId || fallbackTbodyId;
+            if (id) {
+                const container = document.querySelector('[data-ajax-pagination-for="' + id + '"]');
+                if (container) {
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = innerHtml.trim();
+                    const replacement = tmp.firstElementChild;
+                    if (replacement) {
+                        container.replaceWith(replacement);
+                    }
+                }
+            }
+            return '';
+        });
+        return cleaned;
+    }
+
     function _replaceTbodySafe(tbody, newInnerHtml) {
+        const cleanRowsHtml = _extractAndSyncPagination(newInnerHtml, tbody ? tbody.id : '');
         const tableEl = tbody ? tbody.closest('table') : null;
         const hasDT = Boolean(
             tableEl &&
@@ -60,7 +84,7 @@
             } catch (_) {}
         }
 
-        tbody.innerHTML = newInnerHtml;
+        tbody.innerHTML = cleanRowsHtml;
 
         if (hasDT && tableEl && !tableEl.classList.contains('no-datatable')) {
             try {
@@ -701,6 +725,105 @@
         root.querySelectorAll('form[data-ajax-filter-form="true"], form[data-tbody-id]')
             .forEach(bindStandardAutoFilter);
     }
+
+    let _activePageFetch = null;
+
+    document.addEventListener('click', async function (event) {
+        const btn = event.target.closest('.ct-ajax-page-link[data-page]');
+        if (!btn || btn.disabled || btn.classList.contains('is-active') || btn.classList.contains('is-disabled')) {
+            return;
+        }
+        const pagContainer = btn.closest('[data-ajax-pagination-for]');
+        if (!pagContainer) return;
+
+        const tbodyId = pagContainer.dataset.ajaxPaginationFor;
+        const pageParam = pagContainer.dataset.pageParam || 'page';
+        const targetPage = btn.dataset.page;
+        const tbody = tbodyId ? document.getElementById(tbodyId) : null;
+        if (!tbody || !targetPage) return;
+
+        event.preventDefault();
+
+        const baseUrl = pagContainer.dataset.ajaxUrl || window.location.pathname;
+        const params = new URLSearchParams(window.location.search);
+
+        // Sincronizar con el formulario de filtro si existe en la página
+        const filterForm = document.querySelector('form[data-tbody-id="' + tbodyId + '"]')
+            || document.querySelector('form[data-ajax-filter-form="true"]');
+        if (filterForm) {
+            const fd = new FormData(filterForm);
+            for (const [k, v] of fd.entries()) {
+                if (v !== '' && v !== null && v !== undefined) {
+                    params.set(k, v);
+                } else {
+                    params.delete(k);
+                }
+            }
+        }
+        params.set(pageParam, targetPage);
+        if (pagContainer.dataset.ajaxTab) {
+            params.set('tab', pagContainer.dataset.ajaxTab);
+        }
+        const targetUrl = baseUrl + '?' + params.toString();
+
+        if (_activePageFetch) _activePageFetch.abort();
+        const controller = new AbortController();
+        _activePageFetch = controller;
+
+        tbody.style.opacity = '0.45';
+        tbody.style.transition = 'opacity 120ms ease';
+
+        try {
+            const res = await fetch(targetUrl, {
+                method: 'GET',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+                signal: controller.signal,
+            });
+            if (!res.ok) throw new Error('Status ' + res.status);
+            const html = await res.text();
+            if (controller.signal.aborted) return;
+
+            if (typeof global.cleanupOrphanTooltips === 'function') {
+                global.cleanupOrphanTooltips();
+            }
+            if (html.includes('<!DOCTYPE') || html.includes('<html')) {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const matchedTbody = doc.getElementById(tbodyId);
+                const matchedPag = doc.querySelector('[data-ajax-pagination-for="' + tbodyId + '"]');
+                if (matchedTbody) {
+                    _replaceTbodySafe(tbody, matchedTbody.innerHTML);
+                    if (matchedPag) {
+                        const curPag = document.querySelector('[data-ajax-pagination-for="' + tbodyId + '"]');
+                        if (curPag) curPag.replaceWith(matchedPag);
+                    }
+                } else {
+                    window.location.href = targetUrl;
+                    return;
+                }
+            } else {
+                _replaceTbodySafe(tbody, html);
+            }
+            history.replaceState(null, '', targetUrl);
+            if (typeof global.initAppTooltips === 'function') {
+                global.initAppTooltips();
+            }
+            const tableTop = tbody.closest('.table-container, .table-responsive, table');
+            if (tableTop && typeof tableTop.scrollIntoView === 'function') {
+                const rect = tableTop.getBoundingClientRect();
+                if (rect.top < 0) {
+                    tableTop.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            window.location.href = targetUrl;
+        } finally {
+            if (_activePageFetch === controller) _activePageFetch = null;
+            tbody.style.opacity = '1';
+        }
+    });
 
     if (global.AppPageLifecycle && typeof global.AppPageLifecycle.onPageLoad === 'function') {
         global.AppPageLifecycle.onPageLoad(function () { initAll(); });

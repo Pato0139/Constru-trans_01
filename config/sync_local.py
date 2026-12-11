@@ -549,11 +549,11 @@ def iniciar_celador_automatico() -> bool:
             return False
         _celador_started = True
 
-    intervalo = max(10, int(os.getenv("CELADOR_SYNC_INTERVAL_SECONDS", "15") or 15))
+    intervalo = max(10, int(os.getenv("CELADOR_SYNC_INTERVAL_SECONDS", "12") or 12))
 
     def _loop_celador():
-        # Esperar unos segundos al arranque para no competir con la primera carga del servidor
-        time.sleep(5)
+        # Esperar 2 segundos al arranque para no bloquear la primera vista y poner al día el espejo local
+        time.sleep(2)
         while True:
             try:
                 hubo_cambios = False

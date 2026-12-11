@@ -705,15 +705,57 @@ def mis_novedades(request):
             .order_by("-fecha_generada")
         )
 
+    id_novedad = request.GET.get("id_novedad", "").strip()
+    fecha = request.GET.get("fecha", "").strip()
+    envio_pedido = request.GET.get("envio_pedido", "").strip()
+    respuesta = request.GET.get("respuesta", "").strip()
     estado = request.GET.get("estado", "").strip()
     tipo = request.GET.get("tipo", "").strip()
+
+    if id_novedad:
+        limpio = id_novedad.upper().replace("#NOV-", "").replace("NOV-", "").replace("#", "").strip()
+        if limpio.isdigit():
+            novedades = novedades.filter(id_novedad=int(limpio))
+        else:
+            novedades = novedades.filter(id_novedad__icontains=limpio or id_novedad)
+    if fecha:
+        novedades = novedades.filter(fecha_generada__date=fecha)
+    if envio_pedido:
+        limpio_ep = (
+            envio_pedido.upper()
+            .replace("#ENV-", "")
+            .replace("ENV-", "")
+            .replace("#CT-", "")
+            .replace("CT-", "")
+            .replace("#", "")
+            .strip()
+        )
+        filtro_ep = Q(entrega__pedido__codigo_pedido__icontains=limpio_ep or envio_pedido)
+        if limpio_ep.isdigit():
+            filtro_ep |= Q(entrega__id_entrega=int(limpio_ep))
+        novedades = novedades.filter(filtro_ep)
+    if respuesta:
+        novedades = novedades.filter(
+            Q(seguimientos__respuesta__texto__icontains=respuesta)
+            | Q(seguimientos__comentario__icontains=respuesta)
+            | Q(solucion__icontains=respuesta)
+            | Q(descripcion__icontains=respuesta)
+        ).distinct()
     if estado:
         novedades = novedades.filter(estado=estado)
     if tipo:
         novedades = novedades.filter(tipo=tipo)
 
+    from config.pagination import paginar_queryset
+
+    novedades_page = paginar_queryset(request, novedades, per_page=15)
+
     context = {
-        "novedades": novedades,
+        "novedades": novedades_page,
+        "id_novedad_actual": id_novedad,
+        "fecha_actual": fecha,
+        "envio_pedido_actual": envio_pedido,
+        "respuesta_actual": respuesta,
         "estado_actual": estado,
         "tipo_actual": tipo,
         "tipos": Novedad.get_tipos_planos_por_rol(usuario.rol),

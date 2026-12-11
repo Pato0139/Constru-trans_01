@@ -151,19 +151,31 @@ def _lista_usuarios_unificada_por_rol(rol, query=None):
 
 @admin_required
 def lista_usuarios(request):
+    from config.pagination import paginar_queryset
+
     query = request.GET.get("q")
     active_tab = request.GET.get("tab", "general")
 
-    usuarios_todos = _lista_usuarios_unificada_por_rol(None, query)
-    clientes = _lista_usuarios_unificada_por_rol("cliente", query)
-    conductores = _lista_usuarios_unificada_por_rol("conductor", query)
-    admins = _lista_usuarios_unificada_por_rol("admin", query)
+    # Una sola consulta unificada (en lugar de 4 consultas completas a local+remota)
+    todos = _lista_usuarios_unificada_por_rol(None, query)
+    clientes_all = [u for u in todos if getattr(u, "rol", "") == "cliente"]
+    conductores_all = [u for u in todos if getattr(u, "rol", "") == "conductor"]
+    admins_all = [u for u in todos if getattr(u, "rol", "") == "admin"]
+
+    usuarios_todos = paginar_queryset(request, todos, per_page=15, param="page_general")
+    clientes = paginar_queryset(request, clientes_all, per_page=15, param="page_clientes")
+    conductores = paginar_queryset(request, conductores_all, per_page=15, param="page_conductores")
+    admins = paginar_queryset(request, admins_all, per_page=15, param="page_admins")
 
     context = {
         "usuarios_todos": usuarios_todos,
         "clientes": clientes,
         "conductores": conductores,
         "admins": admins,
+        "total_usuarios_todos": len(todos),
+        "total_clientes": len(clientes_all),
+        "total_conductores": len(conductores_all),
+        "total_admins": len(admins_all),
         "query": query,
         "active_tab": active_tab,
     }
@@ -1180,26 +1192,42 @@ def pedidos_conductor(request):
             .order_by(F("pedido__fecha_entrega_programada").asc(nulls_last=True), "pedido__fecha_solicitud")
         )
 
-    id_pedido = request.GET.get("id_pedido")
-    destino = request.GET.get("destino")
-    estado = request.GET.get("estado")
+    id_pedido = (request.GET.get("id_pedido") or "").strip()
+    destino = (request.GET.get("destino") or "").strip()
+    cliente = (request.GET.get("cliente") or "").strip()
+    estado = (request.GET.get("estado") or "").strip()
 
     if id_pedido:
-        entregas = entregas.filter(pedido__codigo_pedido__icontains=id_pedido)
+        codigo_limpio = id_pedido.upper().replace("#CT-", "").replace("CT-", "").replace("#", "").strip()
+        entregas = entregas.filter(pedido__codigo_pedido__icontains=codigo_limpio or id_pedido)
     if destino:
         entregas = entregas.filter(
             Q(direccion_entrega__icontains=destino) | Q(pedido__direccion_destino__icontains=destino)
         )
+    if cliente:
+        for palabra in cliente.split():
+            entregas = entregas.filter(
+                Q(pedido__cliente__usuario__nombres__icontains=palabra)
+                | Q(pedido__cliente__usuario__apellidos__icontains=palabra)
+                | Q(pedido__cliente__usuario__username__icontains=palabra)
+                | Q(pedido__usuario__nombres__icontains=palabra)
+                | Q(pedido__usuario__apellidos__icontains=palabra)
+                | Q(pedido__usuario__username__icontains=palabra)
+            )
     if estado:
         entregas = entregas.filter(estado=estado)
 
-    entregas = _adjuntar_historial_reagendamientos(entregas)
+    from config.pagination import paginar_queryset
+
+    entregas_page = paginar_queryset(request, entregas, per_page=15)
+    entregas_page.object_list = _adjuntar_historial_reagendamientos(entregas_page.object_list)
 
     context = {
-        "entregas": entregas,
+        "entregas": entregas_page,
         "estados": Entrega.ESTADOS,
         "id_pedido": id_pedido,
         "destino": destino,
+        "cliente": cliente,
         "estado": estado,
     }
     return render(request, "usuarios/pedidos_conductor.html", context)
@@ -1225,24 +1253,58 @@ def mis_entregas(request):
             .order_by("-fecha_entrega")
         )
 
-    id_pedido = request.GET.get("id_pedido")
-    destino = request.GET.get("destino")
-    fecha = request.GET.get("fecha")
+    id_pedido = (request.GET.get("id_pedido") or "").strip()
+    destino = (request.GET.get("destino") or "").strip()
+    vehiculo = (request.GET.get("vehiculo") or "").strip()
+    fecha = (request.GET.get("fecha") or "").strip()
+    estado = (request.GET.get("estado") or "").strip()
 
     if id_pedido:
-        entregas = entregas.filter(pedido__codigo_pedido__icontains=id_pedido)
+        limpio = (
+            id_pedido.upper()
+            .replace("#ENV-", "")
+            .replace("ENV-", "")
+            .replace("#CT-", "")
+            .replace("CT-", "")
+            .replace("#", "")
+            .strip()
+        )
+        filtro_id = Q(pedido__codigo_pedido__icontains=limpio or id_pedido)
+        if limpio.isdigit():
+            filtro_id |= Q(id_entrega=int(limpio))
+        entregas = entregas.filter(filtro_id)
     if destino:
         entregas = entregas.filter(
-            Q(direccion_entrega__icontains=destino) | Q(pedido__direccion_destino__icontains=destino)
+            Q(direccion_entrega__icontains=destino)
+            | Q(pedido__direccion_destino__icontains=destino)
+            | Q(pedido__cliente__usuario__nombres__icontains=destino)
+            | Q(pedido__cliente__usuario__apellidos__icontains=destino)
+            | Q(pedido__cliente__usuario__username__icontains=destino)
+            | Q(pedido__usuario__nombres__icontains=destino)
+            | Q(pedido__usuario__apellidos__icontains=destino)
+            | Q(pedido__usuario__username__icontains=destino)
+        )
+    if vehiculo:
+        entregas = entregas.filter(
+            Q(vehiculo__placa__icontains=vehiculo) | Q(vehiculo__modelo__icontains=vehiculo)
         )
     if fecha:
         entregas = entregas.filter(fecha_entrega__date=fecha)
+    if estado:
+        entregas = entregas.filter(estado=estado)
+
+    from config.pagination import paginar_queryset
+
+    entregas_page = paginar_queryset(request, entregas, per_page=15)
 
     context = {
-        "entregas": entregas,
+        "entregas": entregas_page,
         "id_pedido": id_pedido,
         "destino": destino,
+        "vehiculo": vehiculo,
         "fecha": fecha,
+        "estado": estado,
+        "estados": Entrega.ESTADOS,
     }
     return render(request, "usuarios/mis-entregas.html", context)
 
@@ -1887,20 +1949,28 @@ def lista_conductores(request):
             perfil_conductor__asignaciones_vehiculo__vehiculo__placa__icontains=vehiculo,
         )
 
-    conductores = list(conductores)
-    for c in conductores:
-        # Calcular vehículo asignado actual
+    from config.pagination import es_peticion_ajax, paginar_queryset, render_tabla_ajax
+
+    conductores_page = paginar_queryset(request, conductores, per_page=12)
+    for c in conductores_page:
+        # Calcular vehículo asignado actual solo para los conductores visibles en esta página
         asig = getattr(c.conductor_profile, "asignaciones_activas", None) if c.conductor_profile else None
         c.vehiculos_asignados = [a.vehiculo for a in asig or []]
         # Envíos activos en curso
         entregas = getattr(c.conductor_profile, "entregas_activas", None) if c.conductor_profile else None
         c.envios_activos_count = len(entregas) if entregas else 0
 
-    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return render(request, "usuarios/_conductores_body.html", {"conductores": conductores})
+    if es_peticion_ajax(request):
+        return render_tabla_ajax(
+            request,
+            "usuarios/_conductores_body.html",
+            {"conductores": conductores_page},
+            tbody_id="conductores-tbody",
+            page_obj=conductores_page,
+        )
 
     context = {
-        "conductores": conductores,
+        "conductores": conductores_page,
         "query": query,
         "nombre": nombre,
         "documento": documento,

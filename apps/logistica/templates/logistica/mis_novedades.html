@@ -22,7 +22,7 @@
             </h2>
             <div class="d-flex align-items-center gap-2 mt-1">
                 <p class="page-subtitle small mb-0">{% if user.rol == 'cliente' %}Seguimiento de novedades o quejas sobre tus pedidos y respuestas de administración{% else %}Seguimiento de incidencias y quejas reportadas en ruta y sus respuestas{% endif %}</p>
-                <span class="badge rounded-pill px-3 u-inline-b2204c9e00">{{ novedades|length }} novedad{{ novedades|length|pluralize:"es" }}</span>
+                <span class="badge rounded-pill px-3 u-inline-b2204c9e00">{{ novedades.paginator.count }} novedad{{ novedades.paginator.count|pluralize:"es" }}</span>
             </div>
         </div>
     </div>
@@ -34,12 +34,23 @@
         <!-- Barra de filtros DENTRO del contenedor de la tabla -->
         <div class="materiales-filter-bar">
             <div class="card bg-surface border-0 shadow-sm p-3 mb-0 filter-bar-card standard-filter-bar">
-                <form method="GET" class="w-100 standard-filter-form">
+                <form method="GET" class="w-100 standard-filter-form" data-ajax-filter-form="true" data-tbody-id="mis-novedades-tbody">
                     <div class="standard-filter-layout">
                         <div class="standard-filter-label">
                             <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
                         </div>
-                        <div class="standard-filter-field">
+                        <div class="standard-filter-field" style="flex: 0.9 1 0; min-width: 0;">
+                            <input type="text" name="id_novedad" value="{{ id_novedad_actual|default:'' }}"
+                                data-filter-rule="placa_id"
+                                class="form-control form-control-sm bg-surface text-main filter-input"
+                                placeholder="ID (#NOV-...)">
+                        </div>
+                        <div class="standard-filter-field" style="flex: 1 1 0; min-width: 0;">
+                            <input type="date" name="fecha" value="{{ fecha_actual|default:'' }}"
+                                class="form-control form-control-sm bg-surface text-main filter-input"
+                                title="Fecha de reporte">
+                        </div>
+                        <div class="standard-filter-field" style="flex: 1.1 1 0; min-width: 0;">
                             <select name="tipo" class="form-select form-select-sm bg-surface text-main filter-select">
                                 <option value="">Tipo (Todos)</option>
                                 {% for val, label in tipos %}
@@ -47,7 +58,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="standard-filter-field">
+                        <div class="standard-filter-field" style="flex: 1 1 0; min-width: 0;">
                             <select name="estado" class="form-select form-select-sm bg-surface text-main filter-select">
                                 <option value="">Estado (Todos)</option>
                                 {% for val, label in estados %}
@@ -69,7 +80,7 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table table-dark table-hover align-middle mb-0 u-inline-16fd8a5fe1">
+            <table class="table table-dark table-hover align-middle mb-0 no-datatable u-inline-16fd8a5fe1">
                 <thead>
                     <tr class="u-inline-0d59a3f53c">
                         <th class="py-3 px-4 text-muted small text-uppercase fw-bold">ID / Fecha</th>
@@ -80,7 +91,7 @@
                         <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold">Acción</th>
                     </tr>
                 </thead>
-            <tbody>
+            <tbody id="mis-novedades-tbody">
                 {% for nov in novedades %}
                 <tr>
                     <td>
@@ -119,9 +130,9 @@
                         {% endif %}
                     </td>
                     <td class="text-center">
-                        <div class="d-inline-flex gap-1 align-items-center">
-                            <a href="{% url 'logistica:agregar_seguimiento' nov.id_novedad %}" class="btn btn-sm btn-outline-warning" title="Ver seguimiento y respuestas">
-                                <i class="bi bi-chat-left-text"></i>
+                        <div class="d-inline-flex gap-2 align-items-center justify-content-center">
+                            <a href="{% url 'logistica:agregar_seguimiento' nov.id_novedad %}" class="btn-action btn-action--warning" title="Ver seguimiento y respuestas" aria-label="Ver seguimiento y respuestas">
+                                <i class="bi bi-chat-left-text" aria-hidden="true"></i>
                             </a>
                             {% if user.rol == 'conductor' %}
                             <a href="{% url 'usuarios:detalle_entrega_conductor' nov.entrega.id_entrega %}" class="btn-action btn-action--view" title="Ver Detalle del Envío" aria-label="Ver Detalle del Envío">
@@ -146,6 +157,7 @@
             </tbody>
         </table>
     </div>
+    {% include "partials/ajax_pagination.html" with page_obj=novedades tbody_id="mis-novedades-tbody" %}
 </div>
 </div>
 

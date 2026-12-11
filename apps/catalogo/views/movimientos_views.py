@@ -72,6 +72,19 @@ def movimientos_lista(request):
             | Q(usuario__last_name__icontains=usuario)
         )
 
+    from config.pagination import es_peticion_ajax, paginar_queryset, render_tabla_ajax
+
+    movimientos_page = paginar_queryset(request, movimientos, per_page=15)
+
+    if es_peticion_ajax(request):
+        return render_tabla_ajax(
+            request,
+            "catalogo/_movimientos_body.html",
+            {"movimientos": movimientos_page},
+            tbody_id="movimientos-tbody",
+            page_obj=movimientos_page,
+        )
+
     materiales = Material.objects.all().order_by("nombre")
     filter_fields = [
         {
@@ -94,7 +107,7 @@ def movimientos_lista(request):
         {"type": "date", "name": "fecha", "value": fecha},
     ]
     context = {
-        "movimientos": movimientos,
+        "movimientos": movimientos_page,
         "materiales": materiales,
         "query": query,
         "tipo_actual": tipo,
@@ -102,8 +115,5 @@ def movimientos_lista(request):
         "usuario": usuario,
         "filter_fields": filter_fields,
     }
-
-    if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        return render(request, "catalogo/_movimientos_body.html", context)
 
     return render(request, "catalogo/movimientos.html", context)

@@ -1,0 +1,36 @@
+{% if page_obj and page_obj.paginator.count > 0 %}
+<div class="ct-ajax-pagination" data-ajax-pagination-for="{{ tbody_id }}" data-page-param="{{ page_param|default:'page' }}"{% if ajax_url %} data-ajax-url="{{ ajax_url }}"{% endif %}>
+    <div class="ct-ajax-pagination__info">
+        Mostrando <strong>{{ page_obj.start_index }}</strong>–<strong>{{ page_obj.end_index }}</strong> de <strong>{{ page_obj.paginator.count }}</strong> registros
+    </div>
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="ct-ajax-pagination__nav" aria-label="Paginación de tabla">
+        <button type="button"
+            class="ct-ajax-page-link{% if not page_obj.has_previous %} is-disabled{% endif %}"
+            {% if page_obj.has_previous %}data-page="{{ page_obj.previous_page_number }}"{% else %}disabled aria-disabled="true"{% endif %}
+            aria-label="Página anterior" title="Anterior">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </button>
+
+        {% for num in page_obj.page_range_compact %}
+            {% if num == page_obj.paginator.ELLIPSIS or num == "…" %}
+                <span class="ct-ajax-page-ellipsis" aria-hidden="true">…</span>
+            {% elif num == page_obj.number %}
+                <button type="button" class="ct-ajax-page-link is-active" data-page="{{ num }}" aria-current="page">{{ num }}</button>
+            {% else %}
+                <button type="button" class="ct-ajax-page-link" data-page="{{ num }}">{{ num }}</button>
+            {% endif %}
+        {% endfor %}
+
+        <button type="button"
+            class="ct-ajax-page-link{% if not page_obj.has_next %} is-disabled{% endif %}"
+            {% if page_obj.has_next %}data-page="{{ page_obj.next_page_number }}"{% else %}disabled aria-disabled="true"{% endif %}
+            aria-label="Página siguiente" title="Siguiente">
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+    </nav>
+    {% endif %}
+</div>
+{% else %}
+<div class="ct-ajax-pagination d-none" data-ajax-pagination-for="{{ tbody_id }}" data-page-param="{{ page_param|default:'page' }}"></div>
+{% endif %}

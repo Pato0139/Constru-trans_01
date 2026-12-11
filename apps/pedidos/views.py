@@ -246,12 +246,13 @@ def _render_lista_por_estado(
             verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago()
             _cache.set("pedidos:vencimiento_check_ok", True, 60)
 
-        if exigir_pago_recibido:
+        if exigir_pago_recibido and not _cache.get("pedidos:checkout_cleanup_ok"):
             db_alias = "remota" if debe_usar_bd_remota() else "default"
             pedidos_eliminados = eliminar_pedidos_checkout_incompletos(
                 using=db_alias,
                 usuario=request.user,
             )
+            _cache.set("pedidos:checkout_cleanup_ok", True, 60)
             for codigo in pedidos_eliminados:
                 registrar_actividad(
                     request,
@@ -308,9 +309,11 @@ def _render_lista_por_estado(
     if exigir_pago_recibido:
         pedidos = filtrar_pedidos_con_pago_recibido(pedidos)
 
+    from config.pagination import es_peticion_ajax, paginar_queryset, render_tabla_ajax
+
     has_filters = bool(cliente_query or conductor_query or destino_query or fecha_query or q or estado_query)
-    pedidos_list = list(pedidos)
     if conductor_query:
+        pedidos_list = list(pedidos)
         palabras = _normalizar_busqueda_conductor(conductor_query).split()
         coincidencias = []
         for pedido in pedidos_list:
@@ -319,22 +322,28 @@ def _render_lista_por_estado(
                 nombre = _normalizar_busqueda_conductor(f"{conductor.nombres} {conductor.apellidos}")
                 if all(palabra in nombre for palabra in palabras):
                     coincidencias.append(pedido)
-        pedidos_list = coincidencias
-    total_resultados = len(pedidos_list)
+        pedidos_page = paginar_queryset(request, coincidencias, per_page=15)
+    else:
+        # Paginar directo en SQL (LIMIT/OFFSET) sin traer todos los pedidos de Neon
+        pedidos_page = paginar_queryset(request, pedidos, per_page=15)
 
-    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return render(
+    total_resultados = pedidos_page.paginator.count
+
+    if es_peticion_ajax(request):
+        return render_tabla_ajax(
             request,
             "pedidos/_lista_body.html",
             {
-                "pedidos": pedidos_list,
+                "pedidos": pedidos_page,
                 "solo_autorizados_despacho": solo_autorizados_despacho,
                 "es_historial": es_historial,
             },
+            tbody_id="pedidos-tbody",
+            page_obj=pedidos_page,
         )
 
     context = {
-        "pedidos": pedidos_list,
+        "pedidos": pedidos_page,
         "cliente_query": cliente_query,
         "conductor_query": conductor_query,
         "mostrar_filtro_conductor": mostrar_filtro_conductor,

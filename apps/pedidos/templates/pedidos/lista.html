@@ -89,7 +89,7 @@
         </div>
 
         <div class="table-responsive orders-list-scroll">
-        <table class="table table-hover align-middle mb-0 orders-list-table">
+        <table class="table table-hover align-middle mb-0 orders-list-table no-datatable">
             <thead>
                 <tr class="u-inline-e91738c112" style="border-bottom: 1px solid var(--color-border); background: var(--item-bg);">
                     <th class="p-3 text-muted small fw-bold">N.° Pedido</th>
@@ -102,11 +102,12 @@
                     <th class="p-3 text-muted small fw-bold text-center">Acciones</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="pedidos-tbody">
                 {% include "pedidos/_lista_body.html" %}
             </tbody>
         </table>
     </div>
+    {% include "partials/ajax_pagination.html" with page_obj=pedidos tbody_id="pedidos-tbody" %}
 </div>
 </div>
 {% include "partials/confirmar_accion_modal.html" %}

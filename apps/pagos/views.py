@@ -162,18 +162,24 @@ def lista_pagos(request):
     if metodo:
         pagos = pagos.filter(metodo=metodo)
 
-    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return render(
+    from config.pagination import es_peticion_ajax, paginar_queryset, render_tabla_ajax
+
+    pagos_page = paginar_queryset(request, pagos, per_page=15)
+
+    if es_peticion_ajax(request):
+        return render_tabla_ajax(
             request,
             "pagos/_tabla_body.html",
-            {"pagos": pagos},
+            {"pagos": pagos_page},
+            tbody_id="pagos-tbody",
+            page_obj=pagos_page,
         )
 
     return render(
         request,
         "pagos/lista.html",
         {
-            "pagos": pagos,
+            "pagos": pagos_page,
             "estado_actual": estado,
             "metodo_actual": metodo,
             "query_actual": query,

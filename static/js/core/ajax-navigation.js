@@ -45,6 +45,55 @@ window.AppAjaxNavigation = (() => {
     let activeRequest = null;
     let pageScopedListeners = [];
 
+    // Caché ligera de prefetch al pasar el cursor por enlaces del menú (acelera cambio entre paneles)
+    const PREFETCH_TTL_MS = 20000;
+    const PREFETCH_MAX_ITEMS = 10;
+    const prefetchCache = new Map();
+    let prefetchTimer = null;
+
+    function clearPrefetchCache() {
+        prefetchCache.clear();
+    }
+
+    function getPrefetched(href) {
+        const entry = prefetchCache.get(href);
+        if (!entry) return null;
+        if (Date.now() - entry.ts > PREFETCH_TTL_MS) {
+            prefetchCache.delete(href);
+            return null;
+        }
+        return entry;
+    }
+
+    function schedulePrefetch(link) {
+        if (!link || link.target || link.hasAttribute('download') || link.closest('[data-bs-toggle]') ||
+            link.classList.contains('confirm-logout') || link.href.endsWith('#')) return;
+        const destination = new URL(link.href, window.location.href);
+        if (!canNavigateTo(destination)) return;
+        if (destination.href === window.location.href) return;
+        if (getPrefetched(destination.href)) return;
+
+        clearTimeout(prefetchTimer);
+        prefetchTimer = setTimeout(() => {
+            if (getPrefetched(destination.href)) return;
+            fetch(destination.href, {
+                method: 'GET',
+                headers: { 'X-App-Navigation': 'true', 'X-App-Prefetch': 'true' },
+                credentials: 'same-origin',
+            }).then(async (res) => {
+                if (!res.ok) return;
+                const ct = res.headers.get('content-type') || '';
+                if (!ct.includes('text/html') || res.headers.get('content-disposition')?.includes('attachment')) return;
+                const html = await res.text();
+                if (prefetchCache.size >= PREFETCH_MAX_ITEMS) {
+                    const oldestKey = prefetchCache.keys().next().value;
+                    if (oldestKey) prefetchCache.delete(oldestKey);
+                }
+                prefetchCache.set(destination.href, { html, finalUrl: res.url || destination.href, ts: Date.now() });
+            }).catch(() => {});
+        }, 90);
+    }
+
     const listFilters = '#userTabsContent [id^="filter-"], form[data-preserve-list-filters] :is(input, select)[name]';
 
     function tableKey(element, index) {
@@ -451,6 +500,9 @@ window.AppAjaxNavigation = (() => {
         if (options.method === 'POST' && listState) {
             headers['X-App-List-Location'] = window.location.pathname + window.location.search;
         }
+        if ((options.method || 'GET').toUpperCase() !== 'GET') {
+            clearPrefetchCache();
+        }
         const fetchOptions = {
             method: options.method || 'GET',
             headers,
@@ -462,7 +514,20 @@ window.AppAjaxNavigation = (() => {
         setNavigationPending(true);
         let renderingResponse = false;
         try {
-            const response = await fetch(destination.href, fetchOptions);
+            let response = null;
+            const cached = fetchOptions.method === 'GET' && !options.bypassPrefetch
+                ? getPrefetched(destination.href)
+                : null;
+            if (cached) {
+                prefetchCache.delete(destination.href);
+                response = new Response(cached.html, {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+                });
+                Object.defineProperty(response, 'url', { value: cached.finalUrl });
+            } else {
+                response = await fetch(destination.href, fetchOptions);
+            }
             if (requestController !== activeRequest) return;
             if (response.headers.get('content-disposition')?.includes('attachment')) {
                 window.location.assign(response.url || destination.href);
@@ -507,6 +572,11 @@ window.AppAjaxNavigation = (() => {
             }
         }
     }
+
+    document.addEventListener('pointerover', (event) => {
+        const link = event.target?.closest?.('.sidebar a[href], .mobile-bottom-nav a[href], .navbar a[href]');
+        if (link) schedulePrefetch(link);
+    }, { passive: true });
 
     document.addEventListener('click', (event) => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

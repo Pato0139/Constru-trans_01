@@ -6,8 +6,9 @@ WHITENOISE_USE_FINDERS = True
 # Detecta archivos estáticos agregados durante una sesión de desarrollo.
 WHITENOISE_AUTOREFRESH = True
 SERVIR_MEDIA_LOCAL = True
-# SQLite se usa como entorno de pruebas y no se replica automáticamente con Neon.
-AISLAR_BD_LOCAL = True
+# Mantener espejo local SQLite sincronizado con Neon (celador + señales) para lectura rápida en modo remoto.
+AISLAR_BD_LOCAL = os.getenv("AISLAR_BD_LOCAL", "0").lower() in {"1", "true", "yes"}
+LECTURA_RAPIDA_ESPEJO_LOCAL = os.getenv("LECTURA_RAPIDA_ESPEJO_LOCAL", "1").lower() in {"1", "true", "yes"}
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 

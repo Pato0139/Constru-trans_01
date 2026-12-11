@@ -23,9 +23,19 @@ def get_db_preference() -> str:
     return getattr(_local, "preference", PREF_AUTO)
 
 
+def set_es_peticion_lectura(es_lectura: bool) -> None:
+    _local.es_lectura = bool(es_lectura)
+
+
+def es_peticion_lectura() -> bool:
+    return bool(getattr(_local, "es_lectura", False))
+
+
 def clear_db_preference() -> None:
     if hasattr(_local, "preference"):
         del _local.preference
+    if hasattr(_local, "es_lectura"):
+        del _local.es_lectura
 
 
 def debe_usar_bd_remota() -> bool:

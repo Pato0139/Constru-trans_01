@@ -1,6 +1,11 @@
 import sys
 
-from config.db_preference import PREF_LOCAL, PREF_REMOTA, get_db_preference
+from config.db_preference import (
+    PREF_LOCAL,
+    PREF_REMOTA,
+    es_peticion_lectura,
+    get_db_preference,
+)
 from config.utils import conexion_remota_disponible
 
 # Apps de Django que SIEMPRE deben vivir en la BD default (local)
@@ -32,12 +37,49 @@ class EnrutadorInventario:
             return "remota"
         return "local"
 
+    def _puede_leer_desde_espejo_local(self, model) -> bool:
+        """
+        En modo Remoto (Neon), permite que las peticiones de navegación (GET/HEAD)
+        lean desde la réplica local SQLite mantenida al día por las señales y el Celador,
+        evitando latencia de red hacia Neon sin perder consistencia en escrituras (POST).
+        """
+        from django.conf import settings
+        from django.db import connections
+
+        if not getattr(settings, "LECTURA_RAPIDA_ESPEJO_LOCAL", True):
+            return False
+        if getattr(settings, "AISLAR_BD_LOCAL", False):
+            return False
+        if "local" not in settings.DATABASES:
+            return False
+        if not es_peticion_lectura():
+            return False
+
+        from config.sync_local import MODELOS_SINCRONIZABLES, esta_sincronizando
+
+        if esta_sincronizando():
+            return False
+        if model._meta.label not in MODELOS_SINCRONIZABLES:
+            return False
+        try:
+            if "remota" in connections and connections["remota"].in_atomic_block:
+                return False
+        except Exception:
+            pass
+        return True
+
     def db_for_read(self, model, **hints):
         if model._meta.label in _MODELOS_COMPARTIDOS:
-            return self._elegir_bd()
+            bd = self._elegir_bd()
+            if bd == "remota" and self._puede_leer_desde_espejo_local(model):
+                return "local"
+            return bd
         if model._meta.app_label in _APPS_LOCALES:
             return "default"
-        return self._elegir_bd()
+        bd = self._elegir_bd()
+        if bd == "remota" and self._puede_leer_desde_espejo_local(model):
+            return "local"
+        return bd
 
     def db_for_write(self, model, **hints):
         if model._meta.label in _MODELOS_COMPARTIDOS:

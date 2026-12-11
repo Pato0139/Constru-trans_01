@@ -95,7 +95,7 @@
                         <th class="p-4 text-muted small fw-bold">Acciones</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="usuarios-general-tbody">
                     {% for u in usuarios_todos %}
                     <tr class="usuario-table-row">
                         <td class="p-4">
@@ -158,6 +158,7 @@
                 </tbody>
             </table>
         </div>
+        {% include "partials/ajax_pagination.html" with page_obj=usuarios_todos tbody_id="usuarios-general-tbody" page_param="page_general" %}
     </div>
 
     <!-- Clientes -->
@@ -201,7 +202,7 @@
                         <th class="p-4 text-muted small fw-bold">Acciones</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="usuarios-clientes-tbody">
                     {% for cliente in clientes %}
                     <tr class="usuario-table-row">
                         <td class="p-4">
@@ -252,6 +253,7 @@
                 </tbody>
             </table>
         </div>
+        {% include "partials/ajax_pagination.html" with page_obj=clientes tbody_id="usuarios-clientes-tbody" page_param="page_clientes" %}
     </div>
 
     <!-- Conductores -->
@@ -295,7 +297,7 @@
                         <th class="p-4 text-muted small fw-bold">Acciones</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="usuarios-conductores-tbody">
                     {% for conductor in conductores %}
                     <tr class="usuario-table-row">
                         <td class="p-4">
@@ -346,6 +348,7 @@
                 </tbody>
             </table>
         </div>
+        {% include "partials/ajax_pagination.html" with page_obj=conductores tbody_id="usuarios-conductores-tbody" page_param="page_conductores" %}
     </div>
 
     <!-- Administradores -->
@@ -389,7 +392,7 @@
                         <th class="p-4 text-muted small fw-bold">Acciones</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="usuarios-admins-tbody">
                     {% for admin in admins %}
                     <tr class="usuario-table-row">
                         <td class="p-4">
@@ -457,6 +460,7 @@
                 </tbody>
             </table>
         </div>
+        {% include "partials/ajax_pagination.html" with page_obj=admins tbody_id="usuarios-admins-tbody" page_param="page_admins" %}
     </div>
 </div>
 

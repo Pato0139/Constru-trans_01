@@ -12,6 +12,7 @@ from config.db_preference import (
     PREF_REMOTA,
     clear_db_preference,
     set_db_preference,
+    set_es_peticion_lectura,
 )
 from config.security import (
     BloqueoIP,
@@ -459,6 +460,7 @@ class DatabasePreferenceMiddleware:
             pref = PREF_REMOTA
 
         set_db_preference(pref)
+        set_es_peticion_lectura(request.method in ("GET", "HEAD"))
         try:
             response = self.get_response(request)
             if pref == PREF_REMOTA and preferencia_solicitada == PREF_LOCAL:

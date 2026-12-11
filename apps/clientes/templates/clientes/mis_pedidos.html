@@ -41,32 +41,39 @@
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm p-3 mb-4 filter-bar-card" data-aos="fade-down">
-        <form method="GET" class="standard-filter-form row g-2 align-items-center" id="filtros-mis-pedidos"
+    <div class="card border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
+        <form method="GET" class="w-100 standard-filter-form" id="filtros-mis-pedidos"
+            data-ajax-filter-form="true" data-tbody-id="mis-pedidos-tbody"
             data-disable-quick-filters="true">
-            <div class="col-12 col-lg-auto d-flex align-items-center">
-                <span class="text-accent small fw-bold text-nowrap"><i class="bi bi-funnel-fill text-gold me-1"></i> FILTROS:</span>
-            </div>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <input type="text" name="q"
-                    class="form-control form-control-sm bg-surface text-white" placeholder="Buscar por código..." value="{{ q }}" autocomplete="off">
-            </div>
-            <div class="col-12 col-sm-6 col-lg-4">
-                <input type="text" name="destino"
-                    class="form-control form-control-sm bg-surface text-white" placeholder="Destino de entrega..." value="{{ destino }}" autocomplete="off">
-            </div>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <select name="estado" class="form-select form-select-sm bg-surface text-white">
-                    <option value="">Todos los estados</option>
-                    <option value="pendiente" {% if estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
-                    <option value="pendiente_correccion_pago" {% if estado == 'pendiente_correccion_pago' %}selected{% endif %}>Pendiente de corrección de pago</option>
-                    <option value="autorizado_despacho" {% if estado == 'autorizado_despacho' or estado == 'vehiculo_asignado' %}selected{% endif %}>Autorizado para despacho</option>
-                    <option value="en_ruta" {% if estado == 'en_ruta' %}selected{% endif %}>En ruta</option>
-                </select>
-            </div>
-            <div class="col-12 col-sm-6 col-lg-auto ms-auto d-flex gap-2 justify-content-end">
-                <button type="submit" class="btn btn-sm btn-primary">Aplicar filtros</button>
-                <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar filtros">Limpiar filtros</a>
+            <div class="standard-filter-layout">
+                <div class="standard-filter-label">
+                    <span class="text-accent small fw-bold text-nowrap"><i class="bi bi-funnel-fill text-gold me-1"></i> FILTROS:</span>
+                </div>
+                <div class="standard-filter-field" style="flex: 0.9 1 0; min-width: 0;">
+                    <input type="text" name="q" data-filter-rule="placa_id"
+                        class="form-control form-control-sm bg-surface text-white filter-input" placeholder="ID Pedido (#CT-...)" value="{{ q }}" autocomplete="off">
+                </div>
+                <div class="standard-filter-field" style="flex: 1.3 1 0; min-width: 0;">
+                    <input type="text" name="destino"
+                        class="form-control form-control-sm bg-surface text-white filter-input" placeholder="Destino de entrega..." value="{{ destino }}" autocomplete="off">
+                </div>
+                <div class="standard-filter-field" style="flex: 0.95 1 0; min-width: 0;">
+                    <input type="date" name="fecha"
+                        class="form-control form-control-sm bg-surface text-white filter-input" value="{{ fecha|default:'' }}" title="Fecha del pedido">
+                </div>
+                <div class="standard-filter-field" style="flex: 1 1 0; min-width: 0;">
+                    <select name="estado" class="form-select form-select-sm bg-surface text-white filter-select">
+                        <option value="">Estado (Todos)</option>
+                        <option value="pendiente" {% if estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
+                        <option value="pendiente_correccion_pago" {% if estado == 'pendiente_correccion_pago' %}selected{% endif %}>Pendiente de corrección de pago</option>
+                        <option value="autorizado_despacho" {% if estado == 'autorizado_despacho' or estado == 'vehiculo_asignado' %}selected{% endif %}>Autorizado para despacho</option>
+                        <option value="en_ruta" {% if estado == 'en_ruta' %}selected{% endif %}>En ruta</option>
+                    </select>
+                </div>
+                <div class="standard-filter-actions">
+                    <button type="submit" class="btn btn-sm btn-primary">Aplicar filtros</button>
+                    <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar filtros">Limpiar filtros</a>
+                </div>
             </div>
         </form>
     </div>
@@ -88,6 +95,7 @@
             </tbody>
         </table>
     </div>
+    {% include "partials/ajax_pagination.html" with page_obj=pedidos tbody_id="mis-pedidos-tbody" %}
 </div>
 
 {% endblock %}
