@@ -184,6 +184,10 @@ document.addEventListener('click', (event) => {
 
     document.addEventListener('DOMContentLoaded', () => {
         pollNotifications();
-        setInterval(pollNotifications, 12000);
+        setInterval(() => {
+            if (!document.hidden) {
+                pollNotifications();
+            }
+        }, 30000);
     });
 })();

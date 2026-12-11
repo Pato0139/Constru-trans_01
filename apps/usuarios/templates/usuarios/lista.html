@@ -102,7 +102,7 @@
                             <div class="d-flex align-items-center">
                                 <div class="avatar-sm me-3 rounded-circle d-flex align-items-center justify-content-center usuario-avatar shadow-sm flex-shrink-0 overflow-hidden" style="background-color: {{ u.color_avatar }}; width: 40px; height: 40px; min-width: 40px;">
                                     {% if u.avatar_url %}
-                                        <img src="{{ u.avatar_url }}" alt="{{ u.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover">
+                                        <img src="{{ u.avatar_url }}" alt="{{ u.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover" loading="lazy" decoding="async">
                                     {% else %}
                                         <span class="fw-bold text-white">{{ u.iniciales }}</span>
                                     {% endif %}
@@ -208,7 +208,7 @@
                             <div class="d-flex align-items-center">
                                 <div class="avatar-sm me-3 rounded-circle d-flex align-items-center justify-content-center usuario-avatar shadow-sm flex-shrink-0 overflow-hidden" style="background-color: {{ cliente.color_avatar }}; width: 40px; height: 40px; min-width: 40px;">
                                     {% if cliente.avatar_url %}
-                                        <img src="{{ cliente.avatar_url }}" alt="{{ cliente.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover">
+                                        <img src="{{ cliente.avatar_url }}" alt="{{ cliente.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover" loading="lazy" decoding="async">
                                     {% else %}
                                         <span class="fw-bold text-white">{{ cliente.iniciales }}</span>
                                     {% endif %}
@@ -302,7 +302,7 @@
                             <div class="d-flex align-items-center">
                                 <div class="avatar-sm me-3 rounded-circle d-flex align-items-center justify-content-center usuario-avatar shadow-sm flex-shrink-0 overflow-hidden" style="background-color: {{ conductor.color_avatar }}; width: 40px; height: 40px; min-width: 40px;">
                                     {% if conductor.avatar_url %}
-                                        <img src="{{ conductor.avatar_url }}" alt="{{ conductor.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover">
+                                        <img src="{{ conductor.avatar_url }}" alt="{{ conductor.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover" loading="lazy" decoding="async">
                                     {% else %}
                                         <span class="fw-bold text-white">{{ conductor.iniciales }}</span>
                                     {% endif %}
@@ -396,7 +396,7 @@
                             <div class="d-flex align-items-center">
                                 <div class="avatar-sm me-3 rounded-circle d-flex align-items-center justify-content-center usuario-avatar shadow-sm flex-shrink-0 overflow-hidden" style="background-color: {{ admin.color_avatar }}; width: 40px; height: 40px; min-width: 40px;">
                                     {% if admin.avatar_url %}
-                                        <img src="{{ admin.avatar_url }}" alt="{{ admin.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover">
+                                        <img src="{{ admin.avatar_url }}" alt="{{ admin.nombre_mostrar }}" class="rounded-circle w-100 h-100 object-fit-cover" loading="lazy" decoding="async">
                                     {% else %}
                                         <span class="fw-bold text-white">{{ admin.iniciales }}</span>
                                     {% endif %}

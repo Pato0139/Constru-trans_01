@@ -753,6 +753,23 @@ def descargar_backup_db(request):
     from apps.auditoria.models import Historial
     from apps.usuarios.management.commands.backup_db import generar_backup, generar_zip_neon
 
+    # Sincronizar bidireccionalmente (local <-> Neon) cuando corresponde antes de empaquetar
+    if (
+        not getattr(settings, "OFFLINE_MODE", False)
+        and not getattr(settings, "AISLAR_BD_LOCAL", False)
+        and "remota" in settings.DATABASES
+    ):
+        try:
+            from config.sync_local import (
+                sincronizar_cambios_remota_a_local,
+                sincronizar_pendientes_local_a_remota,
+            )
+
+            sincronizar_pendientes_local_a_remota()
+            sincronizar_cambios_remota_a_local()
+        except Exception:  # noqa: BLE001 - si no hay red, se respalda igualmente
+            logger.debug("Descarga de backup continuó sin sincronización previa con Neon.")
+
     marca = timezone.localtime().strftime("%Y%m%d_%H%M%S")
     if getattr(settings, "NEON_PRIMARY", False):
         try:

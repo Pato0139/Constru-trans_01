@@ -24,6 +24,24 @@ logger = logging.getLogger(__name__)
 _sync_state = threading.local()
 _celador_lock = threading.Lock()
 _celador_started = False
+_ultimo_backup_celador = 0.0
+_COOLDOWN_BACKUP_CELADOR = 300  # segundos mínimos entre backups automáticos por cambios
+
+
+def _actualizar_backup_silencioso():
+    """Actualiza el backup organizado (SQLite + JSON por app) en segundo plano sin imprimir en consola."""
+    global _ultimo_backup_celador
+    ahora = time.monotonic()
+    if ahora - _ultimo_backup_celador < _COOLDOWN_BACKUP_CELADOR:
+        return
+    _ultimo_backup_celador = ahora
+    try:
+        from apps.usuarios.management.commands.backup_db import generar_backup
+
+        creados = generar_backup(destino="backups", fmt="json", log=lambda _msg: None)
+        logger.debug("[Celador] Backup actualizado silenciosamente en segundo plano (%s archivos).", len(creados))
+    except Exception as exc:
+        logger.debug("[Celador] Error actualizando backup en segundo plano: %s", exc)
 
 # Orden topológico respetando llaves foráneas (padres primero, hijos después)
 MODELOS_SINCRONIZABLES = (
@@ -537,8 +555,10 @@ def iniciar_celador_automatico() -> bool:
         time.sleep(5)
         while True:
             try:
+                hubo_cambios = False
                 sub = sincronizar_pendientes_local_a_remota()
                 if sub.get("registros_subidos", 0) > 0:
+                    hubo_cambios = True
                     logger.info(
                         "[Celador] Subidos %s registros pendientes de local a Neon (%s tablas).",
                         sub["registros_subidos"],
@@ -546,11 +566,14 @@ def iniciar_celador_automatico() -> bool:
                     )
                 res = sincronizar_cambios_remota_a_local()
                 if res.get("registros_descargados", 0) > 0:
+                    hubo_cambios = True
                     logger.info(
                         "[Celador] Descargados %s registros nuevos/actualizados de Neon a local (%s tablas).",
                         res["registros_descargados"],
                         res["tablas_actualizadas"],
                     )
+                if hubo_cambios:
+                    _actualizar_backup_silencioso()
             except Exception as exc:
                 logger.debug("[Celador] Error en ciclo automático: %s", exc)
             finally:

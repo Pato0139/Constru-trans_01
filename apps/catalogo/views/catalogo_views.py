@@ -48,11 +48,11 @@ def tipos_material_lista(request):
     tipos = tipos.order_by("codigo_catalogo")
 
     filter_fields = [
-        {"type": "text", "name": "codigo", "label": "Código", "placeholder": "Código", "value": codigo, "size": "3"},
+        {"type": "text", "name": "codigo", "label": "ID", "placeholder": "ID de categoría", "value": codigo, "size": "3"},
         {
             "type": "text",
             "name": "nombre",
-            "label": "Nombre",
+            "label": "Nombre de la categoría",
             "placeholder": "Nombre de la categoría",
             "value": nombre,
             "size": "3",
@@ -60,8 +60,8 @@ def tipos_material_lista(request):
         {
             "type": "text",
             "name": "materiales_asociados",
-            "label": "Materiales",
-            "placeholder": "Cantidad de materiales",
+            "label": "Productos",
+            "placeholder": "Cantidad de productos",
             "value": materiales_asociados,
             "size": "2",
         },
@@ -86,7 +86,7 @@ def tipos_material_lista(request):
         "nombre": nombre,
         "materiales_asociados": materiales_asociados,
         "filter_fields": filter_fields,
-        "has_filters": any([codigo, nombre, materiales_asociados, query]),
+        "has_filters": any([codigo, nombre, materiales_asociados, estado, query]),
     }
 
     if request.headers.get("x-requested-with") == "XMLHttpRequest":

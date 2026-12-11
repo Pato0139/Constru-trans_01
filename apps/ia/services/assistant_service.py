@@ -3,6 +3,8 @@ import random
 import re
 import time
 
+from django.utils import timezone
+
 from apps.ia.models import AIPromptTemplate, ConversationMessage, UserFeedback
 
 from .context_service import obtener_contexto_datos
@@ -17,6 +19,213 @@ from .time_service import responder_hora
 from .web_search_service import buscar_web_si_aplica
 
 logger = logging.getLogger(__name__)
+
+
+def _primer_nombre_usuario(usuario) -> str:
+    """Devuelve únicamente el primer nombre del usuario autenticado."""
+    if not usuario or not getattr(usuario, "is_authenticated", False):
+        return ""
+    if hasattr(usuario, "primer_nombre"):
+        return (usuario.primer_nombre or "").strip()
+    base = (
+        getattr(usuario, "nombres", "")
+        or getattr(usuario, "first_name", "")
+        or getattr(usuario, "username", "")
+        or ""
+    ).strip()
+    return base.split()[0] if base else ""
+
+
+def _obtener_perfil_auditoria(usuario, dias: int = 7) -> dict:
+    """Obtiene el perfil de auditoría administrativa del usuario."""
+    try:
+        from apps.auditoria.utils import obtener_perfil_auditoria_usuario
+
+        return obtener_perfil_auditoria_usuario(usuario, dias_reciente=dias)
+    except Exception:
+        fecha_registro = getattr(usuario, "date_joined", None) if usuario else None
+        es_reciente = False
+        if fecha_registro:
+            try:
+                es_reciente = (timezone.now() - fecha_registro).total_seconds() <= dias * 86400
+            except Exception:
+                es_reciente = False
+        return {
+            "fecha_creacion": fecha_registro,
+            "dias_antiguedad": None,
+            "origen_fecha": "usuario" if fecha_registro else "desconocido",
+            "es_cuenta_reciente": es_reciente,
+            "total_acciones": 0,
+            "total_logins": 0,
+            "ultima_actividad": None,
+        }
+
+
+_SALUDO_PURO_RE = re.compile(
+    r"^\s*¡?\s*("
+    r"hola+|holi+s?|hey+|hi+|hello|"
+    r"buenas?(\s+(tardes|noches|dias|días))?|"
+    r"buenos\s+(dias|días)|buen\s+(dia|día)|"
+    r"saludos|qu[eé]\s+tal|c[oó]mo\s+est[aá]s?"
+    r")(\s+(asistente|bot|ia|constru[\s-]*trans|amigo))?\s*[!?.]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def _es_saludo_puro(mensaje: str) -> bool:
+    """Devuelve True únicamente si el mensaje es un saludo corto sin otra consulta."""
+    return bool(_SALUDO_PURO_RE.match((mensaje or "").strip()))
+
+
+def _responder_saludo_puro(mensaje: str, usuario, perfil_auditoria: dict):
+    """Responde saludos puros de forma breve, con primer nombre y validación de cuenta nueva."""
+    if not _es_saludo_puro(mensaje):
+        return None
+    primer_nombre = _primer_nombre_usuario(usuario)
+    saludo = f"¡Hola {primer_nombre}!" if primer_nombre else "¡Hola!"
+    if perfil_auditoria.get("es_cuenta_reciente"):
+        return (
+            f"{saludo} Veo que tu cuenta es nueva. ¿Qué te gustaría aprender primero para manejar Constru-Trans? "
+            "(por ejemplo: guía rápida, pedidos o materiales)"
+        )
+    return f"{saludo} ¿En qué te ayudo hoy?"
+
+
+def _contiene_palabra_completa(texto: str, palabras) -> bool:
+    """Comprueba coincidencias por palabra/frase completa evitando falsos positivos (ej. 'ahora' vs 'hora')."""
+    if not texto:
+        return False
+    return any(re.search(rf"\b{re.escape(p)}\b", texto) for p in palabras)
+
+
+def _es_cuenta_recien_creada(usuario, dias: int = 7) -> bool:
+    """Determina desde Auditoría (Historial) si la cuenta del usuario es reciente."""
+    if not usuario or not getattr(usuario, "is_authenticated", False):
+        return False
+    return bool(_obtener_perfil_auditoria(usuario, dias=dias).get("es_cuenta_reciente", False))
+
+
+def _responder_guia_o_cuenta(mensaje: str, usuario, perfil_auditoria: dict):
+    """
+    Responde de forma corta y útil sobre:
+    - Antigüedad/creación y actividad de la cuenta (leyendo Auditoría)
+    - Guías rápidas de inicio adaptadas al rol (admin, cliente, conductor)
+    - Pasos concretos para tareas frecuentes del sistema
+    """
+    if not usuario or not getattr(usuario, "is_authenticated", False):
+        return None
+
+    m = normalizar_texto(mensaje)
+    primer_nombre = _primer_nombre_usuario(usuario)
+    rol = (getattr(usuario, "rol", "") or "").lower()
+
+    # 1. Consultas sobre creación/antigüedad/actividad de la cuenta en Auditoría
+    if any(
+        k in m
+        for k in [
+            "cuando se creo mi cuenta",
+            "cuando cree mi cuenta",
+            "mi cuenta es nueva",
+            "mi cuenta es reciente",
+            "antiguedad de mi cuenta",
+            "auditoria de mi cuenta",
+            "mi actividad",
+        ]
+    ):
+        fecha = perfil_auditoria.get("fecha_creacion")
+        dias = perfil_auditoria.get("dias_antiguedad")
+        origen = (
+            "Auditoría del sistema"
+            if perfil_auditoria.get("origen_fecha") == "auditoria"
+            else "registro de usuario"
+        )
+        acciones = perfil_auditoria.get("total_acciones", 0)
+        if fecha:
+            fecha_local = timezone.localtime(fecha) if timezone.is_aware(fecha) else fecha
+            fecha_txt = fecha_local.strftime("%d/%m/%Y %I:%M %p")
+            estado_txt = "cuenta reciente" if perfil_auditoria.get("es_cuenta_reciente") else "cuenta con trayectoria"
+            dias_txt = f"hace {dias} día(s)" if dias is not None else "recientemente"
+            return (
+                f"{primer_nombre}, según {origen} tu cuenta se creó el {fecha_txt} ({dias_txt}; {estado_txt}). "
+                f"Registras {acciones} evento(s) en auditoría."
+            )
+        return f"{primer_nombre}, no encontré la fecha de creación en auditoría, pero registras {acciones} evento(s)."
+
+    # 2. Guías rápidas / capacidades / aprendizaje según rol
+    if any(
+        k in m
+        for k in [
+            "guia rapida",
+            "quiero aprender",
+            "como empiezo",
+            "como usar el sistema",
+            "como manejo el sistema",
+            "ensename",
+            "tutorial",
+            "que puedo hacer aqui",
+            "que puedes hacer",
+            "que sabes hacer",
+            "que haces",
+            "en que me ayudas",
+            "en que puedes ayudar",
+            "ayuda para empezar",
+        ]
+    ):
+        if rol == "cliente":
+            return (
+                f"Guía rápida para ti, {primer_nombre}:\n"
+                "1. Pedidos: entra a 'Mis Pedidos' → 'Nuevo pedido', elige materiales y marca tu dirección en el mapa.\n"
+                "2. Pagos: en 'Mis Pagos' sube tu comprobante para validación.\n"
+                "3. Seguimiento: revisa el estado de tus entregas en tiempo real.\n"
+                "¿Cuál paso quieres ver en detalle?"
+            )
+        if rol == "conductor":
+            return (
+                f"Guía rápida para ti, {primer_nombre}:\n"
+                "1. Entregas: abre 'Mis Entregas' para ver tus despachos y la ruta en mapa.\n"
+                "2. Evidencias: marca 'En camino' o 'Entregado' y adjunta foto si aplica.\n"
+                "3. Novedades: reporta cualquier imprevisto desde el detalle de la entrega.\n"
+                "¿Qué parte quieres aprender primero?"
+            )
+        return (
+            f"Guía rápida de administración, {primer_nombre}:\n"
+            "1. Catálogo: gestiona categorías, marcas y materiales con control de stock.\n"
+            "2. Ventas y Pagos: aprueba pedidos y valida comprobantes en 'Pagos'.\n"
+            "3. Logística: asigna conductores/vehículos y sigue entregas.\n"
+            "4. Respaldo y Auditoría: descarga backups y revisa actividad en tiempo real.\n"
+            "¿Qué módulo quieres que te explique?"
+        )
+
+    # 3. Pasos concretos para tareas comunes
+    if "como crear un pedido" in m or "como hago un pedido" in m:
+        return (
+            "Para crear un pedido:\n"
+            "1. Ve a 'Pedidos' → botón 'Nuevo Pedido'.\n"
+            "2. Selecciona los materiales y cantidades.\n"
+            "3. Elige la ubicación de entrega en el mapa y confirma."
+        )
+    if "como subir comprobante" in m or "como subir un comprobante" in m or "como pagar" in m:
+        return (
+            "Para registrar un comprobante de pago:\n"
+            "1. Entra a 'Pagos' (o 'Mis Pagos').\n"
+            "2. Abre el pago pendiente y adjunta la foto o PDF del comprobante.\n"
+            "3. El administrador lo validará y recibirás notificación."
+        )
+    if "como reportar una novedad" in m or "como reporto una novedad" in m:
+        return (
+            "Para reportar una novedad:\n"
+            "1. Abre 'Logística' → 'Entregas' (o 'Mis Entregas').\n"
+            "2. Selecciona la entrega afectada y pulsa 'Reportar novedad'.\n"
+            "3. Describe el incidente y guarda para notificar al equipo."
+        )
+    if "como descargar backup" in m or "como hacer backup" in m or "respaldo" in m and "como" in m:
+        return (
+            "Para descargar el respaldo actualizado:\n"
+            "1. En el panel de Administrador, abre la opción 'Backup BD'.\n"
+            "2. El sistema sincroniza local y nube antes de generar el ZIP y te lo descarga listo."
+        )
+
+    return None
 
 
 def expandir_mensaje_contextual(mensaje: str, historial: list) -> str:
@@ -845,11 +1054,12 @@ def verificar_pregunta_especifica(mensaje, usuario, historial, datos):
     # Obtener rol del usuario
     rol_usuario = getattr(usuario, "rol", None) if usuario and usuario.is_authenticated else None
 
-    # Construir saludo
+    # Construir saludo (solo primer nombre, coincidencia por palabra completa)
+    primer_nombre = _primer_nombre_usuario(usuario)
     saludo = ""
-    es_saludo = any(
-        palabra in mensaje_normalizado
-        for palabra in [
+    es_saludo = _contiene_palabra_completa(
+        mensaje_normalizado,
+        [
             "hola",
             "buenos dias",
             "buenas tardes",
@@ -860,12 +1070,10 @@ def verificar_pregunta_especifica(mensaje, usuario, historial, datos):
             "hey",
             "holi",
             "holis",
-        ]
+        ],
     )
     if es_primera_interaccion or es_saludo:
-        saludo = "¡Hola!"
-        if usuario and usuario.is_authenticated:
-            saludo = f"¡Hola {usuario.nombres}!"
+        saludo = f"¡Hola {primer_nombre}!" if primer_nombre else "¡Hola!"
 
     # 1. Preprocesar: separar "y" que está pegado a palabras (ej: "conductory" → "conductor y")
     # Primero, manejar el caso específico "conductory"
@@ -963,19 +1171,21 @@ def obtener_respuesta_inteligente(mensaje, usuario=None, historial=None, datos=N
             "holis",
         ]
     )
+    es_saludo = _es_saludo_puro(mensaje)
+
+    primer_nombre = _primer_nombre_usuario(usuario)
+    cuenta_nueva = _es_cuenta_recien_creada(usuario)
 
     saludo = ""
     if es_primera_interaccion or es_saludo:
-        saludo = "¡Hola!"
-        if usuario and usuario.is_authenticated:
-            saludo = f"¡Hola {usuario.nombres}!"
+        saludo = f"¡Hola {primer_nombre}!" if primer_nombre else "¡Hola!"
 
     if es_saludo:
-        respuestas_bienvenida = [
-            "Soy tu asistente virtual de Constru-Trans. ¿En qué puedo ayudarte hoy? Puedo darte información sobre inventario, pedidos, vehículos, facturas, compras y más!",
-            "¡Qué gusto tenerte aquí! Soy tu asistente de Constru-Trans. ¿Qué necesitas?",
-        ]
-        return f"{saludo} {random.choice(respuestas_bienvenida)}".strip()
+        if cuenta_nueva:
+            return (
+                f"{saludo} Veo que tu cuenta es nueva. ¿Qué te gustaría aprender primero para manejar el sistema?"
+            ).strip()
+        return f"{saludo} ¿En qué te ayudo hoy?".strip()
 
     if any(
         palabra in mensaje_lower
@@ -1032,12 +1242,55 @@ def preguntar_ia(mensaje, usuario=None, historial=None, session_id=None):
     mensaje = expandir_mensaje_contextual(mensaje, historial_db)
 
     datos = obtener_contexto_datos(usuario=usuario)
-    if usuario and usuario.is_authenticated:
-        nombre_usuario = f"{usuario.nombres} {usuario.apellidos}".strip()
-    else:
-        nombre_usuario = ""
+    nombre_usuario = _primer_nombre_usuario(usuario)
+    perfil_auditoria = _obtener_perfil_auditoria(usuario)
+    if isinstance(datos, dict):
+        datos["cuenta_nueva"] = perfil_auditoria.get("es_cuenta_reciente", False)
+        datos["cuenta_dias_antiguedad"] = perfil_auditoria.get("dias_antiguedad")
+        datos["cuenta_origen_auditoria"] = perfil_auditoria.get("origen_fecha")
+        datos["cuenta_total_acciones"] = perfil_auditoria.get("total_acciones", 0)
 
     try:
+        # 1. Saludo puro (corto, primer nombre y detección de cuenta nueva por Auditoría)
+        respuesta_saludo = _responder_saludo_puro(mensaje, usuario, perfil_auditoria)
+        if respuesta_saludo:
+            bot_message = add_message_to_conversation(
+                conversation,
+                "assistant",
+                respuesta_saludo,
+                prompt_used="Greeting-Audit",
+                model_used="Rule-Based",
+                response_time=time.time() - start_time,
+            )
+            return respuesta_saludo, bot_message.id if bot_message else None
+
+        # 2. Guías prácticas por rol y estado/antigüedad de cuenta desde Auditoría
+        respuesta_guia = _responder_guia_o_cuenta(mensaje, usuario, perfil_auditoria)
+        if respuesta_guia:
+            bot_message = add_message_to_conversation(
+                conversation,
+                "assistant",
+                respuesta_guia,
+                prompt_used="Onboarding-Audit-Guide",
+                model_used="Rule-Based",
+                response_time=time.time() - start_time,
+            )
+            return respuesta_guia, bot_message.id if bot_message else None
+
+        # 3. Hora y fecha actual (solo con coincidencia exacta de palabra, nunca "ahora")
+        respuesta_hora = responder_hora(mensaje)
+        if respuesta_hora:
+            bot_message = add_message_to_conversation(
+                conversation,
+                "assistant",
+                respuesta_hora,
+                prompt_used="Time-Service",
+                model_used="Rule-Based",
+                response_time=time.time() - start_time,
+            )
+            return respuesta_hora, bot_message.id if bot_message else None
+
+        # 4. Base de conocimiento aprendida
         kb_entry = check_knowledge_base(mensaje)
         if kb_entry:
             respuesta = kb_entry.best_response
@@ -1050,19 +1303,6 @@ def preguntar_ia(mensaje, usuario=None, historial=None, session_id=None):
                 response_time=time.time() - start_time,
             )
             return respuesta, bot_message.id if bot_message else None
-
-        # Primero probar time_service
-        respuesta_hora = responder_hora(mensaje)
-        if respuesta_hora:
-            bot_message = add_message_to_conversation(
-                conversation,
-                "assistant",
-                respuesta_hora,
-                prompt_used="Time-Service",
-                model_used="Rule-Based",
-                response_time=time.time() - start_time,
-            )
-            return respuesta_hora, bot_message.id if bot_message else None
 
         respuesta_orm = consultar_datos(mensaje, usuario)
         if respuesta_orm:

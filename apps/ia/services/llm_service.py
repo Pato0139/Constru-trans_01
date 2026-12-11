@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,9 @@ Puedes responder dos tipos de preguntas:
 2. Preguntas generales, triviales, educativas, conversacionales o cotidianas, aunque no tengan que ver con el sistema.
 
 Reglas:
-- Responde siempre en español.
+- Responde siempre en español, de forma corta, clara y directa (evita párrafos largos innecesarios).
+- Usa siempre solo el primer nombre del usuario (nunca el nombre completo con apellidos).
+- Si `cuenta_nueva` es True y el usuario saluda o pide orientación, dale una bienvenida breve y pregúntale qué quiere aprender primero para manejar el sistema.
 - Si la pregunta usa datos del sistema, utiliza el contexto disponible.
 - Si la pregunta NO usa datos del sistema, responde como un asistente general útil y natural.
 - Para historia, política, fechas, personas o eventos concretos, no completes los datos por intuición: si no tienes una fuente o contexto verificable, dilo claramente.
@@ -82,8 +85,12 @@ Datos actuales del sistema:
 """.strip()
 
 
+def _contiene_palabra(texto, palabras):
+    return any(re.search(rf"\b{re.escape(p)}\b", texto) for p in palabras)
+
+
 def responder_fallback(mensaje, contexto, nombre_usuario):
-    mensaje_lower = mensaje.lower().strip()
+    mensaje_lower = (mensaje or "").lower().strip()
 
     # Primero intentar conocimiento funcional completo del proyecto Constru-Trans
     try:
@@ -95,13 +102,14 @@ def responder_fallback(mensaje, contexto, nombre_usuario):
     except Exception:
         logger.debug("Fallback project_knowledge_service no disponible", exc_info=True)
 
-    # Saludos (incluidos "hi", "hello", "hey", "como estas", etc.)
-    if any(
-        greet in mensaje_lower
-        for greet in [
+    # Saludos por palabra completa (evita falsos positivos como "hi" en "vehiculo" o "historia")
+    if len(mensaje_lower.split()) <= 5 and _contiene_palabra(
+        mensaje_lower,
+        [
             "hola",
             "buenas",
             "buenos dias",
+            "buenos días",
             "buenas tardes",
             "buenas noches",
             "saludos",
@@ -112,28 +120,31 @@ def responder_fallback(mensaje, contexto, nombre_usuario):
             "cómo estás",
             "que tal",
             "qué tal",
-        ]
+        ],
     ):
-        saludo = f"¡Hola {nombre_usuario or ''}! " if nombre_usuario else "¡Hola! "
-        return (
-            saludo
-            + "Soy el asistente virtual de Constru-Trans. Puedo ayudarte con datos en tiempo real de pedidos, entregas, pagos, inventario, vehículos, compras y guías de uso. ¿Qué deseas consultar hoy?"
-        )
+        primer_nombre = (nombre_usuario or "").strip().split()[0] if nombre_usuario else ""
+        saludo = f"¡Hola {primer_nombre}!" if primer_nombre else "¡Hola!"
+        if isinstance(contexto, dict) and contexto.get("cuenta_nueva"):
+            return (
+                f"{saludo} Veo que tu cuenta es nueva. ¿Qué te gustaría aprender primero para manejar Constru-Trans? "
+                "(por ejemplo: pedidos, materiales o entregas)"
+            )
+        return f"{saludo} ¿En qué te ayudo hoy?"
 
-    # Preguntas sobre usuarios (verificando palabras completas o patrones para evitar falsos positivos con saludos cortos)
-    if any(
-        word in mensaje_lower
-        for word in ["usuario", "conductor", "cliente", "admin", "rol"]
+    # Preguntas sobre usuarios (por palabra completa para evitar falsos positivos como "rol" en "control")
+    if _contiene_palabra(
+        mensaje_lower,
+        ["usuario", "usuarios", "conductor", "conductores", "cliente", "clientes", "admin", "administrador", "rol", "roles"],
     ):
         total = contexto.get("total_usuarios", 0)
         activos = contexto.get("usuarios_activos", 0)
         clientes = contexto.get("cliente_count", 0)
         conductores = contexto.get("conductor_count", 0)
         admins = contexto.get("admin_count", 0)
-        return f"Aquí tienes la información de los usuarios del sistema:\n- Total de usuarios registrados: {total}\n- Usuarios activos: {activos}\n- Clientes registrados: {clientes}\n- Conductores contratados: {conductores}\n- Administradores: {admins}."
+        return f"Usuarios del sistema: {total} totales ({activos} activos) — {clientes} clientes, {conductores} conductores y {admins} administradores."
 
     # Preguntas sobre pedidos
-    if any(word in mensaje_lower for word in ["pedido", "orden", "venta"]):
+    if _contiene_palabra(mensaje_lower, ["pedido", "pedidos", "orden", "ordenes", "órdenes", "venta", "ventas"]):
         totales = contexto.get("pedidos_totales", 0)
         pendientes = contexto.get("pedidos_pendientes", 0)
         en_camino = contexto.get("pedidos_en_camino", 0)
@@ -142,58 +153,52 @@ def responder_fallback(mensaje, contexto, nombre_usuario):
         total_ventas = contexto.get("total_ventas", 0)
         top = contexto.get("top_cliente")
 
-        resp = f"Resumen de Pedidos y Ventas:\n- Total de pedidos: {totales}\n- Pendientes de despacho: {pendientes}\n- Pedidos en ruta: {en_camino}\n- Pedidos entregados: {entregados}\n- Cancelados: {cancelados}\n- Facturación total por ventas: ${total_ventas:,.0f} COP."
+        resp = f"Pedidos: {totales} totales ({pendientes} pendientes, {en_camino} en ruta, {entregados} entregados, {cancelados} cancelados). Ventas: ${total_ventas:,.0f} COP."
         if top:
-            resp += f"\n- Cliente con más pedidos: {top.get('nombre')} ({top.get('num_pedidos')} órdenes)."
+            resp += f"\nCliente principal: {top.get('nombre')} ({top.get('num_pedidos')} pedidos)."
         return resp
 
     # Preguntas sobre inventario o materiales
-    if any(
-        word in mensaje_lower
-        for word in ["inventario", "material", "stock", "cemento", "arena", "ladrillo"]
+    if _contiene_palabra(
+        mensaje_lower,
+        ["inventario", "material", "materiales", "stock", "cemento", "arena", "ladrillo"],
     ):
         materiales = contexto.get("total_materiales", 0)
         stock_total = contexto.get("total_stock", 0)
         stock_bajo = contexto.get("stock_bajo", 0)
-        return f"Estado del Inventario de Materiales:\n- Tipos de materiales registrados: {materiales}\n- Stock total disponible: {stock_total} unidades\n- Materiales con stock crítico (bajo el mínimo): {stock_bajo}."
+        return f"Inventario: {materiales} materiales registrados, {stock_total} unidades totales y {stock_bajo} con stock bajo."
 
     # Preguntas sobre compras o proveedores
-    if any(word in mensaje_lower for word in ["compra", "proveedor", "adquisicion"]):
+    if _contiene_palabra(mensaje_lower, ["compra", "compras", "proveedor", "proveedores", "adquisicion", "adquisición"]):
         compras = contexto.get("compras_totales", 0)
         pendientes = contexto.get("compras_pendientes", 0)
         recibidas = contexto.get("compras_recibidas", 0)
         proveedores = contexto.get("proveedores_count", 0)
         total_compras = contexto.get("total_compras", 0)
-        return f"Resumen de Abastecimiento:\n- Proveedores aliados registrados: {proveedores}\n- Total de órdenes de compra a proveedores: {compras}\n- Compras pendientes: {pendientes}\n- Compras recibidas: {recibidas}\n- Inversión total en compras: ${total_compras:,.0f} COP."
+        return f"Compras y proveedores: {proveedores} proveedores, {compras} compras ({pendientes} pendientes, {recibidas} recibidas). Total: ${total_compras:,.0f} COP."
 
     # Preguntas sobre vehículos o entregas/transporte
-    if any(
-        word in mensaje_lower
-        for word in ["vehiculo", "transporte", "camion", "placa", "conductor", "ruta"]
+    if _contiene_palabra(
+        mensaje_lower,
+        ["vehiculo", "vehículo", "vehiculos", "vehículos", "transporte", "camion", "camión", "placa", "ruta", "rutas", "entrega", "entregas"],
     ):
         count = contexto.get("vehiculos_count", 0)
         disponibles = contexto.get("vehiculos_disponibles", 0)
         en_ruta = contexto.get("vehiculos_en_ruta", 0)
         asignados = contexto.get("total_conductores_con_vehiculo", 0)
-        return f"Estado de la Flota y Transporte:\n- Vehículos totales: {count}\n- Disponibles: {disponibles}\n- En Ruta realizando entregas: {en_ruta}\n- Conductores con vehículos asignados: {asignados}."
+        return f"Flota y entregas: {count} vehículos ({disponibles} disponibles, {en_ruta} en ruta) y {asignados} conductores asignados."
 
     # Ayuda o comandos
-    if any(
-        word in mensaje_lower for word in ["ayuda", "que haces", "ayudame", "opciones", "saber"]
-    ):
+    if _contiene_palabra(mensaje_lower, ["ayuda", "ayudame", "ayúdame", "opciones", "guia", "guía", "que haces", "qué haces"]):
         return (
-            "Puedo responder sobre **todo lo que existe en Constru-Trans** (datos en tiempo real y guías de uso):\n"
-            "1. **Usuarios, Roles y Mi Perfil** (avatares, edición, cambio de contraseña, CAPTCHA)\n"
-            "2. **Pedidos y Envíos** (estados, tarifa de envío, mínimos, detalle por código `#`)\n"
-            "3. **Pagos y Facturas** (Nequi, DaviPlata, Bancolombia, contraentrega, corrección de pago)\n"
-            "4. **Catálogo e Inventario** (materiales, marcas, unidades, stock crítico y movimientos)\n"
-            "5. **Logística y Flota** (vehículos, conductores, entregas activas y novedades)\n"
-            "6. **Compras, Proveedores, Reportes (PDF/Excel/XML) y Auditoría**\n"
-            "7. **Modo Híbrido (Neon/SQLite), Sincronización, Backups, Filtros AJAX y Accesibilidad**\n\n"
-            "Pregúntame directamente sobre cualquiera de estos temas."
+            "Puedo ayudarte con:\n"
+            "- Datos en tiempo real: pedidos, pagos, inventario, entregas y vehículos.\n"
+            "- Guías paso a paso: crear pedidos, subir comprobantes, reportar novedades o backups.\n"
+            "- Estado y auditoría de tu cuenta.\n"
+            "¿Qué necesitas consultar?"
         )
 
-    return "Puedo responder sobre cualquier módulo o dato de Constru-Trans: pedidos, pagos, facturas, inventario, catálogo, vehículos, entregas, novedades, compras, proveedores, usuarios, reportes, auditoría, modo híbrido, seguridad o tu perfil. ¿Qué deseas consultar?"
+    return "No entendí bien tu consulta. Prueba preguntarme por pedidos, materiales, entregas, pagos, guía rápida o la hora actual."
 
 
 def preguntar_llm(mensaje, contexto, nombre_usuario, historial, contexto_web=""):

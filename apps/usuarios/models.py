@@ -103,6 +103,22 @@ class Usuario(AbstractUser):
         default=0, help_text="0: sin bloqueo, 1: 5 minutos, 2: 24 horas"
     )
 
+    @property
+    def primer_nombre(self):
+        base = (self.nombres or self.first_name or self.username or "").strip()
+        return base.split()[0] if base else ""
+
+    @property
+    def es_cuenta_nueva(self):
+        try:
+            from apps.auditoria.utils import obtener_perfil_auditoria_usuario
+
+            return obtener_perfil_auditoria_usuario(self).get("es_cuenta_reciente", False)
+        except Exception:
+            if not self.date_joined:
+                return False
+            return (now() - self.date_joined).total_seconds() <= 7 * 86400
+
     class Meta:
         db_table = "usuario"
         constraints = [

@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import zipfile
 from contextlib import closing
-from io import TextIOWrapper
+from io import StringIO, TextIOWrapper
 from pathlib import Path
 
 from django.apps import apps
@@ -173,6 +173,7 @@ def _dump_json_por_app(alias, timestamp, destino, log):
 
         archivo = destino / f"{app_label}_{alias}_{timestamp}.json"
         try:
+            buffer = StringIO()
             call_command(
                 "dumpdata",
                 *modelos_app,
@@ -180,8 +181,10 @@ def _dump_json_por_app(alias, timestamp, destino, log):
                 indent=2,
                 use_base_manager=True,
                 exclude=MODELOS_EXCLUIDOS_JSON,
-                output=str(archivo),
+                verbosity=0,
+                stdout=buffer,
             )
+            archivo.write_text(buffer.getvalue(), encoding="utf-8")
             creados.append(archivo)
         except Exception as error:  # noqa: BLE001 - se reporta y continúa con el resto
             log(f"❌ Error en dumpdata ({app_label}): {error}")
@@ -276,8 +279,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        silencioso = options.get("verbosity", 1) == 0
         generar_backup(
             destino=options["destino"],
             fmt=options["format"],
-            log=self.stdout.write,
+            log=(lambda _msg: None) if silencioso else self.stdout.write,
         )

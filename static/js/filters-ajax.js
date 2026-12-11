@@ -545,6 +545,8 @@
     function formatAction(button, label, icon) {
         button.classList.add('btn', 'ct-filter-button');
         button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
+        button.setAttribute('data-tooltip', label);
         const glyph = document.createElement('i');
         glyph.className = 'bi ' + icon;
         glyph.setAttribute('aria-hidden', 'true');

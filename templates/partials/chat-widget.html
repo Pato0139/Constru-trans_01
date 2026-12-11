@@ -1,13 +1,25 @@
 {% load static %}
 
-<link rel="stylesheet" href="{% static 'css/ia/chat-widget.css' %}?v=1.1">
+<link rel="stylesheet" href="{% static 'css/ia/chat-widget.css' %}?v=1.5">
 
 <div class="chat-widget-container">
-  <button id="chat-widget-toggle" class="chat-widget-toggle" aria-label="Abrir asistente virtual" data-tooltip="Abrir asistente virtual" title="Abrir asistente virtual">
-    <i class="bi bi-chat-dots"></i>
+  <button type="button" id="chat-widget-toggle" class="chat-widget-toggle" aria-label="Abrir asistente virtual" aria-expanded="false" data-tooltip="Abrir asistente virtual" title="Abrir asistente virtual">
+    <svg class="chat-widget-hardhat-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- Engranaje sutil inferior derecho -->
+      <path d="M49.5 41.2l2.1 1.2-1.8 3.1-2.2-.9a8.5 8.5 0 0 1-2.3 1.8l-.2 2.4-3.6.5-.9-2.2a8.5 8.5 0 0 1-2.8-.2l-1.5 1.8-3.1-1.8.8-2.2c-.3-.2-.6-.5-.9-.8 3.8.3 7.6-.5 10.8-2.5 2.4-1.5 4.4-3.6 5.7-6.2.4 1.3.4 2.7.1 4.1l2.2.8-.7 1.1z" fill="rgba(255,255,255,0.58)"/>
+      <!-- Casco + burbuja de diálogo -->
+      <path d="M27.5 14.5c0-1.1.9-2 2-2h5c1.1 0 2 .9 2 2v4.8c2.6 1 4.8 2.8 6.4 5.1 1.4 2 2.2 4.3 2.5 6.8h1.8c1.3 0 2.3 1 2.3 2.3s-1 2.3-2.3 2.3h-1.6c-1.1 6.2-6.6 10.9-13.6 10.9-2.3 0-4.4-.5-6.3-1.4l-6.6 2.7c-.9.4-1.9-.4-1.6-1.4l1.9-5.8c-1.4-1.7-2.4-3.8-2.8-6.1h-1.4c-1.3 0-2.3-1-2.3-2.3s1-2.3 2.3-2.3h1.8c.3-2.5 1.1-4.8 2.5-6.8 1.6-2.3 3.8-4.1 6.4-5.1v-4.8z" fill="#ffffff"/>
+      <!-- Franjas superiores del casco -->
+      <rect x="29.8" y="14.2" width="4.4" height="8.6" rx="2.2" fill="#ffffff"/>
+      <path d="M24.2 19.2l1.2 5.4M39.8 19.2l-1.2 5.4" stroke="#f59e0b" stroke-width="2.1" stroke-linecap="round"/>
+      <!-- 3 puntos del chat -->
+      <circle cx="24.5" cy="35" r="2.7" fill="#d97706"/>
+      <circle cx="32" cy="35" r="2.7" fill="#d97706"/>
+      <circle cx="39.5" cy="35" r="2.7" fill="#d97706"/>
+    </svg>
   </button>
 
-  <div id="chat-widget-box" class="chat-widget-box">
+  <div id="chat-widget-box" class="chat-widget-box" data-user-role="{% if user.is_authenticated %}{{ user.rol|default:'admin'|lower }}{% else %}invitado{% endif %}" data-cuenta-nueva="{% if user.is_authenticated and user.es_cuenta_nueva %}true{% else %}false{% endif %}">
     <div class="chat-widget-header">
       <div class="chat-widget-header-content">
         <div class="chat-widget-avatar">
@@ -15,10 +27,12 @@
         </div>
         <div>
           <div class="chat-widget-title">Asistente Constru-Trans</div>
-          <div class="chat-widget-subtitle">¡Listo para ayudarte!</div>
+          <div class="chat-widget-subtitle">
+            <span class="ct-online-pill">IA &bull; En línea <span class="ct-online-dot" aria-hidden="true"></span></span>
+          </div>
         </div>
       </div>
-      <button id="chat-widget-close" class="chat-widget-close" aria-label="Cerrar asistente virtual" data-tooltip="Cerrar asistente virtual" title="Cerrar asistente virtual">
+      <button type="button" id="chat-widget-close" class="chat-widget-close" aria-label="Cerrar asistente virtual" data-tooltip="Cerrar asistente virtual" title="Cerrar asistente virtual">
         <i class="bi bi-x"></i>
       </button>
     </div>
@@ -28,23 +42,20 @@
             <div class="chat-message-avatar">
                 <img src="{% static 'img/Logo1.jpeg' %}?v=2" alt="Logo Constru-Trans" class="chat-message-logo" loading="lazy">
             </div>
-            <div class="chat-message-bubble">
-                {% if user.is_authenticated %}
-                    ¡Hola {{ user.nombres }}! ¿En qué puedo ayudarte hoy?
-                {% else %}
-                    ¡Hola! ¿En qué puedo ayudarte hoy?
-                {% endif %}
-            </div>
+            <div class="chat-message-bubble">{% if user.is_authenticated %}{% if user.es_cuenta_nueva %}¡Hola {{ user.primer_nombre }}! Bienvenido a Constru-Trans. ¿Qué te gustaría aprender primero para manejar el sistema?{% else %}¡Hola {{ user.primer_nombre }}! ¿En qué puedo ayudarte hoy?{% endif %}{% else %}¡Hola! ¿En qué puedo ayudarte hoy?{% endif %}</div>
         </div>
     </div>
     
-    <div class="chat-widget-input-container">
-      <input type="text" id="chat-widget-input" class="chat-widget-input" placeholder="Escribe tu mensaje...">
-      <button id="chat-widget-send" class="chat-widget-send" aria-label="Enviar mensaje" data-tooltip="Enviar mensaje" title="Enviar mensaje">
-        <i class="bi bi-send"></i>
-      </button>
+    <div class="chat-widget-input-container ct-assistant-footer">
+      <div id="ct-chat-suggestions" class="ct-suggestions-popover d-none" role="listbox" aria-label="Sugerencias rápidas"></div>
+      <div class="ct-input-pill">
+        <input type="text" id="chat-widget-input" class="chat-widget-input" placeholder="Escribe tu consulta..." autocomplete="off">
+        <button type="button" id="chat-widget-send" class="chat-widget-send ct-send-circle" aria-label="Enviar mensaje" data-tooltip="Enviar mensaje" title="Enviar mensaje">
+          <i class="bi bi-send"></i>
+        </button>
+      </div>
     </div>
   </div>
 </div>
 
-<script src="{% static 'js/ia/chat-widget.js' %}"></script>
+<script src="{% static 'js/ia/chat-widget.js' %}?v=1.5"></script>

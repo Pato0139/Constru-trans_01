@@ -117,7 +117,7 @@ def consultar_materiales(mensaje):
     )
     query = re.sub(r"[^\w\s]", "", query).strip()
     materiales = MaterialConstruccion.objects.filter(activo=True).select_related(
-        "unidad_medida", "marca", "stock"
+        "unidad_medida", "marca", "stock_info"
     )
     if 3 <= len(query) <= 60:
         filtrados = materiales.filter(Q(nombre__icontains=query) | Q(marca__nombre__icontains=query))
@@ -130,10 +130,14 @@ def consultar_materiales(mensaje):
     for material in materiales:
         stock_txt = ""
         try:
-            if getattr(material, "stock", None) is not None:
-                stock_txt = f" | Stock: {material.stock.cantidad_actual}"
+            stock_obj = getattr(material, "stock_info", None)
+            if stock_obj is not None:
+                stock_txt = f" | Stock: {stock_obj.cantidad_actual}"
+            elif getattr(material, "stock", None) is not None:
+                stock_txt = f" | Stock: {material.stock}"
         except ObjectDoesNotExist:
-            pass
+            if getattr(material, "stock", None) is not None:
+                stock_txt = f" | Stock: {material.stock}"
         marca_txt = f" [{material.marca.nombre}]" if material.marca_id else ""
         lineas.append(
             f"- {material.nombre}{marca_txt} ({material.unidad_medida}): ${_format_number(material.precio_referencia)}{stock_txt}"

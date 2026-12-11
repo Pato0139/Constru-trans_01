@@ -50,7 +50,8 @@ class Command(BaseCommand):
             encoding="utf-8", errors="replace"
         ).startswith("Copia parcial:")
         if marker.exists() and not copia_parcial:
-            self.stdout.write("La base local offline ya está preparada.")
+            if options.get("verbosity", 1) >= 2:
+                self.stdout.write("La base local offline ya está preparada.")
             return
 
         if "remota" not in settings.DATABASES or not conexion_remota_disponible():

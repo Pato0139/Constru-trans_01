@@ -57,16 +57,29 @@ def _ruta_marca():
     return _carpeta_backups() / ".ultimo_backup"
 
 
+def _etiqueta_modo_bd():
+    from config.db_preference import debe_usar_bd_remota
+
+    if debe_usar_bd_remota():
+        return "Remoto (Neon) + respaldo local SQLite"
+    return "Local (SQLite)"
+
+
 def ejecutar_si_corresponde():
     """Genera el respaldo del día si aún no se ha hecho. Devuelve True si lo hizo."""
+    modo = _etiqueta_modo_bd()
     hoy = timezone.localdate().isoformat()
     marca = _ruta_marca()
     if marca.exists() and marca.read_text(encoding="utf-8").strip() == hoy:
+        print(f"📦 Backup diario al día ({hoy}) | Modo BD: {modo}")
         return False
 
-    call_command("backup_db", destino="backups", format="both")
+    from apps.usuarios.management.commands.backup_db import generar_backup
+
+    creados = generar_backup(destino="backups", fmt="json", log=lambda _msg: None)
     marca.write_text(hoy, encoding="utf-8")
-    logger.info("Respaldo diario generado (%s).", hoy)
+    print(f"✅ Backup generado ({len(creados)} archivos en 'backups') | Modo BD: {modo}")
+    logger.info("Respaldo diario generado (%s) en modo %s.", hoy, modo)
     return True
 
 

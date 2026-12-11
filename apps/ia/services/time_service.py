@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -47,20 +48,21 @@ def responder_hora(texto: str) -> str | None:
 
     partes = []
 
-    # Check for basic time questions (no location)
-    basic_time_keywords = [
-        "hora",
-        "fecha",
-        "qué hora",
-        "que hora",
-        "qué fecha",
-        "que fecha",
-        "qué dia",
-        "que dia",
-        "qué día",
-        "que día",
-    ]
-    has_basic_time = any(keyword in t for keyword in basic_time_keywords)
+    # Usar límites de palabra (\b) para no confundir "ahora" / "horario" / "fecha de entrega" con la hora actual
+    has_basic_time = bool(
+        re.search(
+            r"\b("
+            r"qu[eé]\s+hora|"
+            r"la\s+hora|"
+            r"hora\s+(actual|es|en|exacta)|"
+            r"qu[eé]\s+fecha|"
+            r"fecha\s+(actual|de\s+hoy|es\s+hoy)|"
+            r"qu[eé]\s+d[ií]a\s+(es|hoy)"
+            r")\b",
+            t,
+        )
+        or re.fullmatch(r"\s*¿?\s*(hora|fecha)\s*\??\s*", t)
+    )
 
     # Only activate time service if there are actual time keywords!
     if has_basic_time:
