@@ -30,6 +30,7 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 from apps.catalogo.models import MaterialConstruccion as Material
 from apps.catalogo.services.kardex import calcular_nivel_alerta_stock
 from apps.logistica.models import Vehiculo
+from apps.pagos.models import Pago
 from apps.pedidos.models import Pedido
 from apps.usuarios.models import Usuario
 from apps.usuarios.views import admin_required
@@ -66,6 +67,37 @@ REPORT_FIELDS = {
         ("total", "Total"),
         ("estado", "Estado"),
     ],
+}
+
+PEDIDO_FILTER_OPTIONS = [
+    ("", "Todos los estados"),
+    (Pedido.PENDIENTE, "Pendientes (todos)"),
+    ("pendiente_revision", "Pendientes de revisión"),
+    ("pendiente_correccion_pago", "Pendientes de corrección de pago"),
+    (Pedido.AUTORIZADO_DESPACHO, "Autorizados para despacho"),
+    (Pedido.EN_RUTA, "En ruta"),
+    (Pedido.ENTREGADO, "Entregados"),
+    (Pedido.CANCELADO, "Cancelados"),
+]
+
+REPORT_FILTER_OPTIONS = {
+    "clientes": [
+        ("", "Todos los estados"),
+        ("activo", "Activos"),
+        ("inactivo", "Inactivos"),
+        ("suspendido", "Suspendidos"),
+    ],
+    "materiales": [
+        ("", "Todos (sin filtro)"),
+        ("activo", "Activos"),
+        ("inactivo", "Inactivos"),
+        ("critico", "Stock crítico"),
+        ("bajo", "Stock bajo"),
+        ("agotado", "Sin stock (agotados)"),
+        ("disponible", "Stock disponible"),
+    ],
+    "ventas": PEDIDO_FILTER_OPTIONS,
+    "pedidos": PEDIDO_FILTER_OPTIONS,
 }
 
 
@@ -121,6 +153,63 @@ def _pedidos_del_periodo(periodo):
     return _filtrar_fechas(pedidos, "fecha_reporte", periodo)
 
 
+def _filtrar_pedidos_por_estado(queryset, estado):
+    if not estado:
+        return queryset
+    if estado == "pendiente_revision":
+        return queryset.filter(estado=Pedido.PENDIENTE, pago__estado=Pago.PENDIENTE)
+    if estado == "pendiente_correccion_pago":
+        return queryset.filter(estado=Pedido.PENDIENTE, pago__estado=Pago.RECHAZADO)
+    if estado == Pedido.AUTORIZADO_DESPACHO:
+        return queryset.filter(estado__in=[Pedido.AUTORIZADO_DESPACHO, Pedido.VEHICULO_ASIGNADO])
+    return queryset.filter(estado=estado)
+
+
+def _stock_y_minimo_material(material):
+    stock_info = getattr(material, "stock_info", None)
+    if stock_info is not None:
+        return stock_info.cantidad_actual, stock_info.stock_minimo
+    return material.stock, 0
+
+
+def _filtrar_materiales_por_estado(materiales, estado):
+    if not estado:
+        return materiales
+    if estado in {"activo", "inactivo"}:
+        return [m for m in materiales if m.estado == estado]
+    if estado == "agotado":
+        return [m for m in materiales if _stock_y_minimo_material(m)[0] <= 0]
+    if estado == "critico":
+        return [
+            m
+            for m in materiales
+            if getattr(m, "stock_info", None) is not None
+            and calcular_nivel_alerta_stock(*_stock_y_minimo_material(m)) == "critico"
+        ]
+    if estado == "bajo":
+        return [
+            m
+            for m in materiales
+            if (actual := _stock_y_minimo_material(m)[0]) > 0
+            and actual <= _stock_y_minimo_material(m)[1]
+        ]
+    if estado == "disponible":
+        return [
+            m
+            for m in materiales
+            if _stock_y_minimo_material(m)[0] > _stock_y_minimo_material(m)[1]
+        ]
+    return materiales
+
+
+def _validar_estado_reporte(tipo, filtros):
+    estado = (filtros.get("estado") or "").strip()
+    opciones = dict(REPORT_FILTER_OPTIONS.get(tipo, []))
+    if estado not in opciones:
+        raise BadRequest("El filtro de estado seleccionado no es válido.")
+    return estado, (opciones[estado] if estado else "")
+
+
 def _report_data(tipo, filtros):
     fields = REPORT_FIELDS.get(tipo)
     if fields is None:
@@ -129,37 +218,48 @@ def _report_data(tipo, filtros):
     form = PeriodoReporteForm(filtros)
     if not form.is_valid():
         raise BadRequest("El período del reporte no es válido.")
-    periodo = form.cleaned_data
+    periodo = dict(form.cleaned_data)
     if periodo.get("consulta") == "fechas" and not (periodo.get("desde") or periodo.get("hasta")):
         raise BadRequest("Selecciona un mes o indica al menos una fecha.")
     if tipo == "materiales" and (periodo.get("desde") or periodo.get("hasta")):
         raise BadRequest("El inventario vigente está disponible en Reporte general.")
 
+    estado, estado_label = _validar_estado_reporte(tipo, filtros)
+    periodo["estado"] = estado
+    periodo["estado_label"] = estado_label
+
     if tipo == "clientes":
+        clientes_qs = _filtrar_fechas(Usuario.objects.filter(rol="cliente"), "date_joined", periodo)
+        if estado:
+            clientes_qs = clientes_qs.filter(estado=estado)
         records = [
             {
                 "id": user.id,
                 "nombre": f"{user.nombres} {user.apellidos}".strip(),
                 "email": user.email,
                 "telefono": user.telefono or "N/A",
-                "estado": user.estado,
+                "estado": user.get_estado_display(),
                 "fecha_registro": localtime(user.date_joined).isoformat(sep=" ", timespec="seconds"),
             }
-            for user in _filtrar_fechas(Usuario.objects.filter(rol="cliente"), "date_joined", periodo)
+            for user in clientes_qs
         ]
     elif tipo == "materiales":
+        materiales_lista = list(Material.objects.select_related("catalogo", "stock_info").all())
+        materiales_filtrados = _filtrar_materiales_por_estado(materiales_lista, estado)
         records = [
             {
                 "id": material.id,
                 "nombre": material.nombre,
                 "tipo": material.tipo or "N/A",
                 "precio": material.precio or Decimal("0"),
-                "stock": material.stock,
+                "stock": _stock_y_minimo_material(material)[0],
             }
-            for material in Material.objects.select_related("catalogo").all()
+            for material in materiales_filtrados
         ]
     else:
-        pedidos = _pedidos_del_periodo(periodo).select_related("cliente__usuario")
+        pedidos = _filtrar_pedidos_por_estado(_pedidos_del_periodo(periodo), estado).select_related(
+            "cliente__usuario", "pago"
+        )
         if tipo == "pedidos":
             pedidos = pedidos.prefetch_related("detalles__material")
 
@@ -173,7 +273,7 @@ def _report_data(tipo, filtros):
                 "cliente": cliente_nombre,
                 "fecha": localtime(fecha).date().isoformat() if fecha else "N/A",
                 "total": pedido.total or pedido.precio or Decimal("0"),
-                "estado": pedido.estado,
+                "estado": pedido.estado_gestion_display,
             }
             if tipo == "pedidos":
                 detalles = list(pedido.detalles.all())
@@ -187,6 +287,80 @@ def _report_data(tipo, filtros):
             records.append(record)
 
     return fields, records, periodo
+
+
+def _construir_tarjetas_exportacion(modo_consulta, clientes_qs, materiales_lista, pedidos_qs):
+    def _opciones_clientes():
+        return [
+            {
+                "value": valor,
+                "label": etiqueta,
+                "count": clientes_qs.filter(estado=valor).count() if valor else clientes_qs.count(),
+            }
+            for valor, etiqueta in REPORT_FILTER_OPTIONS["clientes"]
+        ]
+
+    def _opciones_materiales():
+        return [
+            {
+                "value": valor,
+                "label": etiqueta,
+                "count": len(_filtrar_materiales_por_estado(materiales_lista, valor)),
+            }
+            for valor, etiqueta in REPORT_FILTER_OPTIONS["materiales"]
+        ]
+
+    opciones_pedidos = [
+        {
+            "value": valor,
+            "label": etiqueta,
+            "count": _filtrar_pedidos_por_estado(pedidos_qs, valor).count(),
+        }
+        for valor, etiqueta in PEDIDO_FILTER_OPTIONS
+    ]
+
+    tarjetas = [
+        {
+            "tipo": "clientes",
+            "label": "Clientes",
+            "icon": "people-fill",
+            "note": "",
+            "total": clientes_qs.count(),
+            "filtros": _opciones_clientes(),
+        }
+    ]
+    if modo_consulta == "general":
+        tarjetas.append(
+            {
+                "tipo": "materiales",
+                "label": "Materiales",
+                "icon": "box-seam-fill",
+                "note": "Inventario vigente",
+                "total": len(materiales_lista),
+                "filtros": _opciones_materiales(),
+            }
+        )
+    tarjetas.extend(
+        [
+            {
+                "tipo": "ventas",
+                "label": "Ventas",
+                "icon": "cash-stack",
+                "note": "",
+                "total": pedidos_qs.count(),
+                "filtros": opciones_pedidos,
+            },
+            {
+                "tipo": "pedidos",
+                "label": "Pedidos",
+                "icon": "cart-fill",
+                "note": "",
+                "total": pedidos_qs.count(),
+                "filtros": opciones_pedidos,
+            },
+        ]
+    )
+    return tarjetas
 
 
 def _etiqueta_periodo(periodo):
@@ -250,15 +424,20 @@ def reportes_admin(request):
 
     # Materiales con stock crítico
     materiales = Material.objects.all()
-    stock_critico = [
-        material
-        for material in materiales.filter(stock_info__isnull=False).select_related(
-            "stock_info", "unidad_medida"
-        )
-        if calcular_nivel_alerta_stock(
-            material.stock_info.cantidad_actual, material.stock_info.stock_minimo
-        ) == "critico"
-    ] if modo_consulta == "general" else []
+    materiales_general = (
+        list(materiales.select_related("stock_info", "unidad_medida"))
+        if modo_consulta == "general"
+        else []
+    )
+    stock_critico = (
+        _filtrar_materiales_por_estado(materiales_general, "critico")
+        if modo_consulta == "general"
+        else []
+    )
+    clientes_periodo = usuarios.filter(rol="cliente")
+    tarjetas_exportacion = _construir_tarjetas_exportacion(
+        modo_consulta, clientes_periodo, materiales_general, pedidos
+    )
 
     totales_pedidos = {"total": Sum("total")}
     historial = []
@@ -279,6 +458,7 @@ def reportes_admin(request):
     context.update({
         "fecha_generacion": now(),
         "historial": historial,
+        "tarjetas_exportacion": tarjetas_exportacion,
         "query_exportacion": urlencode({**fechas, "consulta": modo_consulta}),
         "query_editar": urlencode({"consulta": "fechas", "editar": 1, **fechas}),
         # Resumen de Órdenes
@@ -292,10 +472,10 @@ def reportes_admin(request):
         "pct_en_ruta": pct_en_ruta,
         "pct_entregadas": pct_entregadas,
         # Resumen de Usuarios
-        "total_clientes": usuarios.filter(rol="cliente").count(),
+        "total_clientes": clientes_periodo.count(),
         "total_conductores": usuarios.filter(rol="conductor").count(),
         # Resumen de Inventario y Vehículos
-        "total_materiales": materiales.count() if modo_consulta == "general" else None,
+        "total_materiales": len(materiales_general) if modo_consulta == "general" else None,
         "total_vehiculos": Vehiculo.objects.count() if modo_consulta == "general" else None,
         # Financiero
         "total_ingresos": resumen_pedidos["total"] or 0,
@@ -308,10 +488,13 @@ def reportes_admin(request):
 @admin_required
 def exportar_reporte_pdf(request, tipo):
     fields, records, periodo = _report_data(tipo, request.GET)
+    estado = periodo.get("estado") or ""
+    estado_label = periodo.get("estado_label") or ""
+    sufijo_archivo = f"_{estado}" if estado else ""
     generated_at = localtime(now())
     response = HttpResponse(content_type="application/pdf")
     response["Content-Disposition"] = (
-        f'attachment; filename="reporte_{tipo}_{generated_at.strftime("%Y%m%d")}.pdf"'
+        f'attachment; filename="reporte_{tipo}{sufijo_archivo}_{generated_at.strftime("%Y%m%d")}.pdf"'
     )
 
     doc = SimpleDocTemplate(
@@ -383,9 +566,10 @@ def exportar_reporte_pdf(request, tipo):
         Paragraph(f"Reporte de {tipo.replace('_', ' ').capitalize()}", styles["BrandTitle"])
     )
     elements.append(Spacer(1, 5))
+    linea_filtro = f"&nbsp;&nbsp;|&nbsp;&nbsp; Filtro: {escape(estado_label)}" if estado_label else ""
     elements.append(
         Paragraph(
-            f"Período: {'Inventario vigente' if tipo == 'materiales' else _etiqueta_periodo(periodo)}<br/>"
+            f"Período: {'Inventario vigente' if tipo == 'materiales' else _etiqueta_periodo(periodo)}{linea_filtro}<br/>"
             f"Generado: {generated_at.isoformat(sep=' ', timespec='minutes')} "
             f"&nbsp;&nbsp;|&nbsp;&nbsp; Registros: {len(records)}",
             styles["Normal"],
@@ -407,8 +591,8 @@ def exportar_reporte_pdf(request, tipo):
         column_widths = {
             "clientes": [35, 135, 175, 95, 70, 160],
             "materiales": [35, 180, 160, 110, 100],
-            "ventas": [35, 165, 100, 115, 100],
-            "pedidos": [35, 125, 85, 330, 90, 63],
+            "ventas": [35, 165, 95, 110, 140],
+            "pedidos": [35, 125, 85, 288, 90, 105],
         }[tipo]
         table = Table(data, colWidths=column_widths, repeatRows=1, splitByRow=1, splitInRow=1)
         table.setStyle(
@@ -438,7 +622,12 @@ def exportar_reporte_pdf(request, tipo):
         )
         elements.append(table)
     else:
-        elements.append(Paragraph("No hay registros para el período seleccionado.", styles["Normal"]))
+        mensaje_vacio = (
+            "No hay registros para el período y filtro seleccionados."
+            if estado_label
+            else "No hay registros para el período seleccionado."
+        )
+        elements.append(Paragraph(mensaje_vacio, styles["Normal"]))
 
     def draw_footer(canvas, _doc):
         canvas.saveState()
@@ -456,7 +645,8 @@ def exportar_reporte_pdf(request, tipo):
 
     doc.build(elements, onFirstPage=draw_footer, onLaterPages=draw_footer)
 
-    registrar_actividad(request, "otro", "reportes", None, f"Reporte de {tipo} exportado a PDF")
+    detalle_filtro = f" ({estado_label})" if estado_label else ""
+    registrar_actividad(request, "otro", "reportes", None, f"Reporte de {tipo}{detalle_filtro} exportado a PDF")
 
     return response
 
@@ -464,6 +654,9 @@ def exportar_reporte_pdf(request, tipo):
 @admin_required
 def exportar_reporte_excel(request, tipo):
     fields, records, periodo = _report_data(tipo, request.GET)
+    estado = periodo.get("estado") or ""
+    estado_label = periodo.get("estado_label") or ""
+    sufijo_archivo = f"_{estado}" if estado else ""
     generado = localtime()
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -482,7 +675,8 @@ def exportar_reporte_excel(request, tipo):
     ws["B3"] = "ConstruTrans"
     ws["B2"].font = Font(name="Calibri", size=14, bold=True, color="172033")
     ws["B3"].font = Font(name="Calibri", size=10, bold=True, color="92400E")
-    ws["A5"] = f"Período: {'Inventario vigente' if tipo == 'materiales' else _etiqueta_periodo(periodo)}"
+    etiqueta_periodo = "Inventario vigente" if tipo == "materiales" else _etiqueta_periodo(periodo)
+    ws["A5"] = f"Período: {etiqueta_periodo}" + (f" · Filtro: {estado_label}" if estado_label else "")
     ws["D5"] = f"Registros: {len(records)}"
     ws["A6"] = f"Generado: {generado:%d/%m/%Y %H:%M}"
     for referencia in ("A5", "D5", "A6"):
@@ -507,7 +701,7 @@ def exportar_reporte_excel(request, tipo):
         ws.add_image(imagen, "A2")
 
     anchos = {"id": 11, "nombre": 28, "cliente": 28, "email": 36, "telefono": 19,
-              "estado": 24, "fecha_registro": 30, "fecha": 15, "materiales": 52,
+              "estado": 30, "fecha_registro": 30, "fecha": 15, "materiales": 52,
               "tipo": 24, "total": 20, "precio": 20, "stock": 13}
     for col, (key, label) in enumerate(fields, start=1):
         ws.column_dimensions[get_column_letter(col)].width = anchos[key]
@@ -564,17 +758,24 @@ def exportar_reporte_excel(request, tipo):
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
     response["Content-Disposition"] = (
-        f'attachment; filename="reporte_{tipo}_{generado:%Y%m%d}.xlsx"'
+        f'attachment; filename="reporte_{tipo}{sufijo_archivo}_{generado:%Y%m%d}.xlsx"'
     )
-    registrar_actividad(request, "otro", "reportes", None, f"Reporte de {tipo} exportado a Excel")
+    detalle_filtro = f" ({estado_label})" if estado_label else ""
+    registrar_actividad(request, "otro", "reportes", None, f"Reporte de {tipo}{detalle_filtro} exportado a Excel")
     return response
 
 
 @admin_required
 def exportar_reporte_xml(request, tipo):
-    fields, records, _ = _report_data(tipo, request.GET)
+    fields, records, periodo = _report_data(tipo, request.GET)
+    estado = periodo.get("estado") or ""
+    estado_label = periodo.get("estado_label") or ""
+    sufijo_archivo = f"_{estado}" if estado else ""
     root = ET.Element("reporte")
     root.set("tipo", tipo)
+    if estado:
+        root.set("filtro", estado)
+        root.set("filtro_etiqueta", estado_label)
     root.set("fecha_generacion", now().strftime("%Y-%m-%d %H:%M:%S"))
 
     item_names = {
@@ -604,8 +805,9 @@ def exportar_reporte_xml(request, tipo):
 
     response = HttpResponse(xmlstr, content_type="application/xml")
     response["Content-Disposition"] = (
-        f'attachment; filename="reporte_{tipo}_{now().strftime("%Y%m%d")}.xml"'
+        f'attachment; filename="reporte_{tipo}{sufijo_archivo}_{now().strftime("%Y%m%d")}.xml"'
     )
 
-    registrar_actividad(request, "otro", "reportes", None, f"Reporte de {tipo} exportado a XML")
+    detalle_filtro = f" ({estado_label})" if estado_label else ""
+    registrar_actividad(request, "otro", "reportes", None, f"Reporte de {tipo}{detalle_filtro} exportado a XML")
     return response

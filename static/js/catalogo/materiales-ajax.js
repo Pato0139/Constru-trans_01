@@ -105,6 +105,30 @@ window.AppPageLifecycle.onPageLoad(function () {
 
     if (!table) return;
 
+    tableEl.addEventListener('submit', async event => {
+        const action = event.target;
+        if (!action.matches('form[data-estado-material]')) return;
+        event.preventDefault();
+        const button = action.querySelector('button');
+        if (button.disabled) return;
+        const row = table.row(action.closest('tr'));
+        const body = new FormData(action);
+        body.set('base', tableEl.dataset.base);
+        button.disabled = true;
+        try {
+            const result = await AppHTTP.fetchJSON(action.action, { method: 'POST', body });
+            if (!tableEl.isConnected) return;
+            if (filtros.estado || !action.isConnected) {
+                table.ajax.reload(null, false);
+            } else {
+                row.data({ ...row.data(), ...result });
+            }
+        } catch (error) {
+            button.disabled = false;
+            AppHTTP.showError(error.message);
+        }
+    });
+
     const count = document.getElementById('materiales-count');
     $(tableEl).on('draw.dt', function () {
         const page = table.page.info();

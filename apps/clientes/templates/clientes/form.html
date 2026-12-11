@@ -52,7 +52,7 @@
                                 <input id="material-search" type="search" class="form-control material-search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="material-options" placeholder="Buscar material por nombre..." autocomplete="off">
                                 <div id="material-options" class="material-options" role="listbox" aria-label="Materiales disponibles" hidden></div>
                             </div>
-                            <select id="select-material" class="visually-hidden" aria-hidden="true" tabindex="-1">
+                            <select id="select-material" class="visually-hidden" aria-hidden="true" tabindex="-1" data-app-select-native>
                                 <option value="" data-precio="0" data-stock="">Seleccione un material...</option>
                                 {% for m in materiales %}
                                     <option value="{{ m.id }}" data-precio="{{ m.precio_referencia|unlocalize }}" data-stock="{{ m.stock_info.cantidad_actual|default:0|unlocalize }}" data-stock-minimo="{{ m.stock_info.stock_minimo|default:0|unlocalize }}" data-unit="{{ m.unidad_medida.abreviatura|default:m.unidad_medida.nombre }}">{{ m.nombre }}</option>

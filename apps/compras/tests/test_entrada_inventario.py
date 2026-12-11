@@ -210,3 +210,50 @@ class EntradaInventarioProveedorTests(TestCase):
         self.assertFalse(Compra.objects.exists())
         self.assertEqual(Stock.objects.get(material=self.material).cantidad_actual, 7000)
         self.assertFalse(MovimientoInventario.objects.exists())
+
+    def test_perfil_proveedor_filtra_historial_por_material_orden_estado_y_fechas(self):
+        unidad = self.material.unidad_medida
+        otro_material = MaterialConstruccion.objects.create(
+            nombre="Arena lavada", unidad_medida=unidad, descripcion="Arena de prueba", precio_referencia=2000
+        )
+        Stock.objects.create(material=otro_material, cantidad_actual=100, stock_minimo=10)
+        ProveedorMaterial.objects.create(proveedor=self.proveedor, material=otro_material, precio_actual=1500)
+
+        self.client.post(reverse("compras:crear_compra"), self.payload())
+        self.client.post(
+            reverse("compras:crear_compra"),
+            self.payload(
+                **{
+                    "fecha_compra": "2026-12-05T09:00",
+                    "numero_factura": "FAC-999",
+                    "detalles-0-material": str(otro_material.pk),
+                    "detalles-0-cantidad": "10",
+                    "detalles-0-precio_unitario": "1500",
+                }
+            ),
+        )
+        compra_arena = Compra.objects.get(numero_factura="FAC-999")
+        url = reverse("compras:perfil_proveedor", args=[self.proveedor.pk])
+
+        r_mat = self.client.get(url, {"material": "Arena"})
+        self.assertEqual(r_mat.status_code, 200)
+        self.assertEqual(len(r_mat.context["historial_compras"]), 1)
+        self.assertEqual(r_mat.context["historial_compras"][0].material_id, otro_material.pk)
+
+        r_orden = self.client.get(url, {"factura": compra_arena.numero_orden})
+        self.assertEqual(r_orden.status_code, 200)
+        self.assertEqual(len(r_orden.context["historial_compras"]), 1)
+        self.assertEqual(r_orden.context["historial_compras"][0].compra_id, compra_arena.pk)
+
+        r_estado = self.client.get(url, {"estado": "cancelada"})
+        self.assertEqual(r_estado.status_code, 200)
+        self.assertEqual(len(r_estado.context["historial_compras"]), 0)
+
+        r_fecha = self.client.get(url, {"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-10"})
+        self.assertEqual(r_fecha.status_code, 200)
+        self.assertEqual(len(r_fecha.context["historial_compras"]), 1)
+        self.assertEqual(r_fecha.context["historial_compras"][0].compra_id, compra_arena.pk)
+
+        r_invalida = self.client.get(url, {"fecha_desde": "no-es-fecha", "estado": "invalido"})
+        self.assertEqual(r_invalida.status_code, 200)
+        self.assertEqual(len(r_invalida.context["historial_compras"]), 2)

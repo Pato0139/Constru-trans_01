@@ -625,3 +625,28 @@
     grid-template-columns: 1fr;
   }
 }
+
+.ct-profile-card--admin-system {
+  justify-content: flex-start;
+}
+
+.ct-admin-account-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+  gap: 0.8rem;
+}
+
+.ct-admin-account-grid .ct-bottom-card {
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.ct-admin-account-grid .ct-bottom-card:last-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 575.98px) {
+  .ct-admin-account-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

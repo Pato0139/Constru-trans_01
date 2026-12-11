@@ -1643,3 +1643,42 @@ table td > .badge.bg-secondary:not(.rounded-circle) {
     border: 1px solid #d97706 !important;
     color: #92400e !important;
 }
+/* Paleta clara de los paneles internos. */
+html[data-theme="light"] body[data-ajax-shell]:not([data-ajax-shell="landing"]) {
+    --color-bg: #dce7f4;
+    --color-text: #14243d;
+    --color-muted: #445975;
+    --color-border: #aebfd7;
+    --color-border-strong: #8098ba;
+    --card-bg: #ffffff;
+    --card-bg-alt: #eef5ff;
+    --item-bg: #e4eefc;
+    --item-bg-hover: #d5e6fd;
+    --panel-light-heading: #1c3d70;
+    --panel-light-stripe: #f0f6ff;
+    --panel-light-accent: #ffb62b;
+}
+
+html[data-theme="light"] body[data-ajax-shell]:not([data-ajax-shell="landing"]) :is(.app-topbar, .app-navbar) {
+    box-shadow: inset 0 3px var(--panel-light-accent), 0 4px 12px rgb(28 61 112 / 10%);
+}
+
+html[data-theme="light"] body[data-ajax-shell]:not([data-ajax-shell="landing"]) :is(.filter-bar-card, .filter-card-container, .order-section-card) {
+    background: var(--card-bg-alt) !important;
+    box-shadow: inset 3px 0 #4078c7, 0 3px 10px rgb(28 61 112 / 8%) !important;
+}
+
+html[data-theme="light"] body[data-ajax-shell]:not([data-ajax-shell="landing"]) .table > thead > tr > th {
+    background: var(--panel-light-heading) !important;
+    color: #fff !important;
+    border-bottom-color: #f2a91d !important;
+}
+
+html[data-theme="light"] body[data-ajax-shell]:not([data-ajax-shell="landing"]) .table > thead > tr > th::before,
+html[data-theme="light"] body[data-ajax-shell]:not([data-ajax-shell="landing"]) .table > thead > tr > th::after {
+    color: inherit;
+}
+
+html[data-theme="light"] body[data-ajax-shell]:not([data-ajax-shell="landing"]) .table > tbody > tr:nth-of-type(even) {
+    background-color: var(--panel-light-stripe);
+}

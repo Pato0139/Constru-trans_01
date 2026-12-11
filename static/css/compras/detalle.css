@@ -1,4 +1,33 @@
-/**
- * Estilos para el módulo de compras - detalle
- * BEM Methodology
- */
+.purchase-detail .purchase-panel {
+    background: var(--card-bg);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+    overflow: hidden;
+}
+
+.purchase-detail .card-header {
+    background: var(--theme-subtle-bg);
+    border-bottom: 1px solid var(--color-border);
+    padding: .9rem 1rem;
+}
+
+.purchase-detail .purchase-muted {
+    color: var(--color-muted);
+}
+
+.purchase-detail .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--color-text);
+    --bs-table-hover-color: var(--color-text);
+    --bs-table-hover-bg: var(--theme-subtle-bg);
+    --bs-table-border-color: var(--color-border);
+}
+
+.purchase-detail .purchase-icon {
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    color: var(--color-text);
+    background: var(--item-bg);
+}

@@ -9,8 +9,9 @@ import openpyxl
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from apps.catalogo.models import Catalogo, MaterialConstruccion, UnidadMedida
+from apps.catalogo.models import Catalogo, MaterialConstruccion, Stock, UnidadMedida
 from apps.clientes.models import Cliente
+from apps.pagos.models import Pago
 from apps.pedidos.models import DetallePedido, Pedido
 from apps.usuarios.models import Usuario
 
@@ -268,3 +269,178 @@ class ReportExportTests(TestCase):
         xml = self.client.get(reverse("reportes:exportar_reporte_xml", args=["pedidos"]), {"consulta": "general"})
         self.assertEqual(xml.status_code, 200)
         self.assertEqual({fila.findtext("id") for fila in ET.fromstring(xml.content)}, {str(self.order.pk), str(otro.pk)})
+
+    def test_filtros_por_estado_en_pedidos_ventas_clientes_y_materiales(self):
+        # Pedido pendiente de revisión (pago pendiente)
+        Pago.objects.create(pedido=self.order, monto=Decimal("3703.68"), estado=Pago.PENDIENTE)
+
+        # Pedido entregado
+        entregado = Pedido.objects.create(
+            usuario=self.order.usuario, cliente=self.order.cliente, estado=Pedido.ENTREGADO
+        )
+        # Pedido cancelado
+        cancelado = Pedido.objects.create(
+            usuario=self.order.usuario, cliente=self.order.cliente, estado=Pedido.CANCELADO
+        )
+        # Pedido pendiente con pago rechazado (pendiente de corrección)
+        correccion = Pedido.objects.create(
+            usuario=self.order.usuario, cliente=self.order.cliente, estado=Pedido.PENDIENTE
+        )
+        Pago.objects.create(pedido=correccion, monto=Decimal("1000"), estado=Pago.RECHAZADO)
+
+        # Clientes adicionales con otro estado
+        Usuario.objects.create_user(
+            username="cliente_suspendido",
+            email="suspendido@test.com",
+            password="password123",
+            nombres="Carlos",
+            apellidos="Suspendido",
+            documento="222333444",
+            tipo_documento="CC",
+            rol="cliente",
+            estado="suspendido",
+        )
+
+        # Materiales adicionales con distintos estados y stock
+        material_base = MaterialConstruccion.objects.first()
+        Stock.objects.update_or_create(
+            material=material_base, defaults={"cantidad_actual": 20, "stock_minimo": 5}
+        )
+        mat_critico = MaterialConstruccion.objects.create(
+            catalogo=material_base.catalogo,
+            nombre="Arena critica",
+            unidad_medida=material_base.unidad_medida,
+            descripcion="Material critico",
+            precio_referencia=Decimal("500"),
+            stock=2,
+            estado="activo",
+        )
+        Stock.objects.update_or_create(
+            material=mat_critico, defaults={"cantidad_actual": 2, "stock_minimo": 10}
+        )
+        mat_inactivo = MaterialConstruccion.objects.create(
+            catalogo=material_base.catalogo,
+            nombre="Cemento inactivo",
+            unidad_medida=material_base.unidad_medida,
+            descripcion="Material inactivo",
+            precio_referencia=Decimal("800"),
+            stock=0,
+            estado="inactivo",
+        )
+        Stock.objects.update_or_create(
+            material=mat_inactivo, defaults={"cantidad_actual": 0, "stock_minimo": 5}
+        )
+
+        # Panel general muestra selectores de estado y conteos en las 4 tarjetas
+        panel = self.client.get(reverse("reportes:reportes_admin"), {"consulta": "general"})
+        self.assertEqual(panel.status_code, 200)
+        self.assertContains(panel, 'id="filtro-reporte-pedidos"')
+        self.assertContains(panel, 'id="filtro-reporte-ventas"')
+        self.assertContains(panel, 'id="filtro-reporte-materiales"')
+        self.assertContains(panel, 'id="filtro-reporte-clientes"')
+        self.assertContains(panel, "Pendientes de revisión (1)")
+        self.assertContains(panel, "Entregados (1)")
+        self.assertContains(panel, "Cancelados (1)")
+
+        # Pedidos y Ventas filtrados por estado en XML, Excel y PDF
+        for tipo in ("pedidos", "ventas"):
+            xml_ent = self.client.get(
+                reverse("reportes:exportar_reporte_xml", args=[tipo]),
+                {"consulta": "general", "estado": "entregado"},
+            )
+            self.assertEqual(xml_ent.status_code, 200)
+            root = ET.fromstring(xml_ent.content)
+            self.assertEqual(root.attrib.get("filtro"), "entregado")
+            self.assertEqual([item.findtext("id") for item in root], [str(entregado.pk)])
+
+            xml_rev = self.client.get(
+                reverse("reportes:exportar_reporte_xml", args=[tipo]),
+                {"consulta": "general", "estado": "pendiente_revision"},
+            )
+            self.assertEqual(
+                [item.findtext("id") for item in ET.fromstring(xml_rev.content)],
+                [str(self.order.pk)],
+            )
+
+            xml_corr = self.client.get(
+                reverse("reportes:exportar_reporte_xml", args=[tipo]),
+                {"consulta": "general", "estado": "pendiente_correccion_pago"},
+            )
+            self.assertEqual(
+                [item.findtext("id") for item in ET.fromstring(xml_corr.content)],
+                [str(correccion.pk)],
+            )
+
+            xml_todos = self.client.get(
+                reverse("reportes:exportar_reporte_xml", args=[tipo]),
+                {"consulta": "general"},
+            )
+            self.assertEqual(
+                {item.findtext("id") for item in ET.fromstring(xml_todos.content)},
+                {str(self.order.pk), str(entregado.pk), str(cancelado.pk), str(correccion.pk)},
+            )
+
+        # Excel y PDF incluyen el filtro en la cabecera y el nombre del archivo
+        excel_canc = self.client.get(
+            reverse("reportes:exportar_reporte_excel", args=["pedidos"]),
+            {"consulta": "general", "estado": "cancelado"},
+        )
+        self.assertEqual(excel_canc.status_code, 200)
+        self.assertIn("reporte_pedidos_cancelado_", excel_canc["Content-Disposition"])
+        ws = openpyxl.load_workbook(BytesIO(excel_canc.content)).active
+        self.assertEqual(ws["D5"].value, "Registros: 1")
+        self.assertIn("Filtro: Cancelados", ws["A5"].value)
+        self.assertEqual(ws["A9"].value, cancelado.pk)
+
+        with patch("reportlab.rl_config.pageCompression", 0):
+            pdf_rev = self.client.get(
+                reverse("reportes:exportar_reporte_pdf", args=["pedidos"]),
+                {"consulta": "general", "estado": "pendiente_revision"},
+            )
+        self.assertEqual(pdf_rev.status_code, 200)
+        self.assertIn("reporte_pedidos_pendiente_revision_", pdf_rev["Content-Disposition"])
+        self.assertIn(b"Registros: 1", pdf_rev.content)
+
+        # Clientes filtrados por estado
+        xml_cli = self.client.get(
+            reverse("reportes:exportar_reporte_xml", args=["clientes"]),
+            {"consulta": "general", "estado": "suspendido"},
+        )
+        self.assertEqual(xml_cli.status_code, 200)
+        self.assertEqual(
+            [item.findtext("email") for item in ET.fromstring(xml_cli.content)],
+            ["suspendido@test.com"],
+        )
+
+        # Materiales filtrados por estado y nivel de stock
+        xml_mat_inact = self.client.get(
+            reverse("reportes:exportar_reporte_xml", args=["materiales"]),
+            {"consulta": "general", "estado": "inactivo"},
+        )
+        self.assertEqual(
+            [item.findtext("id") for item in ET.fromstring(xml_mat_inact.content)],
+            [str(mat_inactivo.pk)],
+        )
+        xml_mat_crit = self.client.get(
+            reverse("reportes:exportar_reporte_xml", args=["materiales"]),
+            {"consulta": "general", "estado": "critico"},
+        )
+        self.assertEqual(
+            {item.findtext("id") for item in ET.fromstring(xml_mat_crit.content)},
+            {str(mat_critico.pk), str(mat_inactivo.pk)},
+        )
+        xml_mat_disp = self.client.get(
+            reverse("reportes:exportar_reporte_xml", args=["materiales"]),
+            {"consulta": "general", "estado": "disponible"},
+        )
+        self.assertEqual(
+            [item.findtext("id") for item in ET.fromstring(xml_mat_disp.content)],
+            [str(material_base.pk)],
+        )
+
+        # Estado inválido devuelve 400
+        bad = self.client.get(
+            reverse("reportes:exportar_reporte_pdf", args=["pedidos"]),
+            {"consulta": "general", "estado": "no_existe"},
+        )
+        self.assertEqual(bad.status_code, 400)
