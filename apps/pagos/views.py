@@ -4,8 +4,8 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
-from django.core.files.storage import default_storage
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.files.base import ContentFile
 from django.db import router, transaction
 from django.db.models import Case, Q, Value, When
 from django.db.models.functions import Concat
@@ -94,7 +94,6 @@ def _monto_pedido(pedido):
 
 def _estado_archivos_comprobante(pago):
     """Indica si hay una ruta de comprobante registrada y si algún archivo está disponible."""
-    almacenamiento = pago._meta.get_field("comprobante").storage
     rutas = []
     if pago.comprobante and pago.comprobante.name:
         rutas.append(pago.comprobante.name)
@@ -102,15 +101,7 @@ def _estado_archivos_comprobante(pago):
         ruta = (intento.get("comprobante") or "").strip()
         if ruta:
             rutas.append(ruta)
-    disponibles = False
-    for ruta in set(rutas):
-        try:
-            if almacenamiento.exists(ruta):
-                disponibles = True
-                break
-        except Exception:
-            logger.warning("No se pudo verificar la ruta de un comprobante del pago %s", pago.pk, exc_info=True)
-    return bool(rutas), disponibles
+    return bool(rutas), any(pago.comprobante_disponible(ruta) for ruta in set(rutas))
 
 
 @role_required(["admin", "cliente"])
@@ -310,7 +301,7 @@ def registrar_pago_pedido(request, pedido_id):
                             revisor=revisor_adm,
                             observaciones="Aprobado por administrador al registrar el pago.",
                         )
-                        instancia_pago.save(using=using)
+                        instancia_pago.guardar_con_comprobante(using=using)
                         if instancia_pago.requiere_comprobante():
                             if not instancia_pago.comprobante or not instancia_pago.comprobante.name:
                                 raise ValidationError(
@@ -333,7 +324,7 @@ def registrar_pago_pedido(request, pedido_id):
                         instancia_pago.revisado_por = None
                         instancia_pago.fecha_revision = None
                         instancia_pago.observaciones = ""
-                        instancia_pago.save(using=using)
+                        instancia_pago.guardar_con_comprobante(using=using)
 
                         if instancia_pago.requiere_comprobante():
                             if not instancia_pago.comprobante or not instancia_pago.comprobante.name:
@@ -341,7 +332,7 @@ def registrar_pago_pedido(request, pedido_id):
                                     "No se recibió el archivo del comprobante. Selecciónalo nuevamente antes de enviar el pago."
                                 )
                             try:
-                                archivo_guardado = instancia_pago.comprobante.storage.exists(
+                                archivo_guardado = instancia_pago.comprobante_disponible(
                                     instancia_pago.comprobante.name
                                 )
                             except Exception as exc:
@@ -478,7 +469,6 @@ def detalle_pago(request, pk):
     historial_intentos = pago.historial_intentos
     comprobante_registrado_historial = False
     comprobante_historial = None
-    almacenamiento_comprobante = pago._meta.get_field("comprobante").storage
     ultimo_intento_con_comprobante = False
     for intento in reversed(historial_intentos):
         ruta = (intento.get("comprobante") or "").strip()
@@ -486,7 +476,7 @@ def detalle_pago(request, pk):
         if not ruta:
             continue
         try:
-            intento["comprobante_disponible"] = almacenamiento_comprobante.exists(ruta)
+            intento["comprobante_disponible"] = pago.comprobante_disponible(ruta)
         except Exception:
             logger.warning(
                 "No se pudo verificar el comprobante del intento %s del pago %s",
@@ -559,15 +549,22 @@ def ver_comprobante_pago(request, pk):
     try:
         content_type, _ = mimetypes.guess_type(ruta_archivo)
         descargar = request.GET.get("download") == "1"
-        archivo = default_storage.open(ruta_archivo, "rb")
+        if ruta_archivo.startswith("db/"):
+            imagen = pago.comprobantes.using(pago._state.db).get(ruta=ruta_archivo)
+            archivo = ContentFile(bytes(imagen.contenido), name=ruta_archivo)
+        else:
+            archivo = pago.comprobante.storage.open(ruta_archivo, "rb")
         nombre_descarga = ruta_archivo.split("/")[-1]
-        return FileResponse(
+        respuesta = FileResponse(
             archivo,
             as_attachment=descargar,
             filename=nombre_descarga if descargar else None,
             content_type=content_type or "application/octet-stream",
         )
-    except Exception as exc:
+        respuesta["Cache-Control"] = "private, no-store"
+        respuesta["X-Content-Type-Options"] = "nosniff"
+        return respuesta
+    except (OSError, ObjectDoesNotExist) as exc:
         raise Http404("El archivo del comprobante no está disponible.") from exc
 
 

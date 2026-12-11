@@ -13,13 +13,13 @@ import subprocess
 import tempfile
 import zipfile
 from contextlib import closing
-from io import StringIO, TextIOWrapper
+from io import TextIOWrapper
 from pathlib import Path
 
 from django.apps import apps
 from django.conf import settings
 from django.core import serializers
-from django.core.management import BaseCommand, call_command
+from django.core.management import BaseCommand, CommandError, call_command
 from django.db import connections, router, transaction
 from django.utils import timezone
 
@@ -197,22 +197,22 @@ def _dump_json_por_app(alias, timestamp, destino, log):
 
         archivo = destino / f"{app_label}_{alias}_{timestamp}.json"
         try:
-            buffer = StringIO()
-            call_command(
-                "dumpdata",
-                *modelos_app,
-                database=alias,
-                indent=2,
-                use_base_manager=True,
-                exclude=MODELOS_EXCLUIDOS_JSON,
-                verbosity=0,
-                stdout=buffer,
-            )
-            archivo.write_text(buffer.getvalue(), encoding="utf-8")
+            # Con output= Django usa la codificación regional de Windows.
+            with archivo.open("w", encoding="utf-8") as stream:
+                call_command(
+                    "dumpdata",
+                    *modelos_app,
+                    database=alias,
+                    indent=2,
+                    use_base_manager=True,
+                    exclude=MODELOS_EXCLUIDOS_JSON,
+                    verbosity=0,
+                    stdout=stream,
+                )
             creados.append(archivo)
-        except Exception as error:  # noqa: BLE001 - se reporta y continúa con el resto
-            log(f"❌ Error en dumpdata ({app_label}): {error}")
+        except Exception as error:
             archivo.unlink(missing_ok=True)
+            raise CommandError(f"Respaldo incompleto. Falló la exportación de {app_label} ({alias}).") from error
     return creados
 
 

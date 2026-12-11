@@ -14,7 +14,6 @@ import time
 from pathlib import Path
 
 from django.conf import settings
-from django.core.management import call_command
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)

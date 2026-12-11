@@ -1,11 +1,12 @@
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from functools import cached_property
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -214,14 +215,45 @@ class Pago(TransicionMixin, models.Model):
     def requiere_comprobante(self):
         return self.metodo in self.METODOS_CON_COMPROBANTE
 
+    def guardar_con_comprobante(self, using):
+        """Guarda cada imagen en la misma base y transacción que el pago."""
+        from apps.pedidos.validators import tipo_real, validar_comprobante_imagen
+
+        archivo = self.comprobante
+        if not archivo or archivo._committed:
+            self.save(using=using)
+            return
+
+        validar_comprobante_imagen(archivo)
+        extension = "png" if tipo_real(archivo) == "image/png" else "jpg"
+        archivo.seek(0)
+        contenido = archivo.read()
+        ruta = f"db/{uuid.uuid4().hex}.{extension}"
+        with transaction.atomic(using=using):
+            self.comprobante = ruta
+            self.save(using=using)
+            ComprobantePago.objects.using(using).create(
+                ruta=ruta, pago_id=self.pk, contenido=contenido,
+            )
+            self.__dict__.pop("_rutas_comprobantes", None)
+
+    @cached_property
+    def _rutas_comprobantes(self):
+        return set(self.comprobantes.using(self._state.db).values_list("ruta", flat=True))
+
+    def comprobante_disponible(self, ruta):
+        if not ruta:
+            return False
+        if ruta.startswith("db/"):
+            return ruta in self._rutas_comprobantes
+        try:
+            return self.comprobante.storage.exists(ruta)
+        except OSError:
+            return False
+
     @property
     def comprobante_existe_en_disco(self) -> bool:
-        if not self.comprobante or not getattr(self.comprobante, "name", ""):
-            return False
-        try:
-            return bool(self.comprobante.storage.exists(self.comprobante.name))
-        except Exception:
-            return False
+        return self.comprobante_disponible(self.comprobante.name)
 
     def habilita_despacho(self):
         return self.estado == self.APROBADO
@@ -342,6 +374,18 @@ class Pago(TransicionMixin, models.Model):
                 info["motivo"] = texto
             resultado.append(info)
         return resultado
+
+
+class ComprobantePago(models.Model):
+    ruta = models.CharField(max_length=100, primary_key=True)
+    pago = models.ForeignKey(Pago, on_delete=models.CASCADE, related_name="comprobantes")
+    contenido = models.BinaryField()
+
+    class Meta:
+        db_table = "comprobante_pago"
+
+    def __str__(self):
+        return f"Comprobante del pago #{self.pago_id}"
 
 
 class DetallePago(models.Model):

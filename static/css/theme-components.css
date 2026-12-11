@@ -577,7 +577,7 @@
     text-wrap: balance;
     vertical-align: middle;
     font-family: var(--font-main, inherit);
-    font-size: 0.8rem;
+    font-size: var(--type-caption);
     font-weight: 700;
     letter-spacing: normal;
     text-transform: none;
@@ -647,7 +647,7 @@ table td[data-label="Estado logístico"] .badge:not(.rounded-circle),
     text-wrap: balance;
     box-sizing: border-box;
     font-family: var(--font-main, inherit);
-    font-size: 0.8rem !important;
+    font-size: var(--type-caption) !important;
     font-weight: 700;
     letter-spacing: normal !important;
     text-transform: none !important;
@@ -1080,8 +1080,12 @@ table td > .badge.bg-secondary:not(.rounded-circle) {
     --theme-count-border: #647da0;
     --theme-control-edge: #71839e;
     --theme-focus: #93c5fd;
+    /* Escala relativa al tamaño elegido en Accesibilidad. */
+    --type-body: 1rem;
+    --type-control: 0.9375rem;
     --type-small: 0.875rem;
     --type-caption: 0.8125rem;
+    --type-compact: 0.75rem;
 }
 
 [data-theme="dark"] { color-scheme: dark; }
@@ -1154,12 +1158,52 @@ table td > .badge.bg-secondary:not(.rounded-circle) {
     outline-offset: 2px;
 }
 
-.main-content :is(small, .small, .form-text):not(.badge, .btn, th),
-.main-content :is(.form-control-sm, .form-select-sm),
-.main-content .ct-field-box :is(.form-control, .form-select),
-.main-content .dataTables_info {
-    font-size: max(var(--type-small), 0.875em);
+body[data-ajax-shell],
+.main-content :is(p, li),
+.modal-body :is(p, li) {
+    font-size: var(--type-body);
+}
+
+.main-content .table td,
+.main-content :is(.form-control, .form-select, .form-label, .btn),
+.modal :is(.form-control, .form-select, .btn) {
+    font-size: var(--type-control);
+}
+
+.main-content .ct-field-box :is(.form-control, .form-select) {
+    font-size: var(--type-control) !important;
+}
+
+:is(.main-content, .modal) :is(small, .small, .form-text):not(.badge, .btn, th),
+.main-content :is(.btn-sm, .dataTables_info, .dataTables_length, .page-link),
+.sidebar-custom .nav-submenu .nav-link-premium,
+.app-topbar .navbar-notif-date {
+    font-size: var(--type-small);
     line-height: 1.4;
+}
+
+:is(.main-content, .modal) .badge:not(.rounded-circle),
+.app-topbar .navbar-role,
+.sidebar-custom .sidebar-brand-sub {
+    font-size: var(--type-caption);
+}
+
+.app-topbar.navbar-premium p,
+.quick-actions-panel .quick-action-button {
+    font-size: var(--type-small) !important;
+}
+
+.modal .modal-title {
+    font-size: 1.125rem;
+    line-height: 1.3;
+}
+
+@media (max-width: 575px) {
+    .main-content :is(.form-control, .form-select),
+    .modal :is(.form-control, .form-select),
+    .main-content .ct-field-box :is(.form-control, .form-select) {
+        font-size: var(--type-body) !important;
+    }
 }
 
 .main-content .table thead th {

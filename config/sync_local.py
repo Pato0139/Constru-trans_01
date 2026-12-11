@@ -77,6 +77,7 @@ MODELOS_SINCRONIZABLES = (
     "pedidos.DetallePedido",
     # 7. Pagos y facturación
     "pagos.Pago",
+    "pagos.ComprobantePago",
     "pagos.DetallePago",
     "pagos.Factura",
     # 8. Entregas y novedades
