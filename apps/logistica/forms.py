@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Exists, OuterRef, Q, Subquery
@@ -48,6 +50,7 @@ MOTIVOS_REASIGNACION = [
     ("conductor_ausente", "Enfermedad o ausencia del conductor"),
     ("falla_mecanica", "Falla mecánica del vehículo"),
     ("vehiculo_indisponible", "Indisponibilidad del vehículo"),
+    ("emergencia_carga", "Emergencia por mayor carga"),
     ("operativo", "Cambio operativo"),
     ("otro", "Otro motivo"),
 ]
@@ -79,6 +82,8 @@ class TransporteSelect(forms.Select):
                 "data-nombre": instance.placa,
                 "data-documento": f"{instance.tipo_vehiculo} · {instance.capacidad_carga:g} t",
                 "data-conductor": instance.conductor_actual_id or "",
+                "data-capacidad": str(instance.capacidad_carga),
+                "data-estado": instance.estado,
                 "data-en-uso": "1" if instance.tiene_entrega_activa else "",
             })
         return option
@@ -90,6 +95,11 @@ class ConductorTransporteField(forms.ModelChoiceField):
 
 
 class ReasignarRecursosForm(StrictForm):
+    peso_toneladas = forms.DecimalField(
+        required=False, min_value=Decimal("0.001"), decimal_places=3, max_digits=10,
+        label="Peso total de la carga (t)",
+        widget=forms.NumberInput(attrs={"class": "form-control", "placeholder": "Ej. 1.5"}),
+    )
     conductor = ConductorTransporteField(
         queryset=Conductor.objects.none(), required=False, label="Nuevo conductor",
         empty_label="Conservar conductor actual",
@@ -108,7 +118,13 @@ class ReasignarRecursosForm(StrictForm):
 
     def __init__(self, *args, entrega=None, **kwargs):
         super().__init__(*args, **kwargs)
+        from .services import peso_pedido_toneladas, priorizar_vehiculo_habitual
+
         alias = entrega._state.db if entrega else None
+        self.peso_calculado = peso_pedido_toneladas(entrega.pedido) if entrega else None
+        if self.peso_calculado is not None:
+            self.fields["peso_toneladas"].initial = self.peso_calculado
+            self.fields["peso_toneladas"].disabled = True
         reservas = ConductorVehiculo.objects.using(alias).filter(fecha_fin__isnull=True)
         activas = Entrega.objects.using(alias).filter(
             estado__in=("pendiente", "en_ruta"), vehiculo_id__isnull=False
@@ -118,8 +134,9 @@ class ReasignarRecursosForm(StrictForm):
             | Q(pk=entrega.conductor_id if entrega else None)
         )
         self.fields["conductor"].queryset = conductores.select_related("usuario").annotate(
-            vehiculo_activo_id=Subquery(activas.filter(conductor_id=OuterRef("pk"))
-                .order_by("fecha_asignacion", "pk").values("vehiculo_id")[:1]),
+            vehiculo_activo_id=Subquery(priorizar_vehiculo_habitual(
+                activas.filter(conductor_id=OuterRef("pk"))
+            ).values("vehiculo_id")[:1]),
             vehiculo_reservado_id=Subquery(reservas.filter(conductor_id=OuterRef("pk"))
                 .order_by("fecha_asignacion", "pk").values("vehiculo_id")[:1]),
         ).order_by("usuario__nombres", "usuario__apellidos")
@@ -141,6 +158,11 @@ class ReasignarRecursosForm(StrictForm):
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get("motivo") == "emergencia_carga":
+            if not cleaned.get("peso_toneladas"):
+                self.add_error("peso_toneladas", "Indica el peso total verificado en toneladas.")
+            if not cleaned.get("vehiculo"):
+                self.add_error("vehiculo", "Selecciona un vehículo de mayor capacidad.")
         if cleaned.get("motivo") == "otro" and not (cleaned.get("detalle_motivo") or "").strip():
             self.add_error("detalle_motivo", "Describe el motivo de la reasignación.")
         if not cleaned.get("conductor") and not cleaned.get("vehiculo"):

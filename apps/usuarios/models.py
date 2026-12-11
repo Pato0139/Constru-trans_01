@@ -492,7 +492,7 @@ class Conductor(models.Model):
         return (
             ConductorVehiculo.objects.filter(conductor=self, fecha_fin__isnull=True)
             .select_related("vehiculo")
-            .order_by("-fecha_asignacion")
+            .order_by("fecha_asignacion", "pk")
             .first()
         )
 
@@ -502,17 +502,22 @@ class Conductor(models.Model):
         return asignacion.vehiculo if asignacion else None
 
     def asignar_vehiculo(self, vehiculo):
-        from apps.logistica.models import ConductorVehiculo
+        from apps.logistica.models import ConductorVehiculo, Entrega
 
         if vehiculo is None:
-            raise ValueError("El vehículo no puede ser None para la asignación.")
-        if self.vehiculo_actual and self.vehiculo_actual.id_vehiculo == vehiculo.id_vehiculo:
-            return self.vehiculo_actual
-        ConductorVehiculo.objects.filter(conductor=self, fecha_fin__isnull=True).update(
-            fecha_fin=now()
-        )
-        nueva_asignacion = ConductorVehiculo.objects.create(conductor=self, vehiculo=vehiculo)
-        return nueva_asignacion
+            raise ValueError("Selecciona un vehículo.")
+        alias = self._state.db or "default"
+        with transaction.atomic(using=alias):
+            Conductor.objects.using(alias).select_for_update().get(pk=self.pk)
+            activas = ConductorVehiculo.objects.using(alias).filter(conductor=self, fecha_fin__isnull=True)
+            if activas.filter(vehiculo=vehiculo).exists():
+                raise ValueError("El conductor ya tiene asignado ese vehículo.")
+            if Entrega.objects.using(alias).filter(
+                conductor=self, estado__in=["pendiente", "en_ruta"]
+            ).exclude(pedido__estado__in=["entregado", "cancelado"]).exists():
+                raise ValueError("Hay entregas activas. Gestiona la reasignación desde el pedido.")
+            activas.update(fecha_fin=now())
+            return ConductorVehiculo.objects.using(alias).create(conductor=self, vehiculo=vehiculo)
 
 
 class Notificacion(models.Model):

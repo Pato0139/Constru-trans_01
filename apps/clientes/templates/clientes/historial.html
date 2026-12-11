@@ -48,6 +48,11 @@
                 <input type="text" name="q"
                     class="form-control form-control-sm bg-surface text-white" placeholder="Buscar por ID, material o destino..." value="{{ q }}" autocomplete="off">
             </div>
+            <div class="col-md-3">
+                <input type="search" name="destino" value="{{ destino }}"
+                    class="form-control form-control-sm bg-surface text-white filter-input"
+                    data-filter-label="Destino" data-filter-rule="address" aria-label="Destino" placeholder="Ciudad o dirección" autocomplete="off">
+            </div>
             <div class="col-md-2">
                 <select name="estado" class="form-select form-select-sm bg-surface text-white">
                     <option value="">Estado final (Todos)</option>
@@ -117,7 +122,7 @@
                 <tr>
                     <td colspan="6" class="text-center py-5 text-muted">
                         <i class="bi bi-clock-history display-6 d-block mb-2 opacity-50"></i>
-                        No tienes pedidos en tu historial aún.
+                        {% if has_filters %}No hay pedidos que coincidan con los filtros.{% else %}No tienes pedidos en tu historial aún.{% endif %}
                     </td>
                 </tr>
                 {% endfor %}

@@ -26,6 +26,7 @@ from django.utils.timezone import now
 from apps.catalogo.models import MaterialConstruccion as Material
 from apps.logistica.forms import AsignarVehiculoForm
 from apps.logistica.models import ConductorVehiculo
+from apps.logistica.services import notificar_reserva_vehiculo
 from apps.pedidos.models import Pedido
 from apps.pedidos.utils import filtrar_pedidos_con_pago_recibido
 from apps.usuarios.weather import get_route_weather
@@ -922,6 +923,18 @@ def panel_conductor(request):
     entregas_activas = _adjuntar_historial_reagendamientos(entregas_activas)
 
     # Próxima entrega para pronóstico del clima
+    vehiculos_cargo = {}
+    if request.user.rol == "conductor":
+        asignaciones = ConductorVehiculo.objects.filter(
+            conductor=conductor, fecha_fin__isnull=True
+        ).select_related("vehiculo").order_by("fecha_asignacion", "pk")
+        for asignacion in asignaciones:
+            vehiculos_cargo[asignacion.vehiculo_id] = {"vehiculo": asignacion.vehiculo, "pedidos": []}
+        for entrega in entregas_activas:
+            if entrega.vehiculo_id:
+                ficha = vehiculos_cargo.setdefault(entrega.vehiculo_id, {"vehiculo": entrega.vehiculo, "pedidos": []})
+                ficha["pedidos"].append(entrega.pedido_id)
+
     proxima_entrega = entregas_activas[0] if entregas_activas else None
     clima_ruta = None
     if proxima_entrega:
@@ -934,6 +947,7 @@ def panel_conductor(request):
     context = {
         "conductor": conductor,
         "entregas": entregas_activas,
+        "vehiculos_cargo": list(vehiculos_cargo.values()),
         "proxima_entrega": proxima_entrega,
         "clima_ruta": clima_ruta,
         "envios_pendientes_count": envios_pendientes,
@@ -1877,7 +1891,7 @@ def lista_conductores(request):
     for c in conductores:
         # Calcular vehículo asignado actual
         asig = getattr(c.conductor_profile, "asignaciones_activas", None) if c.conductor_profile else None
-        c.vehiculo_asignado_obj = asig[0].vehiculo if asig else None
+        c.vehiculos_asignados = [a.vehiculo for a in asig or []]
         # Envíos activos en curso
         entregas = getattr(c.conductor_profile, "entregas_activas", None) if c.conductor_profile else None
         c.envios_activos_count = len(entregas) if entregas else 0
@@ -2374,12 +2388,8 @@ def asignar_vehiculo_conductor(request, conductor_id):
                     ):
                         messages.info(request, "El conductor ya tiene asignado ese vehículo.")
                     else:
-                        conductor.asignaciones_vehiculo.filter(fecha_fin__isnull=True).update(
-                            fecha_fin=now()
-                        )
-                        ConductorVehiculo.objects.create(
-                            conductor=conductor, vehiculo=vehiculo_seleccionado
-                        )
+                        reserva = conductor.asignar_vehiculo(vehiculo_seleccionado)
+                        notificar_reserva_vehiculo(reserva)
                         messages.success(
                             request,
                             f"Vehículo {vehiculo_seleccionado.placa} asignado a {usuario.nombres} correctamente.",

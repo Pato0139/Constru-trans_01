@@ -511,6 +511,7 @@ def historial_pedidos(request):
         return redirect("usuarios:panel")
 
     q = request.GET.get("q", "").strip()
+    destino = request.GET.get("destino", "").strip()
     fecha = request.GET.get("fecha", "").strip()
     estado = request.GET.get("estado", "").strip()
 
@@ -535,6 +536,8 @@ def historial_pedidos(request):
             | Q(detalles__material__nombre__icontains=q)
             | Q(direccion_destino__icontains=q)
         ).distinct()
+    if destino:
+        pedidos = pedidos.filter(direccion_destino__icontains=destino)
     if fecha:
         pedidos = pedidos.filter(
             Q(fecha_entrega_real__date=fecha) | Q(fecha_solicitud__date=fecha)
@@ -547,7 +550,8 @@ def historial_pedidos(request):
         "q": q,
         "fecha": fecha,
         "estado": estado,
-        "has_filters": bool(q or fecha or estado),
+        "destino": destino,
+        "has_filters": bool(q or fecha or estado or destino),
     }
 
     return render(request, "clientes/historial.html", context)
