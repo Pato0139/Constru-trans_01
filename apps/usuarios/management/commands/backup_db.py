@@ -18,8 +18,9 @@ from pathlib import Path
 
 from django.apps import apps
 from django.conf import settings
+from django.core import serializers
 from django.core.management import BaseCommand, call_command
-from django.db import connections, transaction
+from django.db import connections, router, transaction
 from django.utils import timezone
 
 from apps.usuarios.backup_restore import verificar_integridad_sqlite
@@ -35,6 +36,31 @@ MODELOS_EXCLUIDOS_JSON = [
 ]
 
 
+def _registros_zip_neon():
+    aplicaciones = [
+        (app, None) for app in apps.get_app_configs() if app.label not in MODELOS_EXCLUIDOS_JSON
+    ]
+    for modelo in serializers.sort_dependencies(aplicaciones, allow_cycles=True):
+        meta = modelo._meta
+        if meta.proxy or meta.label_lower in MODELOS_EXCLUIDOS_JSON or not router.allow_migrate_model("default", modelo):
+            continue
+        foraneas = [
+            field.name for field in meta.local_fields
+            if field.many_to_one and hasattr(field.related_model, "natural_key")
+        ]
+        relaciones = [
+            field.name for field in meta.local_many_to_many if field.remote_field.through._meta.auto_created
+        ]
+        relaciones += [
+            f"{field.name}__content_type" for field in meta.local_many_to_many
+            if field.name in relaciones and field.related_model._meta.label_lower == "auth.permission"
+        ]
+        registros = modelo._base_manager.using("default").order_by("pk")
+        if foraneas:
+            registros = registros.select_related(*foraneas)
+        yield from registros.prefetch_related(*relaciones).iterator(chunk_size=1000)
+
+
 def generar_zip_neon():
     """Exporta los datos de Django desde una sola instantánea de PostgreSQL."""
     archivo = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
@@ -46,13 +72,11 @@ def generar_zip_neon():
             with zipfile.ZipFile(archivo, "w", compression=zipfile.ZIP_DEFLATED) as zip_file:
                 with zip_file.open("neon_datos.json", "w") as member:
                     with TextIOWrapper(member, encoding="utf-8") as stream:
-                        call_command(
-                            "dumpdata",
-                            database="default",
-                            natural_foreign=True,
-                            use_base_manager=True,
-                            exclude=MODELOS_EXCLUIDOS_JSON,
-                            stdout=stream,
+                        serializers.serialize(
+                            "json",
+                            _registros_zip_neon(),
+                            use_natural_foreign_keys=True,
+                            stream=stream,
                         )
         archivo.seek(0)
     except BaseException:

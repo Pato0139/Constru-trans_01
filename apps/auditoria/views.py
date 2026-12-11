@@ -134,9 +134,11 @@ def _resolver_envios(registros):
 def _fila_json(registro):
     usuario = (
         format_html(
-            '<span class="badge bg-info text-dark fw-semibold px-2 py-1 auditoria-user-badge" title="{}">{}</span>',
+            '<span class="auditoria-user"><strong>{}</strong>{}</span>',
             registro.usuario.username,
-            registro.usuario.username,
+            format_html('<small>{}</small>', registro.usuario.email)
+            if registro.usuario.email and registro.usuario.email.casefold() != registro.usuario.username.casefold()
+            else "",
         )
         if registro.usuario
         else format_html(
@@ -202,6 +204,7 @@ def lista_historial(request):
                 | Q(modulo__icontains=search_value)
                 | Q(tabla__icontains=search_value)
                 | Q(usuario__username__icontains=search_value)
+                | Q(usuario__email__icontains=search_value)
                 | Q(usuario__nombres__icontains=search_value)
                 | Q(usuario__apellidos__icontains=search_value)
                 | Q(elemento_id__icontains=search_value)

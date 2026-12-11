@@ -91,12 +91,15 @@
         color: #64748b !important;
     }
 
-    .auditoria-user-badge {
-        display: inline-block;
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        vertical-align: middle;
+    .auditoria-user {
+        display: grid;
+        gap: 0.15rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .auditoria-user small {
+        color: var(--color-muted);
     }
 
     .auditoria-desc-text {
@@ -267,7 +270,7 @@
                         <i class="bi bi-person me-1 text-accent"></i>Usuario
                     </label>
                     <input type="text" name="usuario" value="{{ usuario_actual }}"
-                        class="form-control form-control-sm filter-input" placeholder="Nombre de usuario">
+                        class="form-control form-control-sm filter-input" placeholder="Nombre de usuario o correo">
                 </div>
                 <div class="col-12 col-sm-6 col-md-4 col-xl" style="min-width: 150px;">
                     <label class="form-label small text-white-50 fw-bold mb-1">

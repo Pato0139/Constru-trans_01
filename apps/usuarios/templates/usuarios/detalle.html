@@ -4,7 +4,7 @@
 {% block title %}Mi Perfil - Administrador | Constru-Trans{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.6">
+<link rel="stylesheet" href="{% static 'css/perfil-moderno.css' %}?v=1.7">
 {% endblock %}
 
 {% block extra_js %}
@@ -98,7 +98,7 @@
 
         <!-- Columna derecha: Gestión de Sistema (Admin) -->
         <div class="col-lg-7" data-aos="fade-left">
-            <section class="ct-profile-card ct-profile-card--right">
+            <section class="ct-profile-card ct-profile-card--right ct-profile-card--admin-system">
                 <h2 class="ct-panel-title">Gestión de Sistema</h2>
 
                 <div class="ct-kpi-grid">
@@ -136,41 +136,40 @@
                         </a>
                     </div>
                 </div>
+                <div class="ct-profile-bottom-strip ct-admin-account-grid">
+                    <div class="ct-bottom-card">
+                        <div class="ct-bottom-card__kicker"><i class="bi bi-person-badge"></i> Credenciales de Cuenta</div>
+                        <div class="ct-bottom-card__main">@{{ usuario.username }}</div>
+                        <div class="ct-bottom-card__meta">
+                            Documento: {{ usuario.tipo_documento|default:"CC" }} {{ usuario.documento|default:"No registrado" }} ·
+                            Estado: <span class="ct-status-ok">{{ usuario.estado|default:"activo"|capfirst }}</span>
+                        </div>
+                    </div>
+                    <div class="ct-bottom-card">
+                        <div class="ct-bottom-card__kicker"><i class="bi bi-shield-lock"></i> Seguridad y Registro</div>
+                        <div class="ct-bottom-card__main">Cuenta verificada desde {{ usuario.date_joined|date:"d/m/Y" }}</div>
+                        <div class="ct-bottom-card__meta">
+                            Sesión protegida con contraseña cifrada y respaldo automático local.
+                        </div>
+                    </div>
+                    <div class="ct-bottom-card">
+                        <div class="ct-bottom-card__kicker"><i class="bi bi-lightning-charge"></i> Accesos Directos</div>
+                        <div class="ct-quick-pills">
+                            <a href="{% url 'usuarios:lista_usuarios' %}" class="ct-quick-pill"><i class="bi bi-people"></i>
+                                Usuarios</a>
+                            <a href="{% url 'pedidos:lista_pedidos_admin' %}" class="ct-quick-pill"><i class="bi bi-truck"></i>
+                                Pedidos</a>
+                            <a href="{% url 'auditoria:lista_historial' %}" class="ct-quick-pill"><i class="bi bi-journal-text"></i>
+                                Auditoría</a>
+                            <a href="{% url 'reportes:reportes_admin' %}" class="ct-quick-pill"><i class="bi bi-bar-chart"></i>
+                                Reportes</a>
+                        </div>
+                    </div>
+                </div>
             </section>
         </div>
     </div>
 
-    <!-- Franja inferior: Seguridad, Registro y Accesos Directos -->
-    <div class="ct-profile-bottom-strip" data-aos="fade-up">
-        <div class="ct-bottom-card">
-            <div class="ct-bottom-card__kicker"><i class="bi bi-person-badge"></i> Credenciales de Cuenta</div>
-            <div class="ct-bottom-card__main">@{{ usuario.username }}</div>
-            <div class="ct-bottom-card__meta">
-                Documento: {{ usuario.tipo_documento|default:"CC" }} {{ usuario.documento|default:"No registrado" }} ·
-                Estado: <span class="ct-status-ok">{{ usuario.estado|default:"activo"|capfirst }}</span>
-            </div>
-        </div>
-        <div class="ct-bottom-card">
-            <div class="ct-bottom-card__kicker"><i class="bi bi-shield-lock"></i> Seguridad y Registro</div>
-            <div class="ct-bottom-card__main">Cuenta verificada desde {{ usuario.date_joined|date:"d/m/Y" }}</div>
-            <div class="ct-bottom-card__meta">
-                Sesión protegida con contraseña cifrada y respaldo automático local.
-            </div>
-        </div>
-        <div class="ct-bottom-card">
-            <div class="ct-bottom-card__kicker"><i class="bi bi-lightning-charge"></i> Accesos Directos</div>
-            <div class="ct-quick-pills">
-                <a href="{% url 'usuarios:lista_usuarios' %}" class="ct-quick-pill"><i class="bi bi-people"></i>
-                    Usuarios</a>
-                <a href="{% url 'pedidos:lista_pedidos_admin' %}" class="ct-quick-pill"><i class="bi bi-truck"></i>
-                    Pedidos</a>
-                <a href="{% url 'auditoria:lista_historial' %}" class="ct-quick-pill"><i class="bi bi-journal-text"></i>
-                    Auditoría</a>
-                <a href="{% url 'reportes:reportes_admin' %}" class="ct-quick-pill"><i class="bi bi-bar-chart"></i>
-                    Reportes</a>
-            </div>
-        </div>
-    </div>
 </div>
 
 {% if usuario.foto_perfil and not fotos_perfil_no_disponibles %}

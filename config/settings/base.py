@@ -242,6 +242,10 @@ LOCAL_DATABASE = {
     "OPTIONS": {
         "timeout": 30,
         "check_same_thread": False,
+        # Permite lecturas concurrentes y aplica el tiempo de espera antes de
+        # leer stock en transacciones que después necesitan escribir.
+        "init_command": "PRAGMA journal_mode=WAL",
+        "transaction_mode": "IMMEDIATE",
     },
 }
 
@@ -256,6 +260,9 @@ if database_url:
     if "OPTIONS" not in remote_database:
         remote_database["OPTIONS"] = {}
     if remote_database.get("ENGINE") == "django.db.backends.postgresql":
+        host = remote_database.get("HOST") or ""
+        if host.endswith(".neon.tech"):
+            remote_database["HOST"] = host.replace("-pooler.", ".", 1)
         # Neon (serverless) puede tardar 6-12s al despertar de auto-suspend;
         # el socket check rápido en config/utils.py corta en <=3s si realmente no hay red.
         remote_database["OPTIONS"].setdefault("connect_timeout", 15)

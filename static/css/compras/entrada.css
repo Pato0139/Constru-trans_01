@@ -5,7 +5,7 @@
 .entry-card{background:var(--card-bg,#151d2b);border:1px solid var(--color-border,rgba(148,163,184,.18));border-radius:16px;padding:clamp(1rem,2vw,1.5rem);margin-bottom:1rem;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .entry-card-heading{justify-content:flex-start;margin-bottom:1.25rem}.entry-card-heading h2{font-size:1.02rem;font-weight:800;margin:0 0 .2rem}.entry-card-heading p{font-size:.83rem}.entry-step{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:rgba(245,158,11,.13);color:#f59e0b;font-weight:800}
 .entry-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.entry-meta-grid>div,.entry-field{min-width:0}.entry-meta-grid label,.entry-field>label{display:block;font-size:.8rem;font-weight:700;margin-bottom:.4rem}.entry-meta-grid label b,.entry-field label b{color:#f59e0b}.entry-meta-grid label small{font-size:.7rem;color:#94a3b8;font-weight:500;margin-left:.25rem}.entry-meta-grid textarea{min-height:42px}
-.entry-line{border:1px solid rgba(148,163,184,.2);border-radius:13px;padding:1rem;margin:.8rem 0;background:rgba(15,23,42,.38)}.entry-line-top{font-size:.78rem;color:#94a3b8;font-weight:700;margin-bottom:.85rem}.entry-line-top b{color:#f59e0b}.entry-fields-grid{display:grid;grid-template-columns:minmax(180px,1.45fr) minmax(130px,.85fr) minmax(160px,1fr) minmax(210px,1.25fr) minmax(145px,.85fr);gap:1rem;align-items:stretch}.entry-field{display:flex;flex-direction:column;justify-content:flex-start;min-width:0}.entry-field>label{min-height:2.2em;display:flex;align-items:flex-end}.entry-field>.form-control,.entry-field>.form-select{width:100%;min-height:42px}.entry-field .form-check{min-height:1.5rem;margin-top:.45rem!important;display:flex;align-items:flex-start;gap:.4rem}.entry-field .form-check-label{font-size:.72rem;line-height:1.25}.entry-field small{display:block;font-size:.7rem;color:#94a3b8;margin-top:.35rem}.entry-stock-hint strong{color:#38bdf8}.entry-subtotal{display:flex;flex-direction:column;justify-content:center;gap:.3rem;border-left:2px solid #f59e0b;padding:.35rem .7rem;min-width:0}.entry-subtotal span,.entry-subtotal small{font-size:.7rem;color:#94a3b8}.entry-subtotal strong{font-size:1.05rem;color:#fbbf24;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.entry-total{justify-content:flex-end;border-top:1px solid rgba(148,163,184,.2);padding-top:1rem;margin-top:1rem;font-weight:700}.entry-total strong{font-size:1.35rem;color:#fbbf24}.entry-actions{justify-content:flex-end;padding:.25rem 0 1rem}
+.entry-line{border:1px solid rgba(148,163,184,.2);border-radius:13px;padding:1rem;margin:.8rem 0;background:rgba(15,23,42,.38)}.entry-line-top{font-size:.78rem;color:#94a3b8;font-weight:700;margin-bottom:.85rem}.entry-line-top b{color:#f59e0b}.entry-fields-grid{display:grid;grid-template-columns:minmax(180px,1.45fr) minmax(130px,.85fr) minmax(160px,1fr) minmax(210px,1.25fr) minmax(145px,.85fr);gap:1rem;align-items:stretch}.entry-field{display:flex;flex-direction:column;justify-content:flex-start;min-width:0}.entry-field>label{min-height:0;display:flex;align-items:flex-end}.entry-field>.form-control,.entry-field>.form-select{width:100%;min-height:42px}.entry-field .form-check{min-height:1.5rem;margin-top:.45rem!important;display:flex;align-items:flex-start;gap:.4rem}.entry-field .form-check-label{font-size:.72rem;line-height:1.25}.entry-field small{display:block;font-size:.7rem;color:#94a3b8;margin-top:.35rem}.entry-stock-hint strong{color:#38bdf8}.entry-subtotal{display:flex;flex-direction:column;justify-content:center;gap:.3rem;border-left:2px solid #f59e0b;padding:.35rem .7rem;min-width:0}.entry-subtotal span,.entry-subtotal small{font-size:.7rem;color:#94a3b8}.entry-subtotal strong{font-size:1.05rem;color:#fbbf24;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.entry-total{justify-content:flex-end;border-top:1px solid rgba(148,163,184,.2);padding-top:1rem;margin-top:1rem;font-weight:700}.entry-total strong{font-size:1.35rem;color:#fbbf24}.entry-actions{justify-content:flex-end;padding:.25rem 0 1rem}
 .purchase-entry-page input,.purchase-entry-page select,.purchase-entry-page textarea{max-width:100%}.entry-line [name$="-DELETE"]{display:none}
 [data-theme="light"] .entry-card{background:#fff;color:#0f172a;border-color:#dbe2ea}[data-theme="light"] .entry-line{background:#f8fafc;border-color:#dbe2ea}[data-theme="light"] .entry-meta-grid label,[data-theme="light"] .entry-field>label{color:#334155}
 @media(max-width:1100px){.entry-fields-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.entry-material-field{grid-column:1/-1}.entry-subtotal{min-height:75px}}
@@ -25,14 +25,13 @@
 .purchase-entry-page .entry-field {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 2.5rem 44px auto;
+    grid-template-rows: auto minmax(44px, auto) auto;
     justify-content: stretch;
     gap: .4rem;
     align-content: start;
 }
 .purchase-entry-page .entry-material-field {
     grid-column: auto;
-    grid-template-rows: 2.5rem minmax(44px, auto) auto;
 }
 .purchase-entry-page .entry-field > label {
     display: flex;
@@ -78,7 +77,36 @@
 .entry-price-choice label { margin: 0; font-size: .8rem; line-height: 1.4; cursor: pointer; }
 .purchase-entry-page .sale-price.is-updating { border-color: var(--color-primary, #f59e0b); }
 .entry-price-status { display: block; margin-top: .3rem; font-size: .75rem; color: var(--color-muted, #94a3b8); }
-[data-theme="light"] .purchase-entry-page .entry-line { background: #fff; border-color: #dbe2ea; }
+[data-theme="light"] .purchase-entry-page .entry-line {
+    background: #f5f8ff;
+    border-color: #bdcee7;
+}
+.purchase-entry-page .entry-card-heading a { font-size: .85rem; font-weight: 600; }
+.purchase-entry-page .entry-line-top { color: inherit; font-size: .9rem; margin-bottom: .65rem; }
+.purchase-entry-page .entry-line-top span { display: flex; align-items: center; gap: .5rem; }
+.purchase-entry-page .entry-line-top span::before {
+    content: ""; width: .25rem; height: 1rem; border-radius: 1rem; background: #f59e0b;
+}
+.purchase-entry-page .entry-field > .app-select > summary { min-height: 44px; padding-block: .5rem; }
+.purchase-entry-page .entry-line-summary { font-weight: 600; }
+.purchase-entry-page .entry-subtotal span { font-size: .82rem; }
+.purchase-entry-page .entry-total { flex-wrap: wrap; }
+[data-theme="light"] .purchase-entry-page :is(.entry-card-heading p, .entry-field small, .entry-price-status, .entry-line-summary, .entry-subtotal span, .entry-meta-grid small) {
+    color: #405572;
+}
+[data-theme="light"] .purchase-entry-page :is(.entry-stock-hint strong, .entry-card-heading a, .entry-line-top span) {
+    color: #174a9a;
+}
+[data-theme="light"] .purchase-entry-page :is(.entry-total strong, .entry-subtotal strong, .entry-step, .purchase-entry-eyebrow, label b) {
+    color: #984000;
+}
+[data-theme="light"] .purchase-entry-page .entry-line :is(input.form-control, .app-select summary) {
+    background-color: #fff !important;
+    border-color: #91a8c8 !important;
+}
+@media (min-width: 601px) {
+    .purchase-entry-page #add-entry-material { flex-shrink: 0; }
+}
 .entry-line-summary {
     display: flex;
     justify-content: space-between;
@@ -101,4 +129,27 @@
 }
 @container (max-width: 600px) {
     .purchase-entry-page .entry-fields-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.swal2-popup.entry-confirm {
+    background: var(--card-bg, #151d2b);
+    color: var(--color-text, #f1f5f9);
+    border: 1px solid var(--color-border, #37465d);
+    border-radius: 1rem;
+    width: min(30rem, 100%);
+}
+.entry-confirm .swal2-title,
+.entry-confirm .swal2-html-container { color: inherit; }
+.entry-confirm .swal2-actions { gap: .75rem; padding-inline: 1rem; }
+.entry-confirm .swal2-actions .btn { min-height: 44px; font-weight: 600; }
+.entry-confirm .swal2-actions .entry-review {
+    color: inherit;
+    border: 1px solid currentColor;
+}
+.entry-confirm .entry-review:is(:hover, :focus-visible) {
+    background: rgba(100, 116, 139, .18);
+}
+@media (max-width: 420px) {
+    .entry-confirm .swal2-actions { width: 100%; }
+    .entry-confirm .swal2-actions .btn { width: 100%; }
 }

@@ -2,24 +2,28 @@
 {% load static %}
 {% load currency_tags %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/compras/detalle.css' %}?v=2">
+{% endblock %}
+
 {% block content %}
-<div class="container-fluid py-4">
+<div class="container-fluid py-4 purchase-detail">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="text-white mb-0">
-            <i class="fas fa-file-invoice-dollar me-2"></i> Detalle de Entrada
+        <h2 class="mb-0">
+            <i class="bi bi-file-earmark-text me-2"></i> Detalle de Entrada
         </h2>
         <div class="d-flex gap-2">
             <a href="{% url 'compras:lista_compras' %}" class="btn btn-outline-light">
-                <i class="fas fa-arrow-left me-1"></i> Volver
+                <i class="bi bi-arrow-left me-1"></i> Volver
             </a>
         </div>
     </div>
 
     {% if messages %}
     {% for message in messages %}
-    <div class="alert alert-{{ message.tags }} alert-dismissible fade show bg-dark border-{{ message.tags }} text-white" role="alert">
-        <i class="fas fa-check-circle me-2"></i> {{ message }}
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show border-{{ message.tags }}" role="alert">
+        <i class="bi bi-check-circle me-2"></i> {{ message }}
+        <button type="button" class="btn-close " data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
     {% endfor %}
     {% endif %}
@@ -27,18 +31,18 @@
     <div class="row">
         <!-- Información de la Orden -->
         <div class="col-lg-8">
-            <div class="card bg-dark border-secondary shadow-lg mb-4 glass-card">
-                <div class="card-header border-secondary bg-transparent">
-                    <h5 class="text-white mb-0"><i class="fas fa-info-circle me-2 text-info"></i> Información de la Orden</h5>
+            <div class="card shadow-sm mb-4 purchase-panel">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-info-circle me-2 text-info"></i> Información de la Orden</h5>
                 </div>
                 <div class="card-body">
                     <div class="row g-4">
                         <div class="col-md-6">
-                            <label class="text-white-50 small text-uppercase">Número de Orden</label>
-                            <h4 class="text-white fw-bold">{{ compra.numero_entrada }}</h4>
+                            <label class="purchase-muted small text-uppercase">Número de Orden</label>
+                            <h4 class="fw-bold">{{ compra.numero_entrada }}</h4>
                         </div>
                         <div class="col-md-6">
-                            <label class="text-white-50 small text-uppercase">Estado</label>
+                            <label class="purchase-muted small text-uppercase">Estado</label>
                             <div>
                                 <span class="badge rounded-pill px-3 py-2 
                                     {% if compra.estado == 'pendiente' %}bg-warning text-dark
@@ -49,45 +53,45 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <label class="text-white-50 small text-uppercase">Proveedor</label>
-                            <p class="text-white mb-0 fs-5">{{ compra.proveedor.nombre }}</p>
+                            <label class="purchase-muted small text-uppercase">Proveedor</label>
+                            <p class="mb-0 fs-5">{{ compra.proveedor.nombre }}</p>
                         </div>
                         <div class="col-md-6">
-                            <label class="text-white-50 small text-uppercase">NIT / ID Proveedor</label>
-                            <p class="text-white mb-0 fs-5">{{ compra.proveedor.nit }}</p>
+                            <label class="purchase-muted small text-uppercase">NIT / ID Proveedor</label>
+                            <p class="mb-0 fs-5">{{ compra.proveedor.nit }}</p>
                         </div>
                         <div class="col-md-6">
-                            <label class="text-white-50 small text-uppercase">Fecha de Registro</label>
-                            <p class="text-white mb-0">{{ compra.fecha_compra|date:"d/m/Y h:i A" }}</p>
+                            <label class="purchase-muted small text-uppercase">Fecha de Registro</label>
+                            <p class="mb-0">{{ compra.fecha_compra|date:"d/m/Y h:i A" }}</p>
                         </div>
                         <div class="col-md-6">
-                            <label class="text-white-50 small text-uppercase">Factura / comprobante</label>
-                            <p class="text-white mb-0">{{ compra.numero_factura|default:"No registrada" }}</p>
+                            <label class="purchase-muted small text-uppercase">Factura / comprobante</label>
+                            <p class="mb-0">{{ compra.numero_factura|default:"No registrada" }}</p>
                         </div>
                         <div class="col-md-6">
-                            <label class="text-white-50 small text-uppercase">Registrado Por</label>
-                            <p class="text-white mb-0">
-                                <i class="fas fa-user-circle me-1 text-info"></i>
+                            <label class="purchase-muted small text-uppercase">Registrado Por</label>
+                            <p class="mb-0">
+                                <i class="bi bi-person-circle me-1 text-info"></i>
                                 {{ compra.usuario.get_full_name|default:compra.usuario.username|default:"N/A" }}
                             </p>
                         </div>
                         <div class="col-12">
                             <hr class="border-secondary">
-                            <label class="text-white-50 small text-uppercase">Observaciones</label>
-                            <p class="text-white-50 mt-1 mb-0">{{ compra.observaciones|default:"Sin observaciones" }}</p>
+                            <label class="purchase-muted small text-uppercase">Observaciones</label>
+                            <p class="purchase-muted mt-1 mb-0">{{ compra.observaciones|default:"Sin observaciones" }}</p>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Tabla de Materiales -->
-            <div class="card bg-dark border-secondary shadow-lg glass-card">
-                <div class="card-header border-secondary bg-transparent">
-                    <h5 class="text-white mb-0"><i class="fas fa-list me-2 text-warning"></i> Materiales Solicitados</h5>
+            <div class="card shadow-sm purchase-panel">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-list-ul me-2 text-warning"></i> Materiales Solicitados</h5>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-dark table-hover mb-0 no-datatable">
+                        <table class="table table-hover mb-0 no-datatable">
                             <thead class="text-uppercase small text-muted border-secondary">
                                 <tr>
                                     <th class="ps-4">#</th>
@@ -101,23 +105,23 @@
                             <tbody>
                                 {% for detalle in compra.detalles.all %}
                                 <tr class="border-secondary">
-                                    <td class="ps-4 text-white-50">{{ forloop.counter }}</td>
+                                    <td class="ps-4 purchase-muted">{{ forloop.counter }}</td>
                                     <td>
                                         <div class="d-flex align-items-center">
-                                            <div class="avatar avatar-sm bg-secondary rounded-circle me-3 d-flex align-items-center justify-content-center">
-                                                <i class="fas fa-cube text-white small"></i>
+                                            <div class="purchase-icon rounded-circle me-3 d-flex align-items-center justify-content-center">
+                                                <i class="bi bi-box-seam small"></i>
                                             </div>
-                                            <span class="text-white fw-medium">{{ detalle.material_nombre|default:detalle.material.nombre }}</span>
+                                            <span class="fw-medium">{{ detalle.material_nombre|default:detalle.material.nombre }}</span>
                                         </div>
                                     </td>
-                                    <td class="text-center text-white">{{ detalle.cantidad }} {{ detalle.unidad_medida_abreviatura|default:detalle.material.unidad_medida.abreviatura }}</td>
-                                    <td class="text-end text-white-50">{{ detalle.precio_unitario|currency }}</td>
-                                    <td class="text-end text-white-50">{% if detalle.precio_venta_unitario is not None %}{{ detalle.precio_venta_unitario|currency }}{% else %}No registrado{% endif %}</td>
+                                    <td class="text-center">{{ detalle.cantidad }} {{ detalle.unidad_medida_abreviatura|default:detalle.material.unidad_medida.abreviatura }}</td>
+                                    <td class="text-end purchase-muted">{{ detalle.precio_unitario|currency }}</td>
+                                    <td class="text-end purchase-muted">{% if detalle.precio_venta_unitario is not None %}{{ detalle.precio_venta_unitario|currency }}{% else %}No registrado{% endif %}</td>
                                     <td class="text-end pe-4 fw-bold text-success">{{ detalle.subtotal|currency }}</td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="6" class="text-center py-4 text-white-50">
+                                    <td colspan="6" class="text-center py-4 purchase-muted">
                                         Esta orden no tiene materiales registrados.
                                     </td>
                                 </tr>
@@ -131,28 +135,28 @@
 
         <!-- Sidebar Resumen y Estado -->
         <div class="col-lg-4">
-            <div class="card bg-dark border-secondary shadow-lg glass-card mb-4">
-                <div class="card-header border-secondary bg-transparent">
-                    <h5 class="text-white mb-0"><i class="fas fa-receipt me-2 text-success"></i> Resumen</h5>
+            <div class="card shadow-sm purchase-panel mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-receipt me-2 text-success"></i> Resumen</h5>
                 </div>
                 <div class="card-body text-center py-4">
-                    <p class="text-white-50 mb-1">Total de la Orden</p>
+                    <p class="purchase-muted mb-1">Total de la Orden</p>
                     <h2 class="text-success fw-bold mb-4">{{ compra.total_compra|currency }}</h2>
                     
                     <div class="d-flex justify-content-between mb-2">
-                        <span class="text-white-50">Materiales</span>
+                        <span class="purchase-muted">Materiales</span>
                         <span class="text-info fw-bold">{{ compra.detalles.count }}</span>
                     </div>
                     
                     <hr class="border-secondary my-4">
                     
-                    <label class="text-white-50 small text-uppercase mb-3 d-block">Estado de la entrada</label>
+                    <label class="purchase-muted small text-uppercase mb-3 d-block">Estado de la entrada</label>
                     <span class="badge rounded-pill px-3 py-2 {% if compra.estado == 'recibida' %}bg-success{% elif compra.estado == 'pendiente' %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ compra.get_estado_display }}</span>
-                    {% if compra.motivo_anulacion %}<p class="small text-white-50 mt-2">Motivo de anulación: {{ compra.motivo_anulacion }}</p>{% endif %}
+                    {% if compra.motivo_anulacion %}<p class="small purchase-muted mt-2">Motivo de anulación: {{ compra.motivo_anulacion }}</p>{% endif %}
                     {% if compra.estado != 'cancelada' %}
                     <form class="mt-3 text-start" action="{% url 'compras:cambiar_estado_compra' compra.id_compra %}" method="post">
                         {% csrf_token %}<input type="hidden" name="estado" value="cancelada">
-                        <label class="form-label small" for="motivo-anulacion">Motivo {% if compra.estado == 'recibida' %}<b class="text-warning">(obligatorio)</b>{% else %}<span class="text-white-50">(opcional)</span>{% endif %}</label>
+                        <label class="form-label small" for="motivo-anulacion">Motivo {% if compra.estado == 'recibida' %}<b class="text-warning">(obligatorio)</b>{% else %}<span class="purchase-muted">(opcional)</span>{% endif %}</label>
                         <textarea class="form-control mb-2" id="motivo-anulacion" name="motivo_anulacion" rows="2" {% if compra.estado == 'recibida' %}required{% endif %} placeholder="Explica por qué debe anularse esta entrada"></textarea>
                         <button class="btn btn-outline-danger w-100" type="submit">Anular{% if compra.estado == 'recibida' %} y revertir inventario{% endif %}</button>
                     </form>
@@ -161,28 +165,11 @@
             </div>
         </div>
     </div>
-    <section class="card bg-dark border-secondary shadow-lg glass-card mt-4">
-        <div class="card-header border-secondary bg-transparent"><h5 class="text-white mb-0"><i class="fas fa-boxes-stacked me-2 text-info"></i>Movimientos de inventario asociados</h5></div>
-        <div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 no-datatable"><thead><tr><th>Fecha</th><th>Material</th><th>Tipo</th><th>Cantidad</th><th>Stock anterior</th><th>Stock posterior</th><th>Responsable</th></tr></thead><tbody>
-        {% for movimiento in compra.movimientos.all %}<tr><td>{{ movimiento.fecha_movimiento|date:"d/m/Y H:i" }}</td><td>{{ movimiento.material_label }}</td><td>{{ movimiento.get_tipo_movimiento_display }}</td><td>{{ movimiento.cantidad }}</td><td>{{ movimiento.stock_anterior|default:"—" }}</td><td>{{ movimiento.stock_posterior|default:"—" }}</td><td>{{ movimiento.usuario.get_full_name|default:movimiento.usuario.username|default:"N/A" }}</td></tr>{% empty %}<tr><td colspan="7" class="text-center text-white-50 py-3">Sin movimientos de inventario enlazados.</td></tr>{% endfor %}
+    <section class="card shadow-sm purchase-panel mt-4">
+        <div class="card-header"><h5 class="mb-0"><i class="bi bi-boxes me-2 text-info"></i>Movimientos de inventario asociados</h5></div>
+        <div class="table-responsive"><table class="table table-hover align-middle mb-0 no-datatable"><thead><tr><th>Fecha</th><th>Material</th><th>Tipo</th><th>Cantidad</th><th>Stock anterior</th><th>Stock posterior</th><th>Responsable</th></tr></thead><tbody>
+        {% for movimiento in compra.movimientos.all %}<tr><td>{{ movimiento.fecha_movimiento|date:"d/m/Y H:i" }}</td><td>{{ movimiento.material_label }}</td><td>{{ movimiento.get_tipo_movimiento_display }}</td><td>{{ movimiento.cantidad }}</td><td>{{ movimiento.stock_anterior|default:"—" }}</td><td>{{ movimiento.stock_posterior|default:"—" }}</td><td>{{ movimiento.usuario.get_full_name|default:movimiento.usuario.username|default:"N/A" }}</td></tr>{% empty %}<tr><td colspan="7" class="text-center purchase-muted py-3">Sin movimientos de inventario enlazados.</td></tr>{% endfor %}
         </tbody></table></div>
     </section>
 </div>
-
-<style>
-    .glass-card {
-        background: rgba(30, 34, 45, 0.7) !important;
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    }
-    .badge {
-        font-weight: 600;
-        letter-spacing: 0.5px;
-        text-transform: uppercase;
-    }
-    .avatar {
-        width: 32px;
-        height: 32px;
-    }
-</style>
 {% endblock %}

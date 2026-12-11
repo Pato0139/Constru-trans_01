@@ -16,6 +16,26 @@ from config.datatables import apply_search, build_dt_response, get_dt_params
 from config.db_preference import PREF_LOCAL, get_db_preference
 
 
+def acciones_material(material, csrf_token):
+    nombre_seguro = escape(material.nombre)
+    return f'''
+        <div class="d-flex justify-content-center gap-2">
+            <a href="{reverse("catalogo:editar_material", args=[material.id])}" class="btn-action" title="Editar">
+                <i class="bi bi-pencil"></i>
+            </a>
+            <form method="post" action="{reverse("catalogo:cambiar_estado_material", args=[material.id])}" class="d-inline" data-estado-material>
+                <input type="hidden" name="csrfmiddlewaretoken" value="{csrf_token}">
+                <input type="hidden" name="estado" value="{"inactivo" if material.activo else "activo"}">
+                <button type="submit" class="btn-action {"btn-action--success" if material.activo else "btn-action--danger"}"
+                        title="{"Inhabilitar" if material.activo else "Habilitar"} material"
+                        aria-label="{"Inhabilitar" if material.activo else "Habilitar"} {nombre_seguro}">
+                    <i class="bi {"bi-check-circle-fill" if material.activo else "bi-x-circle-fill"}"></i>
+                </button>
+            </form>
+        </div>
+    '''
+
+
 @admin_required
 def api_materiales(request):
     materiales = Material.objects.filter(stock_info__cantidad_actual__gt=0).select_related(
@@ -135,21 +155,7 @@ def _materiales_listado(request, using):
                 "stock_minimo": stock_minimo,
                 "estado": material.estado,
                 "activo": material.activo,
-                "acciones": f'''
-                    <div class="d-flex justify-content-center gap-2">
-                        <a href="{reverse("catalogo:editar_material", args=[material.id])}" class="btn-action" title="Editar">
-                            <i class="bi bi-pencil"></i>
-                        </a>
-                        <form method="post" action="{reverse("catalogo:cambiar_estado_material", args=[material.id])}" class="d-inline">
-                            <input type="hidden" name="csrfmiddlewaretoken" value="{csrf_token}">
-                            <button type="submit" class="btn-action {"btn-action--success" if material.activo else "btn-action--danger"}"
-                                    title="{"Inhabilitar" if material.activo else "Habilitar"} material"
-                                    aria-label="{"Inhabilitar" if material.activo else "Habilitar"} {nombre_seguro}">
-                                <i class="bi {"bi-check-circle-fill" if material.activo else "bi-x-circle-fill"}"></i>
-                            </button>
-                        </form>
-                    </div>
-                ''',
+                "acciones": acciones_material(material, csrf_token),
             }
         )
 

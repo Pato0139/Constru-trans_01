@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.db import router, transaction
 from django.db.models import Q
 from django.http import JsonResponse
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -16,6 +17,8 @@ from apps.catalogo.services.kardex import calcular_nivel_alerta_stock
 from apps.compras.models import ProveedorMaterial
 from apps.usuarios.views import admin_required
 from config.utils import registrar_actividad
+
+from .api_views import acciones_material
 
 
 @admin_required
@@ -202,14 +205,25 @@ def cambiar_estado_material(request, id):
         messages.error(request, "La actualización del estado requiere una solicitud POST.")
         return redirect("catalogo:materiales_lista")
 
-    material = get_object_or_404(Material, pk=id)
-    material.activo = not material.activo
+    using = router.db_for_write(Material)
+    if request.POST.get("base", using) != using:
+        return JsonResponse({"error": "Cambió la base de datos. Recarga el catálogo."}, status=409)
+    material = get_object_or_404(Material.objects.using(using), pk=id)
+    destino = request.POST.get("estado")
+    if destino is not None and destino not in {"activo", "inactivo"}:
+        return JsonResponse({"error": "Estado de producto inválido."}, status=400)
+    material.activo = destino == "activo" if destino else not material.activo
     material.estado = "activo" if material.activo else "inactivo"
-    material.save(update_fields=["activo", "estado"])
+    material.save(using=using, update_fields=["activo", "estado"])
     estado = "habilitado" if material.activo else "inhabilitado"
     registrar_actividad(
         request, "actualizar", "catalogo", material.pk, f"Material {estado}: {material.nombre}"
     )
+    if request.headers.get("x-requested-with") == "XMLHttpRequest" and destino:
+        return JsonResponse({
+            "activo": material.activo, "estado": material.estado,
+            "acciones": acciones_material(material, get_token(request)),
+        })
     messages.success(request, f"Material {material.nombre} {estado} correctamente.")
     return redirect("catalogo:materiales_lista")
 
