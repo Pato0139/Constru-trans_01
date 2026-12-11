@@ -519,35 +519,42 @@ function parseToIso(value) {
     return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
-/**
- * Abre el selector de fecha/hora para el campo de fecha de entrega
- * @function openFechaEntregaPicker
- * @returns {void}
- * @description Sincroniza el campo visible con el picker oculto y activa el selector nativo
- * @see {@link formatFechaParaInput} para el formateo inverso
- */
-function openFechaEntregaPicker() {
-    const visible = document.getElementById('fecha_entrega_text');
-    const picker = document.getElementById('fecha_entrega_picker');
-    if (!picker) return;
-
-    if (visible && visible.value.trim()) {
-        const parsedIso = parseToIso(visible.value.trim());
-        if (parsedIso) picker.value = parsedIso;
+function enlazarHorarioEntrega() {
+    const dialog = document.getElementById('entrega-dialog');
+    const field = document.getElementById('fecha_entrega_text');
+    if (!dialog?.showModal || !field || dialog.dataset.bound) return;
+    dialog.dataset.bound = '1';
+    const date = dialog.querySelector('#entrega-dia');
+    const time = dialog.querySelector('#entrega-hora');
+    function open() {
+        const iso = parseToIso(field.value.trim()) || '';
+        date.value = iso.slice(0, 10);
+        time.value = iso.slice(11, 16);
+        dialog.showModal();
     }
-
-    try {
-        if (typeof picker.showPicker === 'function') {
-            picker.showPicker();
-            return;
+    function apply(value) {
+        field.value = value;
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+        dialog.close();
+    }
+    field.readOnly = true;
+    field.setAttribute('aria-haspopup', 'dialog');
+    field.addEventListener('click', open);
+    field.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            open();
         }
-    } catch (e) {
-        console.warn('showPicker no disponible:', e);
-    }
-
-    try {
-        picker.click();
-    } catch (e) {}
+    });
+    document.getElementById('btn-fecha-entrega')?.addEventListener('click', open);
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
+        if (event.target.closest('[data-clear]')) apply('');
+    });
+    dialog.querySelector('form').addEventListener('submit', event => {
+        event.preventDefault();
+        apply(formatFechaParaInput(date.value + 'T' + time.value));
+    });
 }
 
 /**
@@ -667,35 +674,7 @@ window.AppPageLifecycle.onPageLoad(() => {
         });
     }
 
-    const picker = document.getElementById('fecha_entrega_picker');
-    const visibleField = document.getElementById('fecha_entrega_text');
-    const btnPicker = document.getElementById('btn-fecha-entrega');
-
-    btnPicker?.addEventListener('click', openFechaEntregaPicker);
-
-    visibleField?.addEventListener('click', function () {
-        if (!this.value.trim()) {
-            openFechaEntregaPicker();
-        }
-    });
-
-    function syncPickerToText() {
-        if (visibleField && picker && picker.value) {
-            visibleField.value = formatFechaParaInput(picker.value);
-        }
-    }
-
-    picker?.addEventListener('input', syncPickerToText);
-    picker?.addEventListener('change', syncPickerToText);
-
-    visibleField?.addEventListener('input', function () {
-        if (picker && this.value.trim()) {
-            const parsedIso = parseToIso(this.value.trim());
-            if (parsedIso) {
-                picker.value = parsedIso;
-            }
-        }
-    });
+    enlazarHorarioEntrega();
 
     if (!globalListenersBound) {
         globalListenersBound = true;

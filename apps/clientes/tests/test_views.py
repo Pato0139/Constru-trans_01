@@ -30,6 +30,12 @@ class SmokeViewsTests(TestCase):
         self.assertEqual(direccion, "Bogotá Calle 123 # 45-67")
         self.assertEqual(separar_direccion_destino(direccion), ("Bogotá", "Calle 123 # 45-67"))
 
+    def test_direccion_del_mapa_con_barrio_conserva_la_ciudad(self):
+        for ciudad in ("Sogamoso", "Duitama"):
+            detalle = "Carrera 9, Barrio Centro, Casa 2"
+            direccion = construir_direccion_destino(ciudad, detalle)
+            self.assertEqual(separar_direccion_destino(direccion), (ciudad, detalle))
+
     def test_cliente_puede_cancelar_pedido_pendiente(self):
         pedido = Pedido.objects.create(usuario=self.admin, estado="pendiente")
         self.client.force_login(self.admin)

@@ -14,7 +14,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
-<link rel="stylesheet" href="{% static 'css/clientes/form.css' %}?v=2.0">
+<link rel="stylesheet" href="{% static 'css/clientes/form.css' %}?v=2.5">
 {% endblock %}
 
 {% block content %}
@@ -45,8 +45,8 @@
 
                 <div class="mb-5 p-4 rounded-4 shadow-sm pedido-section">
                     <label class="form-label fw-800 text-accent text-uppercase small mb-3 pedido-section-label">1. Selección de Materiales</label>
-                    <div class="row g-3 align-items-start">
-                        <div class="col-md-7 material-picker">
+                    <div class="pedido-material-controls">
+                        <div class="material-picker">
                             <div class="material-picker-control">
                                 <label class="visually-hidden" for="material-search">Buscar material</label>
                                 <input id="material-search" type="search" class="form-control material-search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="material-options" placeholder="Buscar material por nombre..." autocomplete="off">
@@ -60,7 +60,7 @@
                             </select>
                             <div id="disponibilidad-stock" class="material-stock-summary mt-2" aria-live="polite" hidden></div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="pedido-quantity">
                             <div class="quantity-stepper pedido-quantity-stepper" data-min="1">
                                 <button type="button" class="quantity-stepper__btn quantity-stepper__btn--minus" aria-label="Disminuir cantidad" data-tooltip="Disminuir cantidad" title="Disminuir cantidad">
                                     <i class="bi bi-dash-lg"></i>
@@ -70,10 +70,8 @@
                                     <i class="bi bi-plus-lg"></i>
                                 </button>
                             </div>
-                        </div>
-                        <div class="col-md-2">
                             <button type="button" id="btn-agregar-material" class="btn btn-gold rounded-pill w-100 py-2 pedido-add-material-btn" aria-label="Agregar material al pedido" data-tooltip="Agregar material al pedido" title="Agregar material al pedido">
-                                <i class="bi bi-plus-lg"></i>
+                                Agregar
                             </button>
                         </div>
                     </div>
@@ -177,13 +175,12 @@
                             </div>
                         </div>
                         <div class="col-md-12">
-                                                    <label class="form-label text-muted small px-3 mb-1 fw-bold text-uppercase pedido-input-label">Fecha y Hora Programada</label>
+                                                    <label for="fecha_entrega_text" class="form-label text-muted small px-3 mb-1 fw-bold text-uppercase pedido-input-label">Fecha y Hora Programada</label>
                                                     <div class="input-group pedido-picker-wrapper">
                                                         <button id="btn-fecha-entrega" type="button" class="input-group-text border-0 pedido-input-icon" aria-label="Seleccionar fecha de entrega" data-tooltip="Seleccionar fecha de entrega" title="Seleccionar fecha de entrega">
                                                             <i class="bi bi-calendar-event"></i>
                                                         </button>
                                                         <input id="fecha_entrega_text" type="text" name="fecha_entrega" class="form-control rounded-pill border-0 px-4 py-2 pedido-input-bg" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="DD/MM/YYYY HH:MM" value="{% if fecha_entrega %}{{ fecha_entrega }}{% elif orden and orden.fecha_entrega_programada %}{{ orden.fecha_entrega_programada|date:'d/m/Y H:i' }}{% endif %}">
-                                                        <input id="fecha_entrega_picker" type="datetime-local" name="fecha_entrega_picker" class="pedido-picker-hidden" autocomplete="off" aria-hidden="false" min="{% now "Y-m-d" %}T00:00" max="2099-12-31T23:59">
                                                     </div>
                                                     <div class="form-text text-white-50 small mt-2">Selecciona fecha y hora con el calendario.</div>
                                                 </div>
@@ -209,13 +206,34 @@
                     {% endif %}
                 </div>
             </form>
+            <dialog id="entrega-dialog" class="entrega-dialog" aria-labelledby="entrega-title">
+                <form method="dialog" data-ajax="false">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 id="entrega-title" class="h5 mb-0">Programar entrega</h2>
+                        <button type="button" class="btn" data-close aria-label="Cerrar">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <label>Fecha
+                        <input class="form-control mt-1" type="date" id="entrega-dia" min="{% now 'Y-m-d' %}" max="2099-12-31" required>
+                    </label>
+                    <label>Hora
+                        <input class="form-control mt-1" type="time" id="entrega-hora" required>
+                    </label>
+                    <div class="d-flex flex-wrap gap-2 justify-content-end">
+                        <button type="button" class="btn me-auto" data-clear>Borrar</button>
+                        <button type="button" class="btn" data-close>Cancelar</button>
+                        <button type="submit" class="btn btn-gold">Listo</button>
+                    </div>
+                </form>
+            </dialog>
         </div>
     </div>
 </div>
 
 <!-- Modal: Selector interactivo de dirección con Leaflet + OpenStreetMap -->
 <div class="modal fade" id="modalMapa" tabindex="-1" aria-labelledby="modalMapaLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content ct-map-modal">
             <div class="modal-header border-secondary border-opacity-25">
                 <div class="d-flex align-items-center gap-2">
@@ -223,7 +241,7 @@
                     <div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <h5 class="modal-title fw-800 mb-0" id="modalMapaLabel">Seleccionar ubicación exacta</h5>
-                            <span id="mapa-modo-badge" class="badge rounded-pill" style="background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);font-size:0.72rem;">
+                            <span id="mapa-modo-badge" class="badge rounded-pill" style="background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);">
                                 <i class="bi bi-wifi me-1"></i>En línea
                             </span>
                         </div>
@@ -254,7 +272,7 @@
                 <div id="mapa-selector" class="ct-map-canvas"></div>
 
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3 px-1">
-                    <small class="text-light opacity-75" id="preview-direccion">
+                    <small class="text-muted" id="preview-direccion" role="status">
                         <i class="bi bi-info-circle text-warning me-1"></i>Haz clic en el mapa o arrastra el marcador hacia el punto exacto.
                     </small>
                     <a id="preview-gmaps-link" href="#" target="_blank" rel="noopener noreferrer"
@@ -278,7 +296,7 @@
             </div>
             <div class="modal-footer border-secondary border-opacity-25">
                 <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" id="btn-confirmar-ubicacion" class="btn btn-warning fw-bold rounded-pill px-4" data-bs-dismiss="modal">
+                <button type="button" id="btn-confirmar-ubicacion" disabled class="btn btn-warning fw-bold rounded-pill px-4">
                     <i class="bi bi-check2-circle me-1"></i> Usar esta dirección
                 </button>
             </div>
@@ -290,6 +308,6 @@
 
 {% block extra_js %}
 <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
-<script src="{% static 'js/clientes/form.js' %}?v=2.0"></script>
-<script src="{% static 'js/clientes/map-picker.js' %}?v=1.5"></script>
+<script src="{% static 'js/clientes/form.js' %}?v=2.1"></script>
+<script src="{% static 'js/clientes/map-picker.js' %}?v=1.6"></script>
 {% endblock %}

@@ -31,6 +31,11 @@ class PagoAdmin(admin.ModelAdmin):
     search_fields = ("pedido__codigo_pedido", "observaciones")
     readonly_fields = ("fecha_registro", "fecha_revision")
 
+    def save_model(self, request, obj, form, change):
+        from django.db import router
+
+        obj.guardar_con_comprobante(using=router.db_for_write(Pago, instance=obj))
+
 
 @admin.register(Factura)
 class FacturaAdmin(admin.ModelAdmin):

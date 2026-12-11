@@ -53,6 +53,11 @@ def separar_direccion_destino(direccion: str):
     if not texto:
         return "", ""
 
+    # El detalle puede contener comas entre la calle, el barrio y la referencia.
+    primera, _, resto = texto.partition(" ")
+    if primera.rstrip(",") in CIUDADES_DESPACHO:
+        return primera.rstrip(","), resto.strip()
+
     if "," in texto:
         ciudad, detalle = texto.split(",", 1)
         ciudad = ciudad.strip()
@@ -66,8 +71,6 @@ def separar_direccion_destino(direccion: str):
 
     ciudad = partes[0].rstrip(",")
     detalle = " ".join(partes[1:]).strip()
-    if ciudad in CIUDADES_DESPACHO:
-        return ciudad, detalle
 
     if len(partes) == 1:
         return ciudad, ""

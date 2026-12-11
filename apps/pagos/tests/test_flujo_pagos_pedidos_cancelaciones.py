@@ -135,6 +135,9 @@ class FlujoPagosPedidosCancelacionesTests(TestCase):
         res_dl = self.client.get(reverse("pagos:ver_comprobante_pago", args=[pago.pk]) + "?download=1")
         self.assertEqual(res_dl.status_code, 200)
         self.assertIn("attachment;", res_dl["Content-Disposition"])
+        self.assertEqual(b"".join(res_dl.streaming_content), PNG_BYTES)
+        self.assertEqual(bytes(pago.comprobantes.get().contenido), PNG_BYTES)
+        self.assertFalse(pago.comprobante.storage.exists(pago.comprobante.name))
 
     def test_03_rechazo_pago_sin_motivo_debe_fallar(self):
         """3: Rechazo de pago sin motivo debe fallar y mantener el pago en estado pendiente."""
@@ -207,6 +210,12 @@ class FlujoPagosPedidosCancelacionesTests(TestCase):
         self.assertGreaterEqual(DetallePago.objects.filter(pago=pago).count(), 3)
         historial = pago.historial_intentos
         self.assertTrue(any(h.get("estado") == "rechazado" and h.get("comprobante") for h in historial))
+        self.assertEqual(pago.comprobantes.count(), 2)
+        anterior = historial[0]
+        self.assertNotEqual(anterior["comprobante"], pago.comprobante.name)
+        url = reverse("pagos:ver_comprobante_pago", args=[pago.pk])
+        respuesta = self.client.get(url, {"intento": anterior["id"]})
+        self.assertEqual(b"".join(respuesta.streaming_content), PNG_BYTES)
 
     def test_06_y_07_aprobacion_posterior_y_paso_exclusivo_a_logistica_envios(self):
         """6 y 7: Solo los pedidos con pago aprobado pasan a Logística -> Envíos."""

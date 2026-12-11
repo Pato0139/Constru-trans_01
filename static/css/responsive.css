@@ -1535,7 +1535,7 @@ body[data-ajax-shell] .main-content > [data-ajax-content] > .row {
       background: transparent;
       color: #64748b;
       text-decoration: none !important;
-      font-size: 0.66rem;
+      font-size: var(--type-compact, .75rem);
       font-weight: 700;
       line-height: 1;
       transition: color 0.18s ease, background-color 0.18s ease, transform 0.15s ease;
@@ -1643,7 +1643,7 @@ body[data-ajax-shell] .main-content > [data-ajax-content] > .row {
     }
 
     .admin-kpi-grid .stat-card h6 {
-      font-size: 0.67rem !important;
+      font-size: var(--type-caption, .8125rem) !important;
       line-height: 1.25 !important;
       letter-spacing: 0.03em !important;
       overflow-wrap: break-word !important;
@@ -1704,7 +1704,7 @@ body[data-ajax-shell] .main-content > [data-ajax-content] > .row {
     }
 
     .driver-kpi-label {
-      font-size: 0.68rem !important;
+      font-size: var(--type-caption, .8125rem) !important;
       display: block;
       line-height: 1.2;
     }

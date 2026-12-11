@@ -175,6 +175,7 @@
 
     const puntuados = [];
     for (const lugar of LUGARES_LOCALES_OFFLINE) {
+      if (ciudadNorm && normalizarClave(lugar.ciudad) !== ciudadNorm) continue;
       const textoCompleto = normalizarClave(`${lugar.nombre} ${lugar.sub} ${lugar.ciudad}`);
       const palabras = textoCompleto.split(/\s+/);
       let score = 0;
@@ -201,9 +202,6 @@
       }
 
       if (score > 0) {
-        if (ciudadNorm && normalizarClave(lugar.ciudad) === ciudadNorm) {
-          score += 3;
-        }
         puntuados.push({ score, lugar });
       }
     }
@@ -214,7 +212,7 @@
       lng: lugar.lng,
       titulo: lugar.nombre,
       subtitulo: `${lugar.sub} (Catálogo local)`,
-      direccion: `${lugar.nombre}, ${lugar.ciudad}`,
+      direccion: lugar.nombre,
       ciudad: lugar.ciudad,
     }));
   }
@@ -229,9 +227,9 @@
         mejor = lugar;
       }
     }
-    if (mejor && menorDist <= 12) {
+    if (mejor && menorDist <= 0.5) {
       return {
-        texto: `Sector ${mejor.nombre}, ${mejor.ciudad}`,
+        texto: `Sector ${mejor.nombre}`,
         ciudad: mejor.ciudad,
       };
     }
@@ -338,16 +336,37 @@
       );
     }
 
-    if (selectCiudad) {
-      selectCiudad.addEventListener("change", function () {
-        if (inputLat) inputLat.value = "";
-        if (inputLng) inputLng.value = "";
-        if (previewEditInput) previewEditInput.value = "";
-        if (badgeConfirmado) badgeConfirmado.classList.add("d-none");
-      });
-    }
     let debounceTimer = null;
     let searchAbort = null;
+    let ciudadPunto = "";
+
+    function invalidarPunto() {
+      geocodeSeq++;
+      ciudadPunto = "";
+      btnConfirmar.disabled = true;
+      previewEditInput.value = "";
+      previewEditInput.disabled = true;
+    }
+
+    function limpiarCoordenadas() {
+      inputLat.value = inputLng.value = "";
+      badgeConfirmado.classList.add("d-none");
+      badgeMapsLink.removeAttribute("href");
+    }
+
+    inputDireccion.addEventListener("input", limpiarCoordenadas);
+    selectCiudad.addEventListener("change", function () {
+      if (inputLat.value) inputDireccion.value = "";
+      limpiarCoordenadas();
+      invalidarPunto();
+    });
+
+    modalEl.addEventListener("hide.bs.modal", function () {
+      invalidarPunto();
+      clearTimeout(debounceTimer);
+      searchAbort?.abort();
+      ocultarSugerencias();
+    });
 
     function actualizarBadgeConexion() {
       if (!modoBadge) return;
@@ -384,16 +403,22 @@
       return [5.8245, -73.0341];
     }
 
-    function sincronizarCiudadSiAplica(ciudadDetectada) {
-      if (!selectCiudad || !ciudadDetectada || selectCiudad.value) return;
-      const target = normalizarClave(ciudadDetectada);
-      for (const opt of selectCiudad.options) {
-        if (opt.value && normalizarClave(opt.value) === target) {
-          selectCiudad.value = opt.value;
-          selectCiudad.dispatchEvent(new Event("change", { bubbles: true }));
-          break;
-        }
+    function validarPunto(ciudad, texto) {
+      const opcion = Array.from(selectCiudad.options).find(opt =>
+        opt.value && normalizarClave(opt.value) === normalizarClave(ciudad)
+      );
+      const destino = selectCiudad.value;
+      if (!opcion || (destino && opcion.value !== destino)) {
+        previewEl.textContent = ciudad
+          ? `El punto está en ${ciudad}. ${destino ? "Marca un punto en " + destino + " o cambia la ciudad de destino." : "Elige una ciudad con cobertura."}`
+          : "No se pudo verificar el municipio. Elige otro punto o escribe la dirección en el pedido.";
+        return;
       }
+      ciudadPunto = opcion.value;
+      previewEditInput.disabled = false;
+      btnConfirmar.disabled = false;
+      const detalle = texto.split(",").filter(parte => normalizarClave(parte) !== normalizarClave(ciudad)).join(",");
+      setDireccionDetectada(detalle, ciudadPunto);
     }
 
     function actualizarEnlaceMaps(lat, lng) {
@@ -485,66 +510,37 @@
     }
 
     async function obtenerDireccionDesdeCoordenadas(lat, lng, etiquetaPreferida) {
+      invalidarPunto();
+      const seq = geocodeSeq;
       if (!estaEnZonaCobertura(lat, lng)) {
-        if (previewEl) {
-          previewEl.innerHTML =
-            '<i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>El punto seleccionado está fuera de la zona de cobertura (Boyacá / Colombia). Elige un punto dentro de la región.';
-        }
+        previewEl.textContent = "El punto está fuera de la zona de despacho.";
         return;
       }
-
-      const seq = ++geocodeSeq;
       latActual = lat;
       lngActual = lng;
       actualizarEnlaceMaps(lat, lng);
-
-      // Actualización inmediata para que el campo nunca quede con una dirección anterior
-      const cercanoInmediato = encontrarLugarCercanoOffline(lat, lng);
-      const textoInmediato = limpiarDireccion(etiquetaPreferida || cercanoInmediato.texto);
-      if (previewEditInput) {
-        previewEditInput.value = textoInmediato;
-      }
-
-      // Si estamos offline, resolver inmediatamente con el catálogo local de Boyacá
-      if (!navigator.onLine) {
-        sincronizarCiudadSiAplica(cercanoInmediato.ciudad);
-        setDireccionDetectada(textoInmediato, `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-        return;
-      }
-
-      if (previewEl) {
-        previewEl.innerHTML =
-          '<span class="spinner-border spinner-border-sm text-warning me-2"></span>Consultando dirección exacta...';
-      }
-
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1&accept-language=es`,
-          { headers: { Accept: "application/json" } }
-        );
-        if (seq !== geocodeSeq) return;
-        const data = await res.json();
-        if (seq !== geocodeSeq) return;
-        const { texto, ciudad } = construirDireccionDesdeNominatim(data);
-        sincronizarCiudadSiAplica(ciudad);
-
-        let finalTexto = texto;
-        if (etiquetaPreferida && finalTexto && !normalizarClave(finalTexto).includes(normalizarClave(etiquetaPreferida))) {
-          finalTexto = limpiarDireccion(`${etiquetaPreferida}, ${finalTexto}`);
-        } else if (!finalTexto && etiquetaPreferida) {
-          finalTexto = limpiarDireccion(etiquetaPreferida);
+      previewEl.textContent = "Verificando ciudad y dirección…";
+      const cercano = encontrarLugarCercanoOffline(lat, lng);
+      if (navigator.onLine) {
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=es`,
+            { signal: AbortSignal.timeout(8000) }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (seq !== geocodeSeq) return;
+            const { texto, ciudad } = construirDireccionDesdeNominatim(data);
+            if (ciudad) {
+              validarPunto(ciudad, texto || etiquetaPreferida || "");
+              return;
+            }
+          }
+        } catch (_err) {
+          // Sin conexión solo se admiten referencias cercanas del catálogo local.
         }
-
-        if (finalTexto) {
-          setDireccionDetectada(finalTexto, `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-        } else {
-          setDireccionDetectada(cercanoInmediato.texto, `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-        }
-      } catch (_err) {
-        if (seq !== geocodeSeq) return;
-        sincronizarCiudadSiAplica(cercanoInmediato.ciudad);
-        setDireccionDetectada(textoInmediato, `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
       }
+      if (seq === geocodeSeq) validarPunto(cercano.ciudad, cercano.texto);
     }
 
     function renderizarSugerencias(items) {
@@ -577,7 +573,6 @@
             mapa.setView([item.lat, item.lng], 16);
             marcador.setLatLng([item.lat, item.lng]);
           }
-          sincronizarCiudadSiAplica(item.ciudad);
           obtenerDireccionDesdeCoordenadas(item.lat, item.lng, item.direccion);
         });
         sugerenciasEl.appendChild(btn);
@@ -614,7 +609,6 @@
             mapa.setView([top.lat, top.lng], 16);
             marcador.setLatLng([top.lat, top.lng]);
           }
-          sincronizarCiudadSiAplica(top.ciudad);
           await obtenerDireccionDesdeCoordenadas(top.lat, top.lng, top.direccion);
         } else {
           renderizarSugerencias(locales);
@@ -687,6 +681,7 @@
       const combinados = [];
       const vistos = new Set();
       [...locales, ...remotos].forEach(function (it) {
+        if (ciudadSel && it.ciudad && normalizarClave(it.ciudad) !== normalizarClave(ciudadSel)) return;
         const key = normalizarClave(`${it.titulo}|${it.ciudad}`);
         if (!vistos.has(key)) {
           vistos.add(key);
@@ -701,7 +696,6 @@
           mapa.setView([top.lat, top.lng], 16);
           marcador.setLatLng([top.lat, top.lng]);
         }
-        sincronizarCiudadSiAplica(top.ciudad);
         await obtenerDireccionDesdeCoordenadas(top.lat, top.lng, top.direccion);
       } else {
         renderizarSugerencias(combinados.slice(0, 7));
@@ -734,13 +728,6 @@
 
         mapa.on("click", function (e) {
           ocultarSugerencias();
-          if (!estaEnZonaCobertura(e.latlng.lat, e.latlng.lng)) {
-            if (previewEl) {
-              previewEl.innerHTML =
-                '<i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>Ubicación fuera de zona de cobertura (Boyacá / Colombia).';
-            }
-            return;
-          }
           marcador.setLatLng(e.latlng);
           obtenerDireccionDesdeCoordenadas(e.latlng.lat, e.latlng.lng);
         });
@@ -753,11 +740,15 @@
         if (mapa) mapa.invalidateSize();
       }, 160);
 
-      if (previewEditInput && !previewEditInput.value && inputDireccion.value.trim()) {
-        previewEditInput.value = inputDireccion.value.trim();
+      invalidarPunto();
+      buscadorInput.value = complementoInput.value = "";
+      previewMapsLink.classList.add("d-none");
+      if (inputLat.value && inputLng.value && selectCiudad.value) {
+        actualizarEnlaceMaps(cLat, cLng);
+        validarPunto(selectCiudad.value, inputDireccion.value);
+      } else {
+        setDireccionDetectada("");
       }
-      actualizarEnlaceMaps(cLat, cLng);
-      if (buscadorInput) buscadorInput.focus();
     });
 
     if (buscadorInput) {
@@ -808,9 +799,14 @@
           if (previewEl) previewEl.textContent = "Tu navegador no soporta geolocalización.";
           return;
         }
+        invalidarPunto();
+        const seq = geocodeSeq;
+        previewEl.textContent = "Consultando tu ubicación…";
         btnMiUbicacion.disabled = true;
         navigator.geolocation.getCurrentPosition(
           function (pos) {
+            btnMiUbicacion.disabled = false;
+            if (seq !== geocodeSeq) return;
             const lat = pos.coords.latitude;
             const lng = pos.coords.longitude;
             if (mapa && marcador) {
@@ -818,9 +814,9 @@
               marcador.setLatLng([lat, lng]);
               obtenerDireccionDesdeCoordenadas(lat, lng);
             }
-            btnMiUbicacion.disabled = false;
           },
           function () {
+            if (seq !== geocodeSeq) { btnMiUbicacion.disabled = false; return; }
             if (previewEl) {
               previewEl.textContent =
                 "No se pudo obtener tu ubicación actual. Permite el acceso al GPS o selecciona un punto en el mapa.";
@@ -834,7 +830,7 @@
 
     if (btnConfirmar) {
       btnConfirmar.addEventListener("click", function (event) {
-        if (!estaEnZonaCobertura(latActual, lngActual)) {
+        if (!ciudadPunto || (selectCiudad.value && selectCiudad.value !== ciudadPunto)) {
           event.preventDefault();
           event.stopPropagation();
           if (previewEl) {
@@ -862,6 +858,10 @@
           return;
         }
 
+        if (!selectCiudad.value) {
+          selectCiudad.value = ciudadPunto;
+          selectCiudad.dispatchEvent(new Event("change", { bubbles: true }));
+        }
         inputDireccion.value = direccionFinal;
         inputDireccion.dispatchEvent(new Event("input", { bubbles: true }));
         inputDireccion.dispatchEvent(new Event("change", { bubbles: true }));
@@ -874,6 +874,7 @@
           badgeMapsLink.href = gmapsUrl;
           badgeConfirmado.classList.remove("d-none");
         }
+        window.bootstrap.Modal.getInstance(modalEl)?.hide();
       });
     }
   }
