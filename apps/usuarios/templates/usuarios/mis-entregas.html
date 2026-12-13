@@ -6,54 +6,6 @@
 
 {% block content %}
 <!-- Standardized Filter Bar -->
-<div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
-    <form method="GET" class="w-100 standard-filter-form" data-ajax-filter-form="true" data-tbody-id="mis-entregas-tbody">
-        <div class="standard-filter-layout">
-            <div class="standard-filter-label">
-                <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
-            </div>
-            <div class="standard-filter-field" style="flex: 0.9 1 0; min-width: 0;">
-                <input type="text" name="id_pedido" value="{{ id_pedido|default:'' }}"
-                    data-filter-rule="placa_id"
-                    class="form-control form-control-sm bg-surface text-main filter-input"
-                    placeholder="Envío / Pedido">
-            </div>
-            <div class="standard-filter-field" style="flex: 1.25 1 0; min-width: 0;">
-                <input type="text" name="destino" value="{{ destino|default:'' }}"
-                    class="form-control form-control-sm bg-surface text-main filter-input"
-                    placeholder="Destino o cliente...">
-            </div>
-            <div class="standard-filter-field" style="flex: 0.85 1 0; min-width: 0;">
-                <input type="text" name="vehiculo" value="{{ vehiculo|default:'' }}"
-                    data-filter-rule="placa_id"
-                    class="form-control form-control-sm bg-surface text-main filter-input"
-                    placeholder="Vehículo (placa)">
-            </div>
-            <div class="standard-filter-field" style="flex: 0.9 1 0; min-width: 0;">
-                <input type="date" name="fecha" value="{{ fecha|default:'' }}"
-                    class="form-control form-control-sm bg-surface text-main filter-input"
-                    title="Fecha de entrega">
-            </div>
-            <div class="standard-filter-field" style="flex: 0.85 1 0; min-width: 0;">
-                <select name="estado" class="form-select form-select-sm bg-surface text-main filter-select">
-                    <option value="">Estado (Todos)</option>
-                    {% for val, label in estados %}
-                    <option value="{{ val }}" {% if estado == val %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="standard-filter-actions">
-                <button type="submit" class="btn btn-sm btn-primary px-3 fw-bold" title="Aplicar filtros">
-                    <i class="bi bi-search me-1"></i>Filtrar
-                </button>
-                <a href="{% url 'usuarios:mis_entregas' %}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar filtros" aria-label="Limpiar filtros">
-                    <i class="bi bi-x-circle fs-5"></i>
-                </a>
-            </div>
-        </div>
-    </form>
-</div>
-
 <!-- Main Table Container -->
 <div class="table-container p-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -64,6 +16,54 @@
         <span class="badge bg-success px-3 py-2 fw-bold">
             {{ entregas.paginator.count }} Entregas Completadas
         </span>
+    </div>
+
+    <div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
+        <form method="GET" class="w-100 standard-filter-form" data-ajax-filter-form="true" data-tbody-id="mis-entregas-tbody">
+            <div class="standard-filter-layout">
+                <div class="standard-filter-label">
+                    <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
+                </div>
+                <div class="standard-filter-field" style="flex: 0.9 1 0; min-width: 0;">
+                    <input type="text" name="id_pedido" value="{{ id_pedido|default:'' }}"
+                        data-filter-rule="placa_id"
+                        class="form-control form-control-sm bg-surface text-main filter-input"
+                        placeholder="Envío / Pedido">
+                </div>
+                <div class="standard-filter-field" style="flex: 1.25 1 0; min-width: 0;">
+                    <input type="text" name="destino" value="{{ destino|default:'' }}"
+                        class="form-control form-control-sm bg-surface text-main filter-input"
+                        placeholder="Destino o cliente...">
+                </div>
+                <div class="standard-filter-field" style="flex: 0.85 1 0; min-width: 0;">
+                    <input type="text" name="vehiculo" value="{{ vehiculo|default:'' }}"
+                        data-filter-rule="placa_id"
+                        class="form-control form-control-sm bg-surface text-main filter-input"
+                        placeholder="Vehículo (placa)">
+                </div>
+                <div class="standard-filter-field" style="flex: 0.9 1 0; min-width: 0;">
+                    <input type="date" name="fecha" value="{{ fecha|default:'' }}"
+                        class="form-control form-control-sm bg-surface text-main filter-input"
+                        title="Fecha de entrega">
+                </div>
+                <div class="standard-filter-field" style="flex: 0.85 1 0; min-width: 0;">
+                    <select name="estado" class="form-select form-select-sm bg-surface text-main filter-select">
+                        <option value="">Estado (Todos)</option>
+                        {% for val, label in estados %}
+                        <option value="{{ val }}" {% if estado == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="standard-filter-actions">
+                    <button type="submit" class="btn btn-sm btn-primary px-3 fw-bold" title="Aplicar filtros">
+                        <i class="bi bi-search me-1"></i>Filtrar
+                    </button>
+                    <a href="{% url 'usuarios:mis_entregas' %}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar filtros" aria-label="Limpiar filtros">
+                        <i class="bi bi-x-circle fs-5"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
     </div>
 
     <div class="table-responsive">

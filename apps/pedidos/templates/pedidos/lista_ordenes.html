@@ -17,41 +17,41 @@
     </a>
 </div>
 
-<div class="card border-0 shadow-sm p-3 mb-4 filter-bar-card" data-aos="fade-down" data-filter-table="ordenes-table">
-    <div class="row g-3 align-items-center">
-        <div class="col-auto">
-            <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
-        </div>
-        <div class="col-md-2">
-            <input type="text" id="filter-id" data-filter-column="0" class="form-control form-control-sm bg-surface text-white filter-input"
-                placeholder="ID Orden">
-        </div>
-        <div class="col-md-3">
-            <input type="text" id="filter-cliente" data-filter-column="1"
-                class="form-control form-control-sm bg-surface text-white filter-input" placeholder="Cliente">
-        </div>
-        <div class="col-md-3">
-            <input type="text" id="filter-destino" data-filter-column="3"
-                class="form-control form-control-sm bg-surface text-white filter-input" placeholder="Destino">
-        </div>
-        <div class="col-md-2">
-            <select id="filter-estado" data-filter-column="5" class="form-select form-select-sm bg-surface text-white filter-select">
-                <option value="">Estado (Todos)</option>
-                <option value="pendiente">Pendiente</option>
-                <option value="en_ruta">En ruta</option>
-                <option value="entregado">Entregado</option>
-                <option value="cancelado">Cancelado</option>
-            </select>
-        </div>
-        <div class="col-auto ms-auto">
-            <button class="btn btn-sm btn-outline-secondary" id="clear-filters" type="button" title="Limpiar filtros">
-                <i class="bi bi-x-circle"></i>
-            </button>
+<div class="table-container p-4">
+    <div class="card border-0 shadow-sm p-3 mb-4 filter-bar-card" data-aos="fade-down" data-filter-table="ordenes-table">
+        <div class="row g-3 align-items-center">
+            <div class="col-auto">
+                <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
+            </div>
+            <div class="col-md-2">
+                <input type="text" id="filter-id" data-filter-column="0" class="form-control form-control-sm bg-surface text-white filter-input"
+                    placeholder="ID Orden">
+            </div>
+            <div class="col-md-3">
+                <input type="text" id="filter-cliente" data-filter-column="1"
+                    class="form-control form-control-sm bg-surface text-white filter-input" placeholder="Cliente">
+            </div>
+            <div class="col-md-3">
+                <input type="text" id="filter-destino" data-filter-column="3"
+                    class="form-control form-control-sm bg-surface text-white filter-input" placeholder="Destino">
+            </div>
+            <div class="col-md-2">
+                <select id="filter-estado" data-filter-column="5" class="form-select form-select-sm bg-surface text-white filter-select">
+                    <option value="">Estado (Todos)</option>
+                    <option value="pendiente">Pendiente</option>
+                    <option value="en_ruta">En ruta</option>
+                    <option value="entregado">Entregado</option>
+                    <option value="cancelado">Cancelado</option>
+                </select>
+            </div>
+            <div class="col-auto ms-auto">
+                <button class="btn btn-sm btn-outline-secondary" id="clear-filters" type="button" title="Limpiar filtros">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            </div>
         </div>
     </div>
-</div>
 
-<div class="table-container p-4">
     <div class="table-responsive">
         <table id="ordenes-table" class="table table-hover align-middle">
             <thead>

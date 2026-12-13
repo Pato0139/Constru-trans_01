@@ -345,7 +345,7 @@
             </div>
 
             <form method="get" action="{% url 'compras:perfil_proveedor' proveedor.codigo_proveedor %}#historial-compras"
-                class="supplier-tx-filters" id="supplierTxFilterForm" data-ajax="false">
+                class="filter-bar-card" id="supplierTxFilterForm" data-ajax="false">
                 <div class="supplier-tx-filters__grid">
                     <div class="supplier-tx-field">
                         <label for="filtroMaterial">Material</label>
@@ -353,11 +353,6 @@
                             value="{{ filtros_historial.material }}"
                             list="supplierMaterialSuggestions"
                             placeholder="Nombre del material..." autocomplete="off">
-                        <datalist id="supplierMaterialSuggestions">
-                            {% for nombre_mat in materiales_suministrados %}
-                            <option value="{{ nombre_mat }}"></option>
-                            {% endfor %}
-                        </datalist>
                     </div>
                     <div class="supplier-tx-field">
                         <label for="filtroFactura">Orden / Factura</label>
@@ -388,7 +383,7 @@
                 <div class="supplier-tx-filters__actions">
                     {% if tiene_filtros_historial %}
                     <a href="{% url 'compras:perfil_proveedor' proveedor.codigo_proveedor %}#historial-compras"
-                        class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        class="btn btn-sm btn-outline-secondary filter-clear-btn">
                         <i class="bi bi-x-circle me-1"></i>Limpiar filtros
                     </a>
                     {% endif %}
@@ -398,6 +393,11 @@
                 </div>
             </form>
 
+            <datalist id="supplierMaterialSuggestions">
+                {% for nombre_mat in materiales_suministrados %}
+                <option value="{{ nombre_mat }}"></option>
+                {% endfor %}
+            </datalist>
             <div class="supplier-table-wrap">
                 <table class="supplier-table" id="supplierTxTable">
                     <thead>

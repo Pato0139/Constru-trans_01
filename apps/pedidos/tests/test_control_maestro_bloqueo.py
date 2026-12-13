@@ -162,7 +162,7 @@ class ControlMaestroBloqueoTests(TestCase):
         response = self.client.get(
             url, {"conductor_nombre": "test cond", "estado": Pedido.AUTORIZADO_DESPACHO},
         )
-        self.assertEqual(response.context["pedidos"], [self.pedido])
+        self.assertEqual(list(response.context["pedidos"]), [self.pedido])
 
     def test_control_maestro_bloqueado_en_frontend_cuando_vehiculo_asignado(self):
         """Al tener conductor y vehículo asignados, el Control Maestro se muestra deshabilitado en el HTML."""

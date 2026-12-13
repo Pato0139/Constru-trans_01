@@ -97,7 +97,7 @@ main > .container-fluid > .row p.text-muted {
 }
 
 .materiales-filter-bar {
-  padding: 1rem 1.25rem 0.5rem;
+  padding: 0;
 }
 
 .materiales-filter-bar .ct-quick-filters {
@@ -421,100 +421,114 @@ main > .container-fluid > .row p.text-muted {
   }
 }
 
-.ct-filter-enhanced {
-  container-type: inline-size;
+/* El ancho útil del panel determina cuántos campos caben, incluso con zoom. */
+.main-content .filter-bar-card.ct-filter-enhanced {
+  width: 100% !important;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 1rem !important;
+  padding: clamp(.75rem, 1.4vw, 1rem) !important;
+  box-sizing: border-box;
+  box-shadow: none !important;
+  border-radius: .8rem !important;
+}
+
+.main-content .materiales-filter-bar {
+  width: 100%;
+  min-width: 0;
+  padding: 0 !important;
+}
+
+.main-content :is(.table-container.p-0, .auditoria-table-card, .payments-list,
+  .supplier-panel, .card-body.p-0, .u-inline-ab87d0b2ff) > .filter-bar-card.ct-filter-enhanced {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border-width: 0 0 1px !important;
+}
+
+.main-content :is(.filter-bar-card.ct-filter-form, .filter-bar-card .ct-filter-form) {
+  display: flex !important;
+  flex-flow: row wrap !important;
+  align-items: end !important;
+  gap: .875rem .75rem !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100%;
+  --bs-gutter-x: 0;
+  --bs-gutter-y: 0;
+}
+
+.main-content .filter-bar-card .ct-filter-form {
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 .ct-filter-enhanced .ct-filter-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  display: contents !important;
+}
+
+.ct-filter-enhanced .ct-filter-field {
+  flex: 1 1 12.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ct-filter-enhanced .ct-filter-pair {
+  display: flex;
   align-items: end;
-  width: 100%;
-  gap: 0.65rem 0.75rem;
-}
-
-.ct-filter-enhanced .ct-filter-grid--single {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.ct-filter-grid > .ct-filter-primary,
-.ct-filter-grid > .ct-filter-group {
-  grid-column: span 2;
-}
-
-.ct-filter-grid--single > .ct-filter-primary {
-  grid-column: auto;
-}
-
-.ct-filter-field,
-.ct-filter-group {
+  flex: 2 1 25.75rem;
+  flex-wrap: wrap;
+  gap: .875rem .75rem;
   min-width: 0;
 }
 
-.ct-filter-caption,
-.ct-filter-group legend {
+.ct-filter-pair .ct-filter-field {
+  flex-basis: 10.5rem;
+}
+
+.ct-filter-enhanced .ct-filter-caption {
   display: block;
-  margin: 0 0 0.25rem;
+  margin: 0 0 .35rem !important;
   color: var(--color-text, #e2e8f0);
-  font-size: 0.8rem;
+  font-size: .875rem !important;
   font-weight: 650;
-  line-height: 1.2;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
-[data-theme="light"] :is(.ct-filter-caption, .ct-filter-group legend, .ct-filter-primary .ct-field-icon) {
-  color: var(--color-text, #334155);
-}
-
-.ct-filter-primary .ct-filter-caption {
-  font-weight: 750;
-}
-
-.ct-filter-primary .ct-field-icon {
-  color: var(--color-text, #e2e8f0);
-}
-
-.ct-filter-group {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-  margin: 0;
-  padding: 0 0.45rem 0.35rem;
-  border: 1px solid var(--color-border, #64748b);
-  border-radius: 10px;
-}
-
-.ct-filter-group legend {
-  float: none;
-  width: auto;
-  padding-inline: 0.25rem;
-}
-
-.ct-filter-group .ct-filter-caption {
-  font-weight: 500;
-}
-
-.ct-filter-enhanced .ct-filter-form.row {
+.main-content .ct-filter-field .ct-field-box > :is(.form-control, .form-select, .app-select),
+.main-content .ct-filter-field .ct-field-box > .app-select > summary {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 2.75rem !important;
+  height: 2.75rem !important;
   margin: 0 !important;
+  border-radius: .65rem !important;
+  font-size: .9rem !important;
 }
 
-.ct-filter-enhanced .ct-filter-form.row > .ct-filter-grid {
-  margin: 0;
-  padding: 0;
+.main-content .ct-filter-field .ct-field-box > :is(input, select),
+.main-content .ct-filter-field .ct-field-box > .app-select > summary {
+  padding-inline-start: 2.2rem !important;
+}
+
+.ct-filter-field .ct-field-box > input::placeholder {
+  text-overflow: ellipsis;
 }
 
 .ct-filter-enhanced .ct-filter-actions {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.5rem;
-  width: 100%;
-  margin-top: 0.65rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--color-border, #64748b);
-}
-
-.report-period__form.ct-filter-enhanced {
-  gap: 0;
+  align-items: end;
+  gap: .5rem;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 0 0 auto !important;
+  padding: 0 !important;
 }
 
 .ayuda-search-box.ct-filter-enhanced {
@@ -528,9 +542,9 @@ main > .container-fluid > .row p.text-muted {
   gap: 0.45rem;
   width: auto !important;
   min-width: 0 !important;
-  min-height: 44px !important;
+  min-height: 2.75rem !important;
   height: auto !important;
-  padding: 0.45rem 0.9rem !important;
+  padding: .45rem .7rem !important;
   border-radius: 10px !important;
   font-size: 0.85rem !important;
   font-weight: 650;
@@ -557,118 +571,15 @@ main > .container-fluid > .row p.text-muted {
   outline-offset: 2px;
 }
 
-@container (max-width: 38rem) {
-  .ct-filter-grid > .ct-filter-primary {
-    grid-column: 1 / -1;
-  }
-}
-
-@container (min-width: 48rem) {
-  .ct-filter-enhanced .ct-filter-grid--price {
-    grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.9fr);
-  }
-
-  .ct-filter-grid--price > :is(.ct-filter-primary, .ct-filter-group) {
-    grid-column: auto;
-  }
-
-  .ct-filter-grid--price > .ct-filter-field {
-    margin-bottom: calc(0.35rem + 1px);
-  }
-}
-
-@container (min-width: 38rem) and (max-width: 47.99rem) {
-  .ct-filter-enhanced .ct-filter-grid--price {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .ct-filter-grid--price > :is(.ct-filter-primary, .ct-filter-group) {
-    grid-column: 1 / -1;
-  }
-}
-
-@container (max-width: 23rem) {
-  .ct-filter-enhanced .ct-filter-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ct-filter-grid > .ct-filter-group {
-    grid-column: 1 / -1;
-  }
-
-  .ct-filter-enhanced .ct-filter-actions .ct-filter-button {
-    flex: 1 1 8rem;
-  }
-}
-
-/* =====================================================================
-   4. Barra de filtros en una sola fila horizontal con botones solo-ícono
-      (escritorio >= 992px: inputs flex:1 min-width:0 + 2 botones 44x44)
-   ===================================================================== */
-@media (min-width: 992px) {
-  .ct-filter-enhanced .ct-filter-form {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: flex-end !important;
-    gap: 12px !important;
-    width: 100% !important;
-  }
-
-  .ct-filter-enhanced .ct-filter-grid {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: flex-end !important;
-    gap: 12px !important;
-    width: auto !important;
-  }
-
-  .ct-filter-enhanced .ct-filter-grid > .ct-filter-field {
-    flex: 1 1 0 !important;
-    min-width: 0 !important;
-    margin-bottom: 0 !important;
-  }
-
-  .ct-filter-enhanced .ct-filter-grid > .ct-filter-group {
-    flex: 1.5 1 0 !important;
-    min-width: 0 !important;
-    margin-bottom: 0 !important;
-  }
-
+@media (max-width: 575.98px) {
   .ct-filter-enhanced .ct-filter-actions {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 8px !important;
-    width: auto !important;
-    flex: 0 0 auto !important;
-    margin-top: 0 !important;
-    padding-top: 0 !important;
-    border-top: none !important;
+    flex: 1 1 100%;
+    width: 100%;
   }
 
   .ct-filter-enhanced .ct-filter-actions .ct-filter-button {
-    width: 44px !important;
-    height: 44px !important;
-    min-width: 44px !important;
-    min-height: 44px !important;
-    max-width: 44px !important;
-    padding: 0 !important;
-    gap: 0 !important;
-    border-radius: 10px !important;
-    flex: 0 0 44px !important;
-  }
-
-  .ct-filter-enhanced .ct-filter-actions .ct-filter-button i {
-    font-size: 1.08rem !important;
-    line-height: 1 !important;
-    margin: 0 !important;
-  }
-
-  .ct-filter-enhanced .ct-filter-actions .ct-filter-button span {
-    display: none !important;
+    flex: 1 1 6.5rem;
+    padding-inline: .5rem !important;
   }
 }
 
