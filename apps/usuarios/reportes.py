@@ -6,10 +6,10 @@ from xml.sax.saxutils import escape
 from django.db.models import Q
 from django.utils import timezone
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Alignment, Font, PatternFill
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
 from apps.logistica.models import Entrega
@@ -18,7 +18,7 @@ from apps.pedidos.models import Pedido
 FORMATO_FECHA = "dd/mm/yyyy hh:mm"
 FORMATO_COP = '"$"#,##0.00'
 COLUMNAS_PEDIDOS = ["Pedido", "Solicitado el", "Estado", "Entregado el", "Total del pedido (COP)"]
-COLUMNAS_ENTREGAS = ["Entrega", "Pedido", "Vehículo", "Estado", "Salida", "Entrega efectiva"]
+COLUMNAS_ENTREGAS = ["Entrega", "Pedido", "Vehículo", "Estado", "Destino", "Salida", "Entrega efectiva"]
 
 
 def _fecha_excel(fecha):
@@ -79,7 +79,7 @@ def _datos_reporte_conductor(usuario):
             Q(conductor__usuario_id=usuario.pk)
             | Q(conductor__isnull=True, conductor_usuario_id=usuario.pk)
         )
-        .select_related("vehiculo")
+        .select_related("vehiculo", "pedido")
         .order_by("-id_entrega")
     )
     estados = Counter()
@@ -88,7 +88,9 @@ def _datos_reporte_conductor(usuario):
         estados[entrega.estado] += 1
         historial.append([
             entrega.pk, entrega.pedido_id, entrega.vehiculo.placa if entrega.vehiculo else "",
-            entrega.get_estado_display(), _fecha_excel(entrega.fecha_salida),
+            entrega.get_estado_display(),
+            entrega.direccion_entrega.strip() or entrega.pedido.direccion_destino.strip() or "Sin registrar",
+            _fecha_excel(entrega.fecha_salida),
             _fecha_excel(entrega.fecha_entrega),
         ])
     return [
@@ -116,7 +118,7 @@ def _datos_reporte(usuario):
         return resumen + indicadores, "Pedidos", COLUMNAS_PEDIDOS, historial, (50, 100, 145, 100, 116)
     if usuario.rol == "conductor":
         indicadores, historial = _datos_reporte_conductor(usuario)
-        return resumen + indicadores, "Entregas", COLUMNAS_ENTREGAS, historial, (49, 49, 72, 133, 104, 104)
+        return resumen + indicadores, "Entregas", COLUMNAS_ENTREGAS, historial, (47, 42, 54, 60, 136, 86, 86)
     return resumen, "", [], [], ()
 
 
@@ -146,6 +148,11 @@ def generar_reporte_usuario(usuario):
         for fila in datos_historial:
             _agregar_fila_excel(historial, fila)
         _formatear_hoja(historial, (27,) * len(columnas))
+        if "Destino" in columnas:
+            destino = historial[1][columnas.index("Destino")].column_letter
+            historial.column_dimensions[destino].width = 48
+            for celda in historial[destino][1:]:
+                celda.alignment = Alignment(wrap_text=True, vertical="center")
         historial.auto_filter.ref = historial.dimensions
     return libro
 
@@ -205,6 +212,11 @@ def generar_reporte_usuario_pdf(usuario, destino):
         ])
     if historial:
         filas = [columnas, *[[_valor_pdf(valor) for valor in fila] for fila in historial]]
+        if "Destino" in columnas:
+            indice = columnas.index("Destino")
+            estilo_destino = ParagraphStyle("Destino", fontSize=9, leading=11)
+            for fila in filas[1:]:
+                fila[indice] = Paragraph(escape(fila[indice]), estilo_destino)
         contenido.append(_tabla_pdf(filas, anchos))
     elif titulo_historial:
         contenido.append(Paragraph("Aún no hay registros.", estilos["BodyText"]))

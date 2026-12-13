@@ -29,6 +29,7 @@ class ReporteUsuarioTests(TestCase):
         cls.cancelado = Pedido.objects.create(usuario=cls.cliente, estado=Pedido.CANCELADO)
         cls.entregado = Pedido.objects.create(
             usuario=cls.cliente, estado=Pedido.ENTREGADO, fecha_entrega_real=timezone.now(),
+            direccion_destino="Duitama - Calle 15",
         )
         cls.conductor = Usuario.objects.create_user(
             username="conductorreporte", email="conductorreporte@ejemplo.com",
@@ -41,6 +42,7 @@ class ReporteUsuarioTests(TestCase):
         cls.entrega = Entrega.objects.create(
             pedido=cls.entregado, conductor_usuario=cls.conductor,
             estado="entregado", fecha_entrega=timezone.now(),
+            direccion_entrega="Duitama - Calle 15 # 8-20, portería A & B",
         )
         Entrega.objects.create(pedido=cls.pendiente, conductor_usuario=cls.otro_conductor)
 
@@ -105,6 +107,18 @@ class ReporteUsuarioTests(TestCase):
         self.assertEqual([(fila[0], fila[1]) for fila in filas], [
             (self.entrega.pk, self.entregado.pk),
         ])
+        self.assertEqual(libro["Entregas"]["E1"].value, "Destino")
+        self.assertEqual(filas[0][4], self.entrega.direccion_entrega)
+        self.assertIsNotNone(filas[0][6])
+
+    def test_destino_alternativo_del_conductor(self):
+        self.client.force_login(self.admin)
+        url = reverse("usuarios:descargar_reporte_usuario", args=[self.conductor.pk, "excel"])
+        Entrega.objects.filter(pk=self.entrega.pk).update(direccion_entrega="  ")
+        for direccion in ("Duitama - Calle 15", ""):
+            Pedido.objects.filter(pk=self.entregado.pk).update(direccion_destino=direccion)
+            libro = load_workbook(BytesIO(self.client.get(url).content))
+            self.assertEqual(libro["Entregas"]["E2"].value, direccion or "Sin registrar")
 
     def test_cliente_no_puede_descargar_reportes_administrativos(self):
         self.client.force_login(self.cliente)
