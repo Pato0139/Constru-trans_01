@@ -11,45 +11,45 @@
     <p class="text-muted mb-0">Consulta y valida los pagos asociados a los pedidos.</p>
 </div>
 
-<div class="card border-0 shadow-sm p-3 mb-4 filter-bar-card" data-aos="fade-down">
-    <form method="get" id="filtros-pagos-form" data-ajax-filter-form="true" data-tbody-id="pagos-tbody" class="row g-3 align-items-center">
-        <div class="col-auto">
-            <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
-        </div>
-        <div class="col-md-3">
-            <input type="search" name="q" value="{{ query_actual }}" class="form-control form-control-sm bg-surface text-white filter-input"
-                placeholder="Pago, pedido o referencia" aria-label="Buscar pagos" autocomplete="off">
-        </div>
-        <div class="col-md-3">
-            <input type="search" name="cliente_nombre" value="{{ cliente_nombre_actual }}"
-                class="form-control form-control-sm bg-surface text-white filter-input"
-                data-filter-label="Nombre del cliente" placeholder="Escribe un nombre o apellido"
-                aria-label="Nombre del cliente" autocomplete="off">
-        </div>
-        <div class="col-md-2">
-            <select name="estado" class="form-select form-select-sm bg-surface text-white filter-select" aria-label="Filtrar por estado">
-                <option value="">Estado (Todos)</option>
-                {% for value, label in estados %}
-                <option value="{{ value }}" {% if estado_actual == value %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-md-3">
-            <select name="metodo" class="form-select form-select-sm bg-surface text-white filter-select" aria-label="Filtrar por método">
-                <option value="">Método (Todos)</option>
-                {% for value, label in metodos %}
-                <option value="{{ value }}" {% if metodo_actual == value %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-auto ms-auto d-flex gap-2">
-            <button type="submit" class="btn btn-sm btn-primary">Aplicar filtros</button>
-            <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar filtros">Limpiar filtros</a>
-        </div>
-    </form>
-</div>
-
 <div class="table-container payments-list" data-aos="fade-up">
+    <div class="card border-0 shadow-sm p-3 mb-4 filter-bar-card" data-aos="fade-down">
+        <form method="get" id="filtros-pagos-form" data-ajax-filter-form="true" data-tbody-id="pagos-tbody" class="row g-3 align-items-center">
+            <div class="col-auto">
+                <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
+            </div>
+            <div class="col-md-3">
+                <input type="search" name="q" value="{{ query_actual }}" class="form-control form-control-sm bg-surface text-white filter-input"
+                    placeholder="Pago, pedido o referencia" aria-label="Buscar pagos" autocomplete="off">
+            </div>
+            <div class="col-md-3">
+                <input type="search" name="cliente_nombre" value="{{ cliente_nombre_actual }}"
+                    class="form-control form-control-sm bg-surface text-white filter-input"
+                    data-filter-label="Nombre del cliente" placeholder="Escribe un nombre o apellido"
+                    aria-label="Nombre del cliente" autocomplete="off">
+            </div>
+            <div class="col-md-2">
+                <select name="estado" class="form-select form-select-sm bg-surface text-white filter-select" aria-label="Filtrar por estado">
+                    <option value="">Estado (Todos)</option>
+                    {% for value, label in estados %}
+                    <option value="{{ value }}" {% if estado_actual == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="metodo" class="form-select form-select-sm bg-surface text-white filter-select" aria-label="Filtrar por método">
+                    <option value="">Método (Todos)</option>
+                    {% for value, label in metodos %}
+                    <option value="{{ value }}" {% if metodo_actual == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto ms-auto d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">Aplicar filtros</button>
+                <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar filtros">Limpiar filtros</a>
+            </div>
+        </form>
+    </div>
+
     <div class="table-responsive">
         <table class="table table-dark mb-0 payments-list-table">
             <thead>

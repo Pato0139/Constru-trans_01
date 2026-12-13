@@ -20,59 +20,59 @@
 </div>
 
 <!-- Filtros estándar de búsqueda -->
-<div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
-    <form method="GET" action="{% url 'usuarios:lista_conductores' %}" class="w-100 standard-filter-form">
-        <div class="standard-filter-layout">
-            <div class="standard-filter-label">
-                <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
-            </div>
-            <div class="standard-filter-search">
-                <div class="input-group input-group-sm">
-                    <span class="input-group-text"><i class="bi bi-search"></i></span>
-                    <input type="text" name="q" class="form-control form-control-sm bg-surface text-main filter-input"
-                           placeholder="Buscar nombre, cédula o email..." value="{{ query }}">
-                </div>
-            </div>
-            <div class="standard-filter-field" style="flex: 1 1 120px; min-width: 110px;">
-                <input type="text" name="licencia" class="form-control form-control-sm bg-surface text-main filter-input"
-                       placeholder="Licencia..." value="{{ licencia }}">
-            </div>
-            <div class="standard-filter-field" style="flex: 1 1 140px; min-width: 120px;">
-                <select name="categoria" class="form-select form-select-sm bg-surface text-main filter-select">
-                    <option value="">Categoría (Todas)</option>
-                    <option value="B1" {% if categoria == 'B1' %}selected{% endif %}>B1</option>
-                    <option value="B2" {% if categoria == 'B2' %}selected{% endif %}>B2</option>
-                    <option value="B3" {% if categoria == 'B3' %}selected{% endif %}>B3</option>
-                    <option value="C1" {% if categoria == 'C1' %}selected{% endif %}>C1</option>
-                    <option value="C2" {% if categoria == 'C2' %}selected{% endif %}>C2</option>
-                    <option value="C3" {% if categoria == 'C3' %}selected{% endif %}>C3</option>
-                </select>
-            </div>
-            <div class="standard-filter-field" style="flex: 1 1 140px; min-width: 120px;">
-                <select name="estado" class="form-select form-select-sm bg-surface text-main filter-select">
-                    <option value="">Estado (Todos)</option>
-                    <option value="activo" {% if estado == 'activo' %}selected{% endif %}>Activo</option>
-                    <option value="inactivo" {% if estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
-                </select>
-            </div>
-            <div class="standard-filter-field" style="flex: 1 1 120px; min-width: 110px;">
-                <input type="text" name="vehiculo" class="form-control form-control-sm bg-surface text-main filter-input"
-                       placeholder="Placa..." value="{{ vehiculo }}">
-            </div>
-            <div class="standard-filter-actions">
-                <button class="btn btn-sm btn-primary px-3 fw-bold" type="submit" title="Filtrar">
-                    <i class="bi bi-search me-1"></i>Filtrar
-                </button>
-                <a href="{% url 'usuarios:lista_conductores' %}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar" aria-label="Limpiar">
-                    <i class="bi bi-x-circle fs-5"></i>
-                </a>
-            </div>
-        </div>
-    </form>
-</div>
-
 <!-- Tabla de Conductores -->
 <div class="table-container conductores-table-card p-0 rounded-4 shadow-sm" style="border: 1px solid var(--color-border);">
+    <div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
+        <form method="GET" action="{% url 'usuarios:lista_conductores' %}" class="w-100 standard-filter-form">
+            <div class="standard-filter-layout">
+                <div class="standard-filter-label">
+                    <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
+                </div>
+                <div class="standard-filter-search">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" class="form-control form-control-sm bg-surface text-main filter-input"
+                               placeholder="Buscar nombre, cédula o email..." value="{{ query }}">
+                    </div>
+                </div>
+                <div class="standard-filter-field" style="flex: 1 1 120px; min-width: 110px;">
+                    <input type="text" name="licencia" class="form-control form-control-sm bg-surface text-main filter-input"
+                           placeholder="Licencia..." value="{{ licencia }}">
+                </div>
+                <div class="standard-filter-field" style="flex: 1 1 140px; min-width: 120px;">
+                    <select name="categoria" class="form-select form-select-sm bg-surface text-main filter-select">
+                        <option value="">Categoría (Todas)</option>
+                        <option value="B1" {% if categoria == 'B1' %}selected{% endif %}>B1</option>
+                        <option value="B2" {% if categoria == 'B2' %}selected{% endif %}>B2</option>
+                        <option value="B3" {% if categoria == 'B3' %}selected{% endif %}>B3</option>
+                        <option value="C1" {% if categoria == 'C1' %}selected{% endif %}>C1</option>
+                        <option value="C2" {% if categoria == 'C2' %}selected{% endif %}>C2</option>
+                        <option value="C3" {% if categoria == 'C3' %}selected{% endif %}>C3</option>
+                    </select>
+                </div>
+                <div class="standard-filter-field" style="flex: 1 1 140px; min-width: 120px;">
+                    <select name="estado" class="form-select form-select-sm bg-surface text-main filter-select">
+                        <option value="">Estado (Todos)</option>
+                        <option value="activo" {% if estado == 'activo' %}selected{% endif %}>Activo</option>
+                        <option value="inactivo" {% if estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
+                    </select>
+                </div>
+                <div class="standard-filter-field" style="flex: 1 1 120px; min-width: 110px;">
+                    <input type="text" name="vehiculo" class="form-control form-control-sm bg-surface text-main filter-input"
+                           placeholder="Placa..." value="{{ vehiculo }}">
+                </div>
+                <div class="standard-filter-actions">
+                    <button class="btn btn-sm btn-primary px-3 fw-bold" type="submit" title="Filtrar">
+                        <i class="bi bi-search me-1"></i>Filtrar
+                    </button>
+                    <a href="{% url 'usuarios:lista_conductores' %}" class="btn btn-sm btn-outline-secondary filter-clear-btn" title="Limpiar" aria-label="Limpiar">
+                        <i class="bi bi-x-circle fs-5"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+
     <div class="conductores-scroll">
         <table class="table table-hover align-middle mb-0 conductores-table no-datatable">
             <thead>

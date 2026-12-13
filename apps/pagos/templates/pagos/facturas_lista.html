@@ -9,29 +9,29 @@
     </h1>
   </div>
 
-  <div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
-    <form method="get" class="standard-filter-form standard-filter-layout">
-      <div class="standard-filter-field">
-        <input type="text" name="q" class="form-control form-control-sm filter-input" placeholder="Buscar por N°, pedido o cliente…" value="{{ q }}">
-      </div>
-      <div class="standard-filter-field">
-        <select name="estado" class="form-select form-select-sm filter-select">
-          <option value="">Todos los estados</option>
-          {% for v, label in estados %}
-            <option value="{{ v }}" {% if v == estado_actual %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="standard-filter-actions">
-        <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary filter-clear-btn ct-clear-btn" title="Limpiar filtros">
-          <i class="bi bi-eraser"></i><span>Limpiar filtros</span>
-        </a>
-      </div>
-    </form>
-  </div>
-
   <div class="card shadow-sm border-0">
     <div class="card-body p-0">
+      <div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
+        <form method="get" class="standard-filter-form standard-filter-layout">
+          <div class="standard-filter-field">
+            <input type="text" name="q" class="form-control form-control-sm filter-input" placeholder="Buscar por N°, pedido o cliente…" value="{{ q }}">
+          </div>
+          <div class="standard-filter-field">
+            <select name="estado" class="form-select form-select-sm filter-select">
+              <option value="">Todos los estados</option>
+              {% for v, label in estados %}
+                <option value="{{ v }}" {% if v == estado_actual %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="standard-filter-actions">
+            <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary filter-clear-btn ct-clear-btn" title="Limpiar filtros">
+              <i class="bi bi-eraser"></i><span>Limpiar filtros</span>
+            </a>
+          </div>
+        </form>
+      </div>
+
       <div class="table-responsive">
         <table class="table table-striped table-hover align-middle mb-0">
           <thead class="table-light">

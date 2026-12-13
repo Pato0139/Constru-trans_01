@@ -528,7 +528,7 @@
     const FIELD_LABELS = {
         q: 'Búsqueda', id_pedido: 'Código de pedido', email: 'Correo electrónico',
         estado: 'Estado', rol: 'Rol', metodo: 'Método de pago', stock: 'Stock',
-        precio_min: 'Mínimo', precio_max: 'Máximo', categoria: 'Categoría', fecha: 'Fecha',
+        precio_min: 'Precio mínimo', precio_max: 'Precio máximo', categoria: 'Categoría', fecha: 'Fecha',
         fecha_inicio: 'Desde', fecha_fin: 'Hasta', desde: 'Desde', hasta: 'Hasta',
         tipo: 'Tipo', anio: 'Año', mes: 'Mes', modulo: 'Módulo', accion: 'Acción',
     };
@@ -544,9 +544,11 @@
     function createFilterField(field) {
         const label = field.labels?.[0] || field.parentElement.querySelector('label');
         const priceLabel = ['precio_min', 'precio_max'].includes(field.name) && FIELD_LABELS[field.name];
+        const key = field.name || field.id.replace(/^filter-/, '').split('-')[0];
+        field.classList.add(field.matches('select') ? 'form-select' : 'form-control');
         const labelText = priceLabel || field.dataset.filterLabel || label?.textContent.trim() ||
-            FIELD_LABELS[field.name] || field.placeholder ||
-            field.getAttribute('aria-label') || field.name || 'Búsqueda';
+            FIELD_LABELS[key] || field.placeholder ||
+            field.getAttribute('aria-label') || field.options?.[0]?.textContent.trim() || field.name || 'Búsqueda';
         if (!field.id) field.id = 'ct-filter-' + ++nextFilterId;
         const item = document.createElement('div');
         item.className = 'ct-filter-field';
@@ -575,7 +577,7 @@
         glyph.className = 'bi ' + icon;
         glyph.setAttribute('aria-hidden', 'true');
         const caption = document.createElement('span');
-        caption.textContent = label;
+        caption.textContent = label === 'Aplicar filtros' ? 'Aplicar' : label === 'Limpiar filtros' ? 'Limpiar' : label;
         button.replaceChildren(glyph, caption);
     }
 
@@ -588,19 +590,9 @@
         if (!controls.length) return;
 
         const isForm = form.matches('form');
-        const primary = controls.find(field => field.name === 'q') ||
-            controls.find(field => field.matches('input:not([type]), input[type="text"], input[type="search"]'));
         const oldChildren = Array.from(form.children).filter(child => !child.matches('input[type="hidden"]'));
         const grid = document.createElement('div');
         grid.className = 'ct-filter-grid';
-        grid.classList.toggle('ct-filter-grid--single', controls.length === 1);
-        const groups = [
-            { label: 'Precio', names: ['precio_min', 'precio_max'] },
-            { label: 'Rango de fechas', names: ['fecha_inicio', 'fecha_fin'] },
-            { label: 'Rango de fechas', names: ['desde', 'hasta'] },
-        ].filter(group => group.names.every(name => controls.some(field => field.name === name)));
-        grid.classList.toggle('ct-filter-grid--price', groups.some(group => group.names[0] === 'precio_min'));
-
         let applyBtn = form.querySelector('button[type="submit"], button[data-filter-apply]');
         if (!applyBtn) {
             applyBtn = document.createElement('button');
@@ -619,23 +611,23 @@
         card.dataset.ctFilterEnhanced = '1';
         card.classList.add('ct-filter-enhanced');
         form.classList.add('ct-filter-form');
-        const groupedFields = new Map();
-        controls.forEach(function (el) {
+        // Mantener juntos los extremos de cada rango cuando cambia el ancho del panel.
+        const ranges = [
+            ['precio_min', 'precio_max'], ['fecha_inicio', 'fecha_fin'],
+            ['desde', 'hasta'], ['fecha_desde', 'fecha_hasta'],
+        ];
+        let pair;
+        controls.forEach(function (el, index) {
             const field = createFilterField(el);
             const wrap = field.querySelector('.ct-field-box');
-            if (el === primary) field.classList.add('ct-filter-primary');
-            const group = groups.find(item => item.names.includes(el.name));
-            if (group) {
-                if (!groupedFields.has(group)) {
-                    const fieldset = document.createElement('fieldset');
-                    fieldset.className = 'ct-filter-group';
-                    const legend = document.createElement('legend');
-                    legend.textContent = group.label;
-                    fieldset.appendChild(legend);
-                    grid.appendChild(fieldset);
-                    groupedFields.set(group, fieldset);
-                }
-                groupedFields.get(group).appendChild(field);
+            if (pair) {
+                pair.appendChild(field);
+                pair = null;
+            } else if (ranges.some(([start, end]) => el.name === start && controls[index + 1]?.name === end)) {
+                pair = document.createElement('div');
+                pair.className = 'ct-filter-pair';
+                pair.appendChild(field);
+                grid.appendChild(pair);
             } else {
                 grid.appendChild(field);
             }

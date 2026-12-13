@@ -16,10 +16,10 @@
 
     </div>
 
-    {% include "partials/filter_bar.html" with filter_fields=filter_fields has_filters=has_filters form_data_ajax=True tbody_id="compras-tbody" %}
-
     <!-- Tabla con Glassmorphism -->
     <div class="table-container p-0 overflow-hidden u-inline-6b0d9e24ec" data-aos="fade-up">
+        {% include "partials/filter_bar.html" with filter_fields=filter_fields has_filters=has_filters form_data_ajax=True tbody_id="compras-tbody" %}
+
         <div class="table-responsive">
             <table class="table table-dark table-hover align-middle mb-0 compras-table">
                 <thead>
