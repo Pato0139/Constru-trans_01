@@ -29,10 +29,10 @@
                 <div id="ctAvatarUploadStatus" class="small text-center" role="status"></div>
 
                 <div class="ct-avatar-stage">
-                    {% if usuario.foto_perfil and not fotos_perfil_no_disponibles %}
+                    {% if usuario.avatar_url and not fotos_perfil_no_disponibles %}
                         <button type="button" class="ct-avatar-zoom" data-bs-toggle="modal"
                                 data-bs-target="#ctAvatarZoomModal" aria-label="Ampliar foto de perfil">
-                            <img src="{{ usuario.foto_perfil.url }}" alt="" class="ct-avatar-img">
+                            <img src="{{ usuario.avatar_url }}" alt="" class="ct-avatar-img">
                         </button>
                     {% else %}
                     <div class="ct-avatar-fallback">{{ usuario.nombres|default:usuario.username|slice:":1"|upper }}
@@ -172,7 +172,7 @@
 
 </div>
 
-{% if usuario.foto_perfil and not fotos_perfil_no_disponibles %}
+{% if usuario.avatar_url and not fotos_perfil_no_disponibles %}
     {% include "partials/ampliar_foto_perfil.html" with perfil=usuario %}
 {% endif %}
 {% include "partials/cambiar_password_modal.html" %}

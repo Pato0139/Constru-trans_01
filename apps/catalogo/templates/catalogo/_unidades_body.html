@@ -5,9 +5,13 @@
     <td class="py-3 px-4 text-center">{{ unidad.abreviatura }}</td>
     <td class="py-3 px-4 text-center">
         {% if unidad.activa %}
-        <span class="badge rounded-pill px-3 u-inline-76bb199fc9">Sí</span>
+            <span class="badge bg-success-subtle text-success rounded-pill">
+                <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Activo
+            </span>
         {% else %}
-        <span class="badge rounded-pill px-3 u-inline-3f4cb36460">No</span>
+            <span class="badge bg-danger-subtle text-danger rounded-pill">
+                <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Inactivo
+            </span>
         {% endif %}
     </td>
     <td class="py-3 px-4 text-center">{{ unidad.num_materiales }}</td>

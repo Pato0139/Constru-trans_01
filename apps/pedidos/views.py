@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
-from django.db.models import F, Prefetch, Q
+from django.db.models import F, OuterRef, Prefetch, Q, Subquery
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -299,6 +299,28 @@ def _render_lista_por_estado(
     if estado_query:
         if estado_query == "pendiente_correccion_pago":
             pedidos = pedidos.filter(estado=Pedido.PENDIENTE, pago__estado=Pago.RECHAZADO)
+        elif solo_autorizados_despacho and estado_query in {
+            "pendiente_asignacion", Pedido.AUTORIZADO_DESPACHO, Pedido.VEHICULO_ASIGNADO,
+        }:
+            # Usar el mismo envío que Pedido.envio_actual para clasificar la fila.
+            envio = Entrega.objects.filter(pedido_id=OuterRef("pk"))
+            pedidos = pedidos.filter(
+                estado__in=[Pedido.AUTORIZADO_DESPACHO, Pedido.VEHICULO_ASIGNADO]
+            ).alias(
+                envio_vehiculo=Subquery(envio.values("vehiculo_id")[:1]),
+                envio_conductor=Subquery(envio.values("conductor_id")[:1]),
+                envio_conductor_legacy=Subquery(envio.values("conductor_usuario_id")[:1]),
+            )
+            transporte_asignado = Q(envio_vehiculo__isnull=False) & (
+                Q(envio_conductor__isnull=False)
+                | Q(envio_conductor_legacy__isnull=False)
+                | Q(conductor__isnull=False)
+                | Q(conductor_usuario_legacy__isnull=False)
+            )
+            if estado_query == "pendiente_asignacion":
+                pedidos = pedidos.exclude(transporte_asignado)
+            else:
+                pedidos = pedidos.filter(transporte_asignado)
         elif estado_query == Pedido.AUTORIZADO_DESPACHO:
             pedidos = pedidos.filter(
                 estado__in=[Pedido.AUTORIZADO_DESPACHO, Pedido.VEHICULO_ASIGNADO]

@@ -79,6 +79,9 @@ class FiltroPedidosForm(forms.Form):
         required=False,
         choices=[("", "")]
         + list(Pedido.ESTADOS)
-        + [("pendiente_correccion_pago", "Pendiente de corrección de pago")],
+        + [
+            ("pendiente_correccion_pago", "Pendiente de corrección de pago"),
+            ("pendiente_asignacion", "Pendiente de asignación"),
+        ],
         error_messages={"invalid_choice": "El estado del filtro no es válido."},
     )

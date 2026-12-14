@@ -2708,10 +2708,12 @@ def notificaciones_estado_json(request):
     from django.http import JsonResponse
 
     usuario = getattr(request.user, "usuario", request.user)
-    unread_qs = Notificacion.objects.filter(usuario=usuario, leida=False).order_by("-fecha")
-    unread_count = unread_qs.count()
+    notificaciones = Notificacion.objects.filter(usuario=usuario)
+    # El máximo incluye las leídas y las que no caben en el menú de seis elementos.
+    latest_id = notificaciones.order_by("-pk").values_list("pk", flat=True).first() or 0
+    unread_count = notificaciones.filter(leida=False).count()
     recientes = list(
-        Notificacion.objects.filter(usuario=usuario)
+        notificaciones
         .order_by("leida", "-fecha")
         .only("id", "titulo", "mensaje", "fecha", "leida", "tipo", "link")[:6]
     )
@@ -2733,6 +2735,8 @@ def notificaciones_estado_json(request):
     return JsonResponse(
         {
             "unread_count": unread_count,
+            "notification_scope": f"{notificaciones.db}:{usuario.pk}",
+            "latest_id": max((latest_id, *(item["id"] for item in items))),
             "latest_unread": latest_unread,
             "items": items,
         }
@@ -2841,3 +2845,20 @@ def cambiar_modo_bd(request):
     ):
         destino = reverse("usuarios:login")
     return redirect(destino)
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def foto_perfil_archivo(request, nombre):
+    from .models import FotoPerfilArchivo
+
+    tipos = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+    formato = nombre.rsplit(".", 1)[-1].lower()
+    tipo = tipos.get("." + formato)
+    if not getattr(settings, "PROFILE_PHOTOS_IN_DATABASE", False) or not tipo:
+        raise Http404
+    foto = get_object_or_404(FotoPerfilArchivo.objects.using("default"), nombre=nombre)
+    response = HttpResponse(bytes(foto.contenido), content_type=tipo)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, max-age=3600"
+    return response

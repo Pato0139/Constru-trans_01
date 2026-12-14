@@ -164,6 +164,33 @@ class ControlMaestroBloqueoTests(TestCase):
         )
         self.assertEqual(list(response.context["pedidos"]), [self.pedido])
 
+    def test_entregas_distingue_autorizado_de_pendiente_de_asignacion(self):
+        self.client.force_login(self.admin)
+        autorizar_despacho_por_pago(self.pedido, usuario_admin=self.admin)
+        asignar_conductor_y_vehiculo(
+            self.pedido, self.conductor_user.pk, self.vehiculo.pk, usuario_admin=self.admin,
+        )
+        pendiente = Pedido.objects.create(
+            usuario=self.cliente_user, direccion_destino="Tunja",
+            estado=Pedido.AUTORIZADO_DESPACHO, conductor=self.conductor_perfil,
+        )
+        Pago.objects.create(
+            pedido=pendiente, metodo=Pago.METODO_CONTRAENTREGA, monto=120000, estado=Pago.APROBADO,
+        )
+        url = reverse("pedidos:lista_entregas_admin")
+        for estado, esperado in (
+            (Pedido.AUTORIZADO_DESPACHO, self.pedido),
+            ("pendiente_asignacion", pendiente),
+        ):
+            with self.subTest(estado=estado):
+                response = self.client.get(url, {"estado": estado})
+                self.assertEqual(list(response.context["pedidos"]), [esperado])
+                self.assertEqual(response.context["total_resultados"], 1)
+                response_ajax = self.client.get(
+                    url, {"estado": estado}, HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                )
+                self.assertEqual(list(response_ajax.context["pedidos"]), [esperado])
+
     def test_control_maestro_bloqueado_en_frontend_cuando_vehiculo_asignado(self):
         """Al tener conductor y vehículo asignados, el Control Maestro se muestra deshabilitado en el HTML."""
         autorizar_despacho_por_pago(self.pedido, usuario_admin=self.admin)
