@@ -7,7 +7,13 @@ if _render_host and not os.getenv("ALLOWED_HOSTS", "").strip():
     os.environ["ALLOWED_HOSTS"] = _render_host
 
 from .prod import *  # noqa: E402,F401,F403
-from .prod import ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, OFFLINE_MODE, PASSWORD_RESET_PUBLIC_ORIGIN, remote_database  # noqa: E402
+from .prod import (  # noqa: E402
+    ALLOWED_HOSTS,
+    CSRF_TRUSTED_ORIGINS,
+    OFFLINE_MODE,
+    PASSWORD_RESET_PUBLIC_ORIGIN,
+    remote_database,
+)
 
 if OFFLINE_MODE or not remote_database or remote_database["ENGINE"] != "django.db.backends.postgresql":
     raise ImproperlyConfigured("Render requiere DATABASE_URL de PostgreSQL y OFFLINE_MODE=False.")
