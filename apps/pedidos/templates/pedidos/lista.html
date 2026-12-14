@@ -65,6 +65,7 @@
                             <option value="cancelado" {% if estado_query == 'cancelado' %}selected{% endif %}>Cancelado</option>
                             {% elif solo_autorizados_despacho %}
                             <option value="">Todos los estados</option>
+                            <option value="pendiente_asignacion" {% if estado_query == 'pendiente_asignacion' %}selected{% endif %}>Pendiente de asignación</option>
                             <option value="autorizado_despacho" {% if estado_query == 'autorizado_despacho' or estado_query == 'vehiculo_asignado' %}selected{% endif %}>Autorizado para despacho</option>
                             <option value="en_ruta" {% if estado_query == 'en_ruta' %}selected{% endif %}>En Ruta</option>
                             <option value="entregado" {% if estado_query == 'entregado' %}selected{% endif %}>Entregado</option>

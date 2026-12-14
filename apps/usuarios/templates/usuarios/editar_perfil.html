@@ -19,8 +19,8 @@
                         <!-- Imagen de Perfil -->
                         <div class="edit-profile-photo-section mb-4">
                             <div class="position-relative edit-profile-avatar-container">
-                            {% if usuario.foto_perfil %}
-                                <img id="avatar-preview" src="{{ usuario.foto_perfil.url }}" class="edit-profile-avatar-img" alt="Avatar">
+                            {% if usuario.avatar_url %}
+                                <img id="avatar-preview" src="{{ usuario.avatar_url }}" class="edit-profile-avatar-img" alt="Avatar">
                             {% else %}
                                 <div class="edit-profile-avatar-placeholder" id="avatar-preview">
                                     <span class="display-3 fw-bold">{{ usuario.iniciales }}</span>

@@ -6,6 +6,7 @@ from . import views
 app_name = "usuarios"
 
 urlpatterns = [
+    path("fotos/<path:nombre>/", views.foto_perfil_archivo, name="foto_perfil_archivo"),
     # auth
     path("login/", views.login_usuario, name="login"),
     path("captcha/reto/", views.captcha_generar_reto, name="captcha_reto"),

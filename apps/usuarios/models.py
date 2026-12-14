@@ -5,7 +5,6 @@ from pathlib import Path
 
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
-from django.core.files.storage import default_storage
 from django.db import models, transaction
 from django.utils.timezone import now
 
@@ -17,6 +16,8 @@ from config.validators import (
     texto_multilinea,
     texto_sin_simbolos,
 )
+
+from .avatar_storage import avatar_storage
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,7 @@ class Usuario(AbstractUser):
     estado = models.CharField(max_length=15, choices=ESTADO_USUARIO, default="activo")
     foto_perfil = models.ImageField(
         upload_to=foto_perfil_upload_path,
+        storage=avatar_storage,
         null=True,
         blank=True,
         validators=[imagen_validator],
@@ -166,7 +168,7 @@ class Usuario(AbstractUser):
         if not self.foto_perfil or not self.foto_perfil.name:
             return None
         try:
-            if default_storage.exists(self.foto_perfil.name):
+            if self.foto_perfil.storage.exists(self.foto_perfil.name):
                 return self.foto_perfil.url
         except Exception as exc:
             logger.warning("No fue posible resolver avatar_url para usuario %s: %s", self.pk, exc)
@@ -548,3 +550,11 @@ from django.db import DatabaseError, IntegrityError  # noqa: E402
 
 # Registra los modelos de permisos que viven en un módulo separado.
 from . import models_permisos  # noqa: E402,F401
+
+
+class FotoPerfilArchivo(models.Model):
+    nombre = models.CharField(max_length=255, unique=True)
+    contenido = models.BinaryField()
+
+    def __str__(self):
+        return self.nombre

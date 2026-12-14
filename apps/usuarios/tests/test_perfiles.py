@@ -15,12 +15,13 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
 from apps.clientes.models import Cliente
-from apps.usuarios.models import Conductor, Usuario
+from apps.usuarios.avatar_storage import DatabaseAvatarStorage
+from apps.usuarios.models import Conductor, FotoPerfilArchivo, Usuario
 
 
 def _make_test_png():
@@ -75,6 +76,31 @@ class PerfilesUnificadosTests(TestCase):
         s = self.client.session
         s["session_version"] = user.session_version
         s.save()
+
+    @override_settings(PROFILE_PHOTOS_IN_DATABASE=True)
+    def test_foto_de_perfil_persiste_en_bd_y_se_sirve_con_sesion(self):
+        self._login(self.admin)
+        ruta = reverse("usuarios:editar_perfil")
+        field = Usuario._meta.get_field("foto_perfil")
+        with patch.object(field, "storage", DatabaseAvatarStorage()):
+            response = self.client.post(ruta, {
+                "action": "upload_photo", "foto_perfil": _make_test_png(),
+            })
+            self.assertRedirects(response, ruta)
+            self.admin.refresh_from_db()
+            nombre = self.admin.foto_perfil.name
+            archivo = FotoPerfilArchivo.objects.get(nombre=nombre)
+            url = self.admin.avatar_url
+            foto = self.client.get(url)
+            self.assertEqual(foto["Content-Type"], "image/png")
+            self.assertEqual(foto.content, bytes(archivo.contenido))
+            self.assertContains(self.client.get(ruta), url)
+            self.client.logout()
+            self.assertEqual(self.client.get(url).status_code, 302)
+            self._login(self.admin)
+            self.client.post(ruta, {"action": "remove_photo"})
+            self.assertFalse(FotoPerfilArchivo.objects.filter(nombre=nombre).exists())
+            self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_perfil_admin_renderiza_info_y_gestion_sistema(self):
         self._login(self.admin)

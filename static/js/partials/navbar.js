@@ -59,8 +59,8 @@ document.addEventListener('click', (event) => {
  * Sincronización en tiempo real de notificaciones (ej. cuando el cliente corrige un pago)
  */
 (function initLiveNotifications() {
-    const seenNotificationKeys = new Set();
-    let initialized = false;
+    const latestByScope = new Map();
+    let polling = false;
 
     function escapeHtml(text) {
         const div = document.createElement('div');
@@ -114,11 +114,12 @@ document.addEventListener('click', (event) => {
     }
 
     async function pollNotifications() {
-        if (document.hidden) return;
+        if (document.hidden || polling) return;
         const container = document.getElementById('navbarNotifDropdown');
         const endpoint = container?.dataset?.notifEndpoint;
         if (!endpoint) return;
 
+        polling = true;
         try {
             const response = await fetch(endpoint, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -142,43 +143,44 @@ document.addEventListener('click', (event) => {
             if (Array.isArray(data.items)) {
                 renderNotifItems(data.items);
                 const isLight = (document.documentElement.getAttribute('data-theme') || document.body.getAttribute('data-theme')) === 'light';
-                data.items.forEach((item) => {
-                    const key = `${item.id}:${item.fecha_ts || item.fecha}`;
-                    if (!initialized) {
-                        seenNotificationKeys.add(key);
-                    } else if (!item.leida && !seenNotificationKeys.has(key)) {
-                        seenNotificationKeys.add(key);
-                        if (window.Swal) {
-                            window.Swal.fire({
-                                toast: true,
-                                position: 'top-end',
-                                icon: item.tipo === 'warning' ? 'warning' : (item.tipo === 'success' ? 'success' : 'info'),
-                                title: item.titulo,
-                                text: item.mensaje,
-                                showConfirmButton: true,
-                                showCloseButton: true,
-                                confirmButtonText: 'Ver ahora',
-                                confirmButtonColor: '#2563eb',
-                                background: isLight ? '#ffffff' : '#1e293b',
-                                color: isLight ? '#0f172a' : '#f8fafc',
-                                timer: 8000,
-                                timerProgressBar: true,
-                                didOpen: (toast) => {
-                                    toast.onmouseenter = window.Swal.stopTimer;
-                                    toast.onmouseleave = window.Swal.resumeTimer;
-                                }
-                            }).then((result) => {
-                                if (result.isConfirmed && item.url) {
-                                    window.location.href = item.url;
-                                }
-                            });
+                const scope = data.notification_scope;
+                const latest = Number(data.latest_id);
+                const previous = latestByScope.get(scope);
+                if (!scope || !Number.isSafeInteger(latest)) return;
+
+                // Al iniciar, las pendientes se quedan en la campana. Solo se avisa de las nuevas.
+                latestByScope.set(scope, Math.max(previous ?? 0, latest));
+                const item = data.latest_unread;
+                if (previous !== undefined && item && Number(item.id) > previous && window.Swal) {
+                    window.Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: item.tipo === 'warning' ? 'warning' : (item.tipo === 'success' ? 'success' : 'info'),
+                        title: item.titulo,
+                        text: item.mensaje,
+                        showConfirmButton: true,
+                        showCloseButton: true,
+                        confirmButtonText: 'Ver ahora',
+                        confirmButtonColor: '#2563eb',
+                        background: isLight ? '#ffffff' : '#1e293b',
+                        color: isLight ? '#0f172a' : '#f8fafc',
+                        timer: 8000,
+                        timerProgressBar: true,
+                        didOpen: (toast) => {
+                            toast.onmouseenter = window.Swal.stopTimer;
+                            toast.onmouseleave = window.Swal.resumeTimer;
                         }
-                    }
-                });
-                initialized = true;
+                    }).then((result) => {
+                        if (result.isConfirmed && item.url) {
+                            window.location.href = item.url;
+                        }
+                    });
+                }
             }
         } catch (err) {
             // Silencioso en caso de desconexión temporal
+        } finally {
+            polling = false;
         }
     }
 
