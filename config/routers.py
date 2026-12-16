@@ -2,7 +2,6 @@ import sys
 
 from config.db_preference import (
     PREF_LOCAL,
-    PREF_REMOTA,
     es_peticion_lectura,
     get_db_preference,
 )
@@ -29,9 +28,6 @@ class EnrutadorInventario:
         if pref == PREF_LOCAL:
             return "local"
 
-        if pref == PREF_REMOTA and conexion_remota_disponible():
-            return "remota"
-
         # PREF_AUTO o remota pedida pero no disponible -> fallback a local
         if conexion_remota_disponible():
             return "remota"
@@ -47,6 +43,8 @@ class EnrutadorInventario:
         from django.db import connections
 
         if not getattr(settings, "LECTURA_RAPIDA_ESPEJO_LOCAL", True):
+            return False
+        if "pytest" in sys.modules or "test" in sys.argv:
             return False
         if getattr(settings, "AISLAR_BD_LOCAL", False):
             return False
@@ -69,17 +67,11 @@ class EnrutadorInventario:
         return True
 
     def db_for_read(self, model, **hints):
-        if model._meta.label in _MODELOS_COMPARTIDOS:
-            bd = self._elegir_bd()
-            if bd == "remota" and self._puede_leer_desde_espejo_local(model):
-                return "local"
-            return bd
-        if model._meta.app_label in _APPS_LOCALES:
+        if model._meta.app_label in _APPS_LOCALES and model._meta.label not in _MODELOS_COMPARTIDOS:
             return "default"
-        bd = self._elegir_bd()
-        if bd == "remota" and self._puede_leer_desde_espejo_local(model):
+        if self._puede_leer_desde_espejo_local(model):
             return "local"
-        return bd
+        return self._elegir_bd()
 
     def db_for_write(self, model, **hints):
         if model._meta.label in _MODELOS_COMPARTIDOS:

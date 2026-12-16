@@ -204,6 +204,13 @@ class Pedido(TransicionMixin, models.Model):
     def tarifa_envio(self) -> Decimal:
         return calcular_tarifa_envio(self.direccion_destino)
 
+    @property
+    def recargo_envio_aplicado(self) -> Decimal:
+        base = self.subtotal + (self.impuesto or 0) - (self.descuento or 0)
+        if self.tarifa_envio and self.total == base + self.tarifa_envio:
+            return self.tarifa_envio
+        return Decimal("0.00")
+
     def calcular_total(self, using=None):
         if using is None:
             using = self._state.db

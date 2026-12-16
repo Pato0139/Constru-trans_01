@@ -6,7 +6,8 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
 
-from apps.logistica.models import ConductorVehiculo, Vehiculo
+from apps.logistica.models import ConductorVehiculo, Entrega, Vehiculo
+from apps.pedidos.models import Pedido
 from apps.usuarios.models import Conductor, Usuario
 
 
@@ -109,6 +110,28 @@ class UsuarioViewsTests(TestCase):
         self.client.login(username="admin@test.com", password="password123")
         response = self.client.get(reverse("usuarios:lista_conductores"))
         self.assertEqual(response.status_code, 200)
+
+    def test_lista_y_detalle_coinciden_en_entregas_activas(self):
+        self.client.force_login(self.admin_user)
+        ids_activos = set()
+        for estado in ("pendiente", "en_ruta", "entregado", "cancelado"):
+            entrega = Entrega.objects.create(
+                pedido=Pedido.objects.create(usuario=self.cliente_user),
+                conductor=self.conductor_profile,
+                vehiculo=self.vehiculo,
+                estado=estado,
+            )
+            if estado in ("pendiente", "en_ruta"):
+                ids_activos.add(entrega.pk)
+
+        lista = self.client.get(reverse("usuarios:lista_conductores"))
+        detalle = self.client.get(reverse("usuarios:detalle_conductor", args=[self.conductor_user.pk]))
+
+        self.assertContains(lista, "2 en curso")
+        self.assertEqual({entrega.pk for entrega in detalle.context["entregas_activas"]}, ids_activos)
+        self.assertEqual(detalle.context["entregas_total"], 1)
+        for entrega_id in ids_activos:
+            self.assertContains(detalle, f"#ENV-{entrega_id}")
 
     def test_panel_conductor_muestra_clima_y_pedidos_sin_estadisticas(self):
         self.client.force_login(self.conductor_user)

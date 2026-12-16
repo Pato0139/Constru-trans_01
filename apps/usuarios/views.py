@@ -1886,6 +1886,7 @@ def editar_usuario(request, id):
 @admin_required
 def lista_conductores(request):
     from apps.logistica.models import Entrega
+    from apps.logistica.services import ESTADOS_ENTREGA_ACTIVA
 
     query = request.GET.get("q", "").strip()
     nombre = request.GET.get("nombre", "").strip()
@@ -1905,7 +1906,7 @@ def lista_conductores(request):
     )
     entregas_activas = Prefetch(
         "perfil_conductor__entregas",
-        queryset=Entrega.objects.filter(estado__in=["pendiente", "en_ruta"]),
+        queryset=Entrega.objects.filter(estado__in=ESTADOS_ENTREGA_ACTIVA),
         to_attr="entregas_activas",
     )
 
@@ -2409,9 +2410,11 @@ def detalle_conductor(request, id):
     perfil, _ = Conductor.ensure_for_user(conductor_user)
 
     from apps.logistica.models import Entrega, Novedad
+    from apps.logistica.services import ESTADOS_ENTREGA_ACTIVA
 
-    entregas = (
-        Entrega.objects.filter(conductor=perfil)
+    entregas = Entrega.objects.filter(conductor=perfil)
+    entregas_activas = list(
+        entregas.filter(estado__in=ESTADOS_ENTREGA_ACTIVA)
         .select_related("pedido", "vehiculo")
         .order_by("-fecha_salida")
     )
@@ -2425,7 +2428,8 @@ def detalle_conductor(request, id):
         "conductor_user": conductor_user,
         "perfil": perfil,
         "vehiculo_actual": vehiculo_actual,
-        "entregas": entregas,
+        "entregas_activas": entregas_activas,
+        "entregas_total": entregas.filter(estado="entregado").count(),
         "novedades": novedades,
         "historial_vehiculos": historial_vehiculos,
     }

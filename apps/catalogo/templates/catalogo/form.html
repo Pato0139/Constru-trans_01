@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/catalogo/theme.css' %}?v=1.0">
+<link rel="stylesheet" href="{% static 'css/catalogo/theme.css' %}?v=1.2">
 {% endblock %}
 
 {% block title %}
@@ -37,13 +37,13 @@
                 </div>
             {% endif %}
 
-            <form method="POST" class="inventory-form">
+            <form method="POST" class="inventory-product-form">
                 {% csrf_token %}
                 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Nombre del Producto</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.nombre.id_for_label }}">Nombre del Producto</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-tag"></i>
                         </span>
                         {{ form.nombre }}
@@ -51,9 +51,9 @@
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Unidad de Medida</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.unidad_medida.id_for_label }}">Unidad de Medida</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-rulers"></i>
                         </span>
                         {{ form.unidad_medida }}
@@ -64,9 +64,9 @@
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Marca</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.marca_nombre.id_for_label }}">Marca</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-award"></i>
                         </span>
                         {{ form.marca_nombre }}
@@ -77,9 +77,9 @@
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Categoría</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.tipo.id_for_label }}">Categoría</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-layers"></i>
                         </span>
                         {{ form.tipo }}
@@ -87,9 +87,9 @@
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Descripción</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.descripcion.id_for_label }}">Descripción</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-text-paragraph"></i>
                         </span>
                         {{ form.descripcion }}
@@ -98,18 +98,24 @@
 
                 {% if action == 'crear' %}
                 <div class="mb-4">
-                    <label class="form-label" for="{{ form.proveedor.id_for_label }}">Proveedor</label>
-                    {{ form.proveedor }}
+                    <label class="form-label small fw-bold text-muted text-uppercase" for="{{ form.proveedor.id_for_label }}">Proveedor</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true"><i class="bi bi-shop"></i></span>
+                        {{ form.proveedor }}
+                    </div>
                 </div>
                 <div class="mb-4">
-                    <label class="form-label" for="{{ form.costo_compra.id_for_label }}">Costo de compra por unidad ($)</label>
-                    {{ form.costo_compra }}
+                    <label class="form-label small fw-bold text-muted text-uppercase" for="{{ form.costo_compra.id_for_label }}">Costo de compra por unidad ($)</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true"><i class="bi bi-currency-dollar"></i></span>
+                        {{ form.costo_compra }}
+                    </div>
                 </div>
                 {% endif %}
                 <div class="mb-5">
                     <label for="{{ form.precio_referencia.id_for_label }}" class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Precio de venta por unidad ($)</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-currency-dollar"></i>
                         </span>
                         {{ form.precio_referencia }}
@@ -117,9 +123,9 @@
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Estado</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.estado.id_for_label }}">Estado</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-toggle-on"></i>
                         </span>
                         {{ form.estado }}
@@ -127,9 +133,9 @@
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Stock actual</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.stock.id_for_label }}">Stock actual</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-stack"></i>
                         </span>
                         {{ form.stock }}
@@ -139,8 +145,8 @@
 
                 <div class="mb-4">
                     <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.stock_minimo.id_for_label }}">Stock mínimo para alerta</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-bell"></i>
                         </span>
                         {{ form.stock_minimo }}
@@ -150,9 +156,9 @@
                 </div>
 
                 <div class="mb-5">
-                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5">Ubicación en bodega</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-0 u-inline-b6cbaa05fa">
+                    <label class="form-label small fw-bold text-muted text-uppercase u-inline-2ecb5783f5" for="{{ form.ubicacion.id_for_label }}">Ubicación en bodega</label>
+                    <div class="inventory-product-field">
+                        <span class="inventory-product-field-icon" aria-hidden="true">
                             <i class="bi bi-geo-alt"></i>
                         </span>
                         {{ form.ubicacion }}

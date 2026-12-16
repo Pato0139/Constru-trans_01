@@ -89,6 +89,12 @@ class ImprevistosLogisticosTests(TestCase):
         self.assertEqual(self.vehiculo_alt.estado, "disponible")
 
     def test_reasigna_solo_conductor_y_conserva_vehiculo(self):
+        formulario = self.client.get(reverse("logistica:reasignar_entrega", args=[self.pedido.pk]))
+        self.assertContains(formulario, "Conservar conductor actual")
+        reemplazos = formulario.context["form"].fields["conductor"].queryset
+        self.assertFalse(reemplazos.filter(pk=self.conductor.pk).exists())
+        self.assertTrue(reemplazos.filter(pk=self.conductor_alt.pk).exists())
+
         response = self._reassign(conductor=self.conductor_alt.pk)
         self.assertEqual(response.status_code, 302)
         self.entrega.refresh_from_db()
@@ -96,6 +102,22 @@ class ImprevistosLogisticosTests(TestCase):
         self.assertEqual(self.entrega.vehiculo_id, self.vehiculo.pk)
         self.pedido.refresh_from_db()
         self.assertEqual(self.pedido.estado, Pedido.VEHICULO_ASIGNADO)
+
+    def test_reasigna_con_vehiculo_libre_si_el_actual_tiene_otro_envio(self):
+        otro_pedido = Pedido.objects.create(usuario=self.cliente, estado=Pedido.VEHICULO_ASIGNADO)
+        otro_envio = Entrega.objects.create(
+            pedido=otro_pedido, conductor=self.conductor, vehiculo=self.vehiculo, estado="pendiente"
+        )
+
+        response = self._reassign(conductor=self.conductor_alt.pk, vehiculo=self.vehiculo.pk)
+        self.assertContains(response, "El vehículo está en uso por otro conductor")
+
+        response = self._reassign(conductor=self.conductor_alt.pk, vehiculo=self.vehiculo_alt.pk)
+        self.assertEqual(response.status_code, 302)
+        self.entrega.refresh_from_db()
+        otro_envio.refresh_from_db()
+        self.assertEqual(self.entrega.vehiculo_id, self.vehiculo_alt.pk)
+        self.assertEqual(otro_envio.vehiculo_id, self.vehiculo.pk)
 
     def test_rechaza_cambiar_vehiculo_del_conductor_con_entrega_activa(self):
         response = self._reassign(vehiculo=self.vehiculo_alt.pk)
@@ -433,6 +455,34 @@ class ImprevistosLogisticosTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertFalse(self.entrega.novedades.exists())
+
+    def test_consulta_automatica_del_estado_respeta_el_conductor_asignado(self):
+        url = reverse("pedidos:estado_pedido_api", args=[self.pedido.pk])
+        self.client.force_login(self.conductor_user)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["codigo_pedido"], self.pedido.pk)
+
+        self.client.force_login(self.conductor_alt_user)
+        with patch("apps.pedidos.views.verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago") as verificar:
+            self.assertEqual(self.client.get(url).status_code, 403)
+        verificar.assert_not_called()
+
+    def test_cliente_solo_puede_reportar_cuando_se_completa_la_entrega(self):
+        self.client.force_login(self.cliente)
+        detalle = reverse("pedidos:ver_pedido_admin", args=[self.pedido.pk])
+        url = reverse("logistica:crear_novedad", args=[self.entrega.pk])
+        datos = {"tipo": "producto_danado", "descripcion": "El producto llegó dañado"}
+        self.assertNotContains(self.client.get(detalle), url)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, datos).status_code, 403)
+        self.assertFalse(self.entrega.novedades.exists())
+
+        Pedido.objects.filter(pk=self.pedido.pk).update(estado=Pedido.ENTREGADO)
+        Entrega.objects.filter(pk=self.entrega.pk).update(estado="entregado")
+        self.assertContains(self.client.get(detalle), url)
+        self.assertEqual(self.client.post(url, datos).status_code, 302)
+        self.assertEqual(self.entrega.novedades.get().reportado_por, self.cliente)
 
     def test_cliente_puede_consultar_historial_de_cambios(self):
         Historial.objects.create(

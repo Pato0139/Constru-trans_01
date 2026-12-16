@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connections, models, router, transaction
 from django.db.models import Prefetch, Q
+from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.timezone import now
@@ -546,6 +547,8 @@ def crear_novedad(request, entrega_id):
         )
         if not es_dueno_pedido:
             return _respuesta_no_autorizada(request)
+        if entrega.estado != "entregado" or entrega.pedido.estado != Pedido.ENTREGADO:
+            return HttpResponseForbidden("Puedes reportar una novedad cuando el pedido esté entregado.")
 
     form = NovedadForm(request.POST or None, request.FILES or None, rol=rol_usuario)
     if request.method == "POST" and form.is_valid():

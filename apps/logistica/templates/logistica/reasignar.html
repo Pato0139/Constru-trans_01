@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/logistica/reasignar-transporte.js' %}?v=2"></script>
+<script src="{% static 'js/logistica/reasignar-transporte.js' %}?v=4"></script>
 {% endblock %}
 
 {% block content %}
@@ -54,6 +54,8 @@
                 data-driver-name="{{ entrega.conductor.usuario.nombre_mostrar|default:'Sin conductor' }}"
                 data-vehicle-plate="{{ entrega.vehiculo.placa|default:'Sin vehículo' }}"
                 data-driver-id="{{ entrega.conductor_id|default:'' }}"
+                data-driver-active-vehicle="{{ form.conductor_actual.vehiculo_activo_id|default:'' }}"
+                data-driver-reserved-vehicle="{{ form.conductor_actual.vehiculo_reservado_id|default:'' }}"
                 data-vehicle-id="{{ entrega.vehiculo_id|default:'' }}">
             {% csrf_token %}
             <section class="resource-selection-section">

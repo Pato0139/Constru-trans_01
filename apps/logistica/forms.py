@@ -133,13 +133,16 @@ class ReasignarRecursosForm(StrictForm):
             Q(estado="activo", usuario__is_active=True, usuario__estado="activo")
             | Q(pk=entrega.conductor_id if entrega else None)
         )
-        self.fields["conductor"].queryset = conductores.select_related("usuario").annotate(
+        conductores_con_vehiculo = conductores.select_related("usuario").annotate(
             vehiculo_activo_id=Subquery(priorizar_vehiculo_habitual(
                 activas.filter(conductor_id=OuterRef("pk"))
             ).values("vehiculo_id")[:1]),
             vehiculo_reservado_id=Subquery(reservas.filter(conductor_id=OuterRef("pk"))
                 .order_by("fecha_asignacion", "pk").values("vehiculo_id")[:1]),
         ).order_by("usuario__nombres", "usuario__apellidos")
+        conductor_actual_id = entrega.conductor_id if entrega else None
+        self.conductor_actual = conductores_con_vehiculo.filter(pk=conductor_actual_id).first()
+        self.fields["conductor"].queryset = conductores_con_vehiculo.exclude(pk=conductor_actual_id)
         otras_entregas = activas.filter(vehiculo_id=OuterRef("pk"))
         if entrega:
             otras_entregas = otras_entregas.exclude(pk=entrega.pk)

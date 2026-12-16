@@ -535,7 +535,7 @@ def _debe_iniciar_celador_automatico() -> bool:
 
 
 def iniciar_celador_automatico() -> bool:
-    """Inicia un hilo demonio liviano que revisa Neon periódicamente y descarga cambios a local."""
+    """Inicia el hilo que sube pendientes a Neon y actualiza el espejo SQLite."""
     global _celador_started
     if getattr(settings, "AISLAR_BD_LOCAL", False):
         return False
@@ -581,7 +581,11 @@ def iniciar_celador_automatico() -> bool:
                 for alias in ("local", "remota"):
                     try:
                         if alias in connections:
-                            connections[alias].close()
+                            conexion = connections[alias]
+                            if alias == "local":
+                                conexion.close()
+                            else:
+                                conexion.close_if_unusable_or_obsolete()
                     except Exception:
                         pass
             time.sleep(intervalo)

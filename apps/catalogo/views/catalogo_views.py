@@ -48,7 +48,15 @@ def tipos_material_lista(request):
     tipos = tipos.order_by("codigo_catalogo")
 
     filter_fields = [
-        {"type": "text", "name": "codigo", "label": "ID", "placeholder": "ID de categoría", "value": codigo, "size": "3"},
+        {
+            "type": "text",
+            "name": "codigo",
+            "label": "ID",
+            "placeholder": "ID de categoría",
+            "value": codigo,
+            "size": "3",
+            "filter_rule": "alnum",
+        },
         {
             "type": "text",
             "name": "nombre",

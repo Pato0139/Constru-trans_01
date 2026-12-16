@@ -15,7 +15,7 @@ window.AppPageLifecycle.onPageLoad(function() {
     const selectedVehicle = vehicle.selectedOptions[0];
     const vehicleNew = vehicle.value
       ? (selectedVehicle.dataset.nombre || selectedVehicle.text)
-      : (selectedVehicle?.hidden ? 'Selecciona un vehículo disponible.' : vehicleOld);
+      : (vehicle.required ? 'Selecciona un vehículo disponible.' : vehicleOld);
     preview.textContent = `${driverNew} · ${vehicleNew}`;
   }
   function updateReasonHint() {
@@ -32,14 +32,13 @@ window.AppPageLifecycle.onPageLoad(function() {
   function updateVehicles() {
     const driverId = driver.value || currentDriver;
     const driverOption = Array.from(driver.options).find(option => option.value === driverId);
-    const activeVehicle = driverOption?.dataset.vehiculoActivo;
-    const reservedVehicle = driverOption?.dataset.vehiculoReservado;
+    const activeVehicle = driver.value ? driverOption?.dataset.vehiculoActivo : form.dataset.driverActiveVehicle;
+    const reservedVehicle = driver.value ? driverOption?.dataset.vehiculoReservado : form.dataset.driverReservedVehicle;
     const choices = Array.from(vehicle.options);
 
     const emergency = reason.value === 'emergencia_carga';
     weightGroup.hidden = !emergency;
     weight.required = emergency && !weight.disabled;
-    vehicle.required = emergency;
     if (!emergency && !weight.disabled) weight.value = '';
     const atLimit = choices.filter(option => option.dataset.conductor === driverId && option.dataset.enUso).length >= 2;
     const primary = activeVehicle && choices.find(option => option.value === activeVehicle);
@@ -47,7 +46,11 @@ window.AppPageLifecycle.onPageLoad(function() {
     const load = weight.valueAsNumber;
     choices.forEach(option => {
       if (!option.value) return;
-      if (emergency) {
+      const occupiedCurrent = driverId !== currentDriver && option.value === currentVehicle &&
+        Boolean(option.dataset.enUso);
+      if (occupiedCurrent) {
+        option.hidden = true;
+      } else if (emergency) {
         const transfer = option.value === currentVehicle && !option.dataset.enUso &&
           ['disponible', 'en_ruta'].includes(option.dataset.estado);
         const available = !option.dataset.conductor && option.dataset.estado === 'disponible';
@@ -66,7 +69,9 @@ window.AppPageLifecycle.onPageLoad(function() {
     });
     const current = choices.find(option => option.value === currentVehicle);
     const keepCurrent = choices.find(option => !option.value);
-    keepCurrent.hidden = Boolean(activeVehicle || !current || current.hidden);
+    const canKeep = Boolean(current && !current.hidden && (!activeVehicle || activeVehicle === currentVehicle));
+    vehicle.required = emergency || !canKeep;
+    keepCurrent.hidden = false;
 
     if (emergency) {
       keepCurrent.hidden = false;
@@ -80,9 +85,9 @@ window.AppPageLifecycle.onPageLoad(function() {
       vehicle.dispatchEvent(new Event('change', { bubbles: true }));
       return;
     }
-    keepCurrent.textContent = 'Conservar vehículo actual';
+    keepCurrent.textContent = canKeep ? 'Conservar vehículo actual' : 'Selecciona un vehículo disponible';
     if (activeVehicle) {
-      vehicle.value = choices.some(option => option.value === activeVehicle) ? activeVehicle : '';
+      vehicle.value = choices.some(option => option.value === activeVehicle && !option.hidden) ? activeVehicle : '';
     } else {
       const selected = vehicle.selectedOptions[0];
       const preferred = choices.find(option => option.value === reservedVehicle && !option.hidden);
@@ -91,7 +96,9 @@ window.AppPageLifecycle.onPageLoad(function() {
 
     vehicleHelp.textContent = activeVehicle
       ? 'Este conductor tiene entregas activas y conserva su vehículo.'
-      : 'Puedes usar su vehículo actual o elegir uno libre. Si lo cambias, se libera el anterior.';
+      : canKeep
+      ? 'Puedes transferir el vehículo de este envío o elegir uno libre.'
+      : 'El vehículo de este envío sigue ocupado. Selecciona uno libre.';
     vehicle.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
@@ -105,6 +112,7 @@ window.AppPageLifecycle.onPageLoad(function() {
   updateReasonHint();
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (!vehicle.reportValidity()) return;
     updatePreview();
     const botonConfirmar = form.querySelector('[type="submit"]');
     if (botonConfirmar) botonConfirmar.disabled = true;

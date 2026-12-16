@@ -985,7 +985,9 @@ def reasignar_recursos_entrega(
             db_alias,
             nuevo_vehiculo_id,
             excluir_entrega_id=entrega.pk,
-        ).exclude(conductor_id=nuevo_conductor_id)
+        )
+        if nuevo_vehiculo_id != entrega.vehiculo_id or nuevo_conductor_id == entrega.conductor_id:
+            conflictos_vehiculo = conflictos_vehiculo.exclude(conductor_id=nuevo_conductor_id)
         if conflictos_vehiculo.exists():
             raise ValidationError("El vehículo está en uso por otro conductor y no se puede transferir.")
 

@@ -4,7 +4,7 @@ from django.db import ProgrammingError
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase
 
-from config.db_preference import PREF_LOCAL, get_db_preference
+from config.db_preference import PREF_AUTO, PREF_LOCAL, get_db_preference
 from config.middleware import DatabasePreferenceMiddleware
 from config.utils import conexion_remota_disponible_cached
 
@@ -79,3 +79,19 @@ class DatabasePreferenceMiddlewareTests(SimpleTestCase):
 
         self.assertEqual(selected_preferences, [PREF_LOCAL])
         self.assertNotIn("bd_preferida", response.cookies)
+
+    def test_auto_read_with_local_mirror_defers_remote_probe(self):
+        request = RequestFactory().get("/catalogo/materiales/")
+        request.session = {}
+
+        def get_response(request):
+            self.assertEqual(get_db_preference(), PREF_AUTO)
+            return HttpResponse()
+
+        with (
+            self.settings(OFFLINE_MODE=False, AISLAR_BD_LOCAL=False, LECTURA_RAPIDA_ESPEJO_LOCAL=True),
+            patch("config.middleware.conexion_remota_disponible") as comprobar_remota,
+        ):
+            DatabasePreferenceMiddleware(get_response)(request)
+
+        comprobar_remota.assert_not_called()

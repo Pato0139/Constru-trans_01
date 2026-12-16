@@ -68,10 +68,42 @@
   border-color: var(--color-border) !important;
 }
 
-.inventory-form .input-group-text {
-  background: var(--item-bg);
+.inventory-product-field {
+  --product-field-icon-width: 2.75rem;
+  position: relative;
+}
+
+.inventory-product-field-icon {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: var(--product-field-icon-width);
   color: var(--color-accent);
-  border-color: var(--color-border);
+  pointer-events: none;
+}
+
+.inventory-product-field:has(> textarea) > .inventory-product-field-icon {
+  inset-block-end: auto;
+  height: 44px;
+}
+
+.inventory-product-form .inventory-product-field > :is(.form-control, .form-select, .app-select) {
+  width: 100%;
+}
+
+.inventory-product-form .inventory-product-field > :is(.form-control, .form-select),
+.inventory-product-form .inventory-product-field > .app-select > summary {
+  min-height: 44px;
+  /* El padding global de los controles también se aplica con !important. */
+  padding-inline-start: calc(var(--product-field-icon-width) + .25rem) !important;
+}
+
+.inventory-product-form .inventory-product-field > .form-select {
+  padding-inline-end: 2.5rem !important;
 }
 
 .inventory-form .form-text,

@@ -166,6 +166,7 @@ _PEDIDOS_URLNAMES_ROLES = {
     "lista_pedidos_admin": {"admin"},
     "lista_entregas_admin": {"admin"},
     "ver_pedido_admin": {"admin", "cliente", "conductor"},
+    "estado_pedido_api": {"admin", "cliente", "conductor"},
     "crear_orden": {"admin"},
     "detalle_orden": {"admin"},
     "crear_pedido_admin": {"admin"},
@@ -448,7 +449,8 @@ class DatabasePreferenceMiddleware:
 
         # Authentication must use the same user store regardless of a stale
         # local/remote preference cookie from a previous browser session.
-        if any(request.path_info.startswith(path) for path in AUTH_DB_PATHS):
+        es_ruta_auth = any(request.path_info.startswith(path) for path in AUTH_DB_PATHS)
+        if es_ruta_auth:
             pref = PREF_AUTO
         else:
             pref = request.COOKIES.get("bd_preferida")
@@ -456,11 +458,19 @@ class DatabasePreferenceMiddleware:
                 pref = request.session.get("bd_preferida", PREF_AUTO)
 
         preferencia_solicitada = pref
-        if pref == PREF_AUTO and conexion_remota_disponible():
+        es_lectura = request.method in ("GET", "HEAD")
+        usar_espejo = (
+            es_lectura
+            and not es_ruta_auth
+            and "local" in settings.DATABASES
+            and not getattr(settings, "AISLAR_BD_LOCAL", False)
+            and getattr(settings, "LECTURA_RAPIDA_ESPEJO_LOCAL", True)
+        )
+        if pref == PREF_AUTO and not usar_espejo and conexion_remota_disponible():
             pref = PREF_REMOTA
 
         set_db_preference(pref)
-        set_es_peticion_lectura(request.method in ("GET", "HEAD"))
+        set_es_peticion_lectura(es_lectura)
         try:
             response = self.get_response(request)
             if pref == PREF_REMOTA and preferencia_solicitada == PREF_LOCAL:

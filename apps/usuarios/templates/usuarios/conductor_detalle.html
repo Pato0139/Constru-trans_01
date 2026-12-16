@@ -89,7 +89,7 @@
                 </div>
                 <div class="p-3 rounded-3 d-flex justify-content-between align-items-center" style="background: var(--item-bg); border: 1px solid var(--color-border);">
                     <span class="text-muted">Entregas Activas en Curso:</span>
-                    <span class="fs-4 fw-bold text-warning">{{ entregas_activas.count }}</span>
+                    <span class="fs-4 fw-bold text-warning">{{ entregas_activas|length }}</span>
                 </div>
                 <div class="p-3 rounded-3 d-flex justify-content-between align-items-center" style="background: var(--item-bg); border: 1px solid var(--color-border);">
                     <span class="text-muted">Novedades Reportadas:</span>
@@ -132,7 +132,7 @@
                                 {% endif %}
                             </td>
                             <td>
-                                <a href="{% url 'pedidos:ver_pedido_admin' entrega.pedido.id_pedido %}" class="btn-action btn-action--view" title="Ver Pedido" aria-label="Ver Pedido">
+                                    <a href="{% url 'pedidos:ver_pedido_admin' entrega.pedido.codigo_pedido %}" class="btn-action btn-action--view" title="Ver Pedido" aria-label="Ver Pedido">
                                     <i class="bi bi-eye" aria-hidden="true"></i>
                                 </a>
                             </td>

@@ -1296,8 +1296,6 @@ def cancelar_pedido(request, pk):
 @login_required
 def estado_pedido_api(request, id):
     orden = get_object_or_404(Pedido, codigo_pedido=id)
-    verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago(pedido=orden)
-    orden.refresh_from_db()
     usuario_actual = request.user
     is_super = getattr(usuario_actual, "is_superuser", False) or getattr(
         usuario_actual, "es_superadmin", False
@@ -1325,6 +1323,8 @@ def estado_pedido_api(request, id):
     if not (es_admin or cliente_dueno or conductor_asignado):
         return JsonResponse({"error": "No autorizado"}, status=403)
 
+    verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago(pedido=orden)
+    orden.refresh_from_db()
     entrega = orden.entregas.select_related("conductor__usuario", "vehiculo").first()
     conductor_usuario = (
         (entrega.conductor.usuario if entrega and entrega.conductor else None)
