@@ -241,7 +241,7 @@ main > .container-fluid > .row p.text-muted {
    4. DataTables toolbar ("Mostrar 10 registros por página")
    ===================================================================== */
 .dataTables_wrapper .dataTables_length {
-  padding: 0.5rem 0.25rem 0.75rem;
+  padding: 0.25rem 0.25rem 0.45rem;
 }
 
 .dataTables_wrapper .dataTables_length label {
@@ -449,7 +449,7 @@ main > .container-fluid > .row p.text-muted {
 .main-content :is(.filter-bar-card.ct-filter-form, .filter-bar-card .ct-filter-form) {
   display: flex !important;
   flex-flow: row wrap !important;
-  align-items: end !important;
+  align-items: stretch !important;
   gap: .875rem .75rem !important;
   min-width: 0 !important;
   width: 100% !important;
@@ -468,6 +468,9 @@ main > .container-fluid > .row p.text-muted {
 }
 
 .ct-filter-enhanced .ct-filter-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   flex: 1 1 12.5rem;
   min-width: 0;
   max-width: 100%;
@@ -475,7 +478,7 @@ main > .container-fluid > .row p.text-muted {
 
 .ct-filter-enhanced .ct-filter-pair {
   display: flex;
-  align-items: end;
+  align-items: stretch;
   flex: 2 1 25.75rem;
   flex-wrap: wrap;
   gap: .875rem .75rem;

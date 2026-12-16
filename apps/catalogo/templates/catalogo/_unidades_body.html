@@ -1,9 +1,9 @@
 {% for unidad in unidades %}
 <tr class="u-inline-e91738c112">
-    <td class="py-3 px-4 text-center fw-bold text-accent">{{ unidad.codigo }}</td>
-    <td class="py-3 px-4">{{ unidad.nombre }}</td>
-    <td class="py-3 px-4 text-center">{{ unidad.abreviatura }}</td>
-    <td class="py-3 px-4 text-center">
+    <td class="py-3 px-4 text-center fw-bold text-accent col-codigo">{{ unidad.codigo }}</td>
+    <td class="py-3 px-4 col-unidad">{{ unidad.nombre }}</td>
+    <td class="py-3 px-4 text-center col-abreviatura">{{ unidad.abreviatura }}</td>
+    <td class="py-3 px-4 text-center col-estado">
         {% if unidad.activa %}
             <span class="badge bg-success-subtle text-success rounded-pill">
                 <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Activo
@@ -14,9 +14,9 @@
             </span>
         {% endif %}
     </td>
-    <td class="py-3 px-4 text-center">{{ unidad.num_materiales }}</td>
-    <td class="py-3 px-4 text-center">
-        <div class="d-flex justify-content-center gap-2">
+    <td class="py-3 px-4 text-center col-materiales">{{ unidad.num_materiales }}</td>
+    <td class="py-3 px-4 text-center col-acciones">
+        <div class="unidades-actions-wrap">
             <a href="{% url 'catalogo:editar_unidad_medida' unidad.pk %}"
                 class="btn btn-sm rounded-pill px-3 btn-table-action btn-table-action--edit"
                 title="Editar">

@@ -26,7 +26,7 @@ window.AppPageLifecycle.onPageLoad(function () {
             {
                 data: 'material',
                 className: 'py-3 px-4',
-                width: '20%',
+                width: '16%',
                 render: function (data) {
                     return `<span class="fw-medium">${data}</span>`;
                 }
@@ -34,7 +34,7 @@ window.AppPageLifecycle.onPageLoad(function () {
             {
                 data: 'marca',
                 className: 'py-3 col-marca',
-                width: '13%',
+                width: '12%',
                 render: function (data) {
                     return `<span class="fw-medium">${data || '-'}</span>`;
                 }
@@ -42,7 +42,7 @@ window.AppPageLifecycle.onPageLoad(function () {
             {
                 data: 'tipo',
                 className: 'py-3 px-4',
-                width: '17%',
+                width: '14%',
                 render: function (data) {
                     return `<span class="badge badge-tipo">${data || '-'}</span>`;
                 }
@@ -63,7 +63,7 @@ window.AppPageLifecycle.onPageLoad(function () {
             {
                 data: 'stock',
                 className: 'py-3 px-4 text-center',
-                width: '8%',
+                width: '13%',
                 render: function (data, type, row) {
                     const stock = Number(data) || 0;
                     const minimo = Number(row.stock_minimo) || 0;
@@ -82,7 +82,7 @@ window.AppPageLifecycle.onPageLoad(function () {
             {
                 data: 'estado',
                 className: 'py-3 px-4 text-center',
-                width: '7%',
+                width: '13%',
                 render: function (data) {
                     const activo = data === 'activo';
                     const tono = activo ? 'success' : 'danger';
@@ -95,7 +95,7 @@ window.AppPageLifecycle.onPageLoad(function () {
                 orderable: false,
                 searchable: false,
                 className: 'py-3 px-4 text-center',
-                width: '15%'
+                width: '12%'
             }
         ],
         emptyText: '<div class="py-5"><i class="bi bi-box-seam d-block mb-3" style="font-size:2.5rem;opacity:0.4"></i><p class="fw-medium mb-1">No se encontraron productos</p><small>Probá ajustando los filtros o creá un producto nuevo con el botón superior.</small></div>',

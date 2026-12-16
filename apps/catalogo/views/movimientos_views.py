@@ -41,28 +41,25 @@ def registrar_entrada(request):
 
 @admin_required
 def movimientos_lista(request):
-    query = request.GET.get("q")
-    nombre_material = request.GET.get("material", "").strip()
-    tipo = request.GET.get("tipo")
-    fecha = request.GET.get("fecha")
-    usuario = request.GET.get("usuario")
+    fecha = request.GET.get("fecha", "").strip()
+    material = request.GET.get("material", "").strip()
+    tipo = request.GET.get("tipo", "").strip()
+    cantidad = request.GET.get("cantidad", "").strip()
+    usuario = request.GET.get("usuario", "").strip()
 
     movimientos = MovimientoInventario.objects.all().select_related("material", "usuario")
 
-    if query:
-        movimientos = movimientos.filter(
-            Q(material__nombre__icontains=query) | Q(observacion__icontains=query)
-        )
-
-    if nombre_material:
-        movimientos = movimientos.filter(material__nombre__icontains=nombre_material)
-
-    if tipo:
-        movimientos = movimientos.filter(tipo_movimiento=tipo)
-
     if fecha:
         movimientos = movimientos.filter(fecha__date=fecha)
-
+    if material:
+        movimientos = movimientos.filter(material__nombre__icontains=material)
+    if tipo:
+        movimientos = movimientos.filter(tipo_movimiento=tipo)
+    if cantidad:
+        try:
+            movimientos = movimientos.filter(cantidad=int(cantidad))
+        except ValueError:
+            movimientos = movimientos.none()
     if usuario:
         movimientos = movimientos.filter(
             Q(usuario__username__icontains=usuario)
@@ -88,15 +85,22 @@ def movimientos_lista(request):
     materiales = Material.objects.all().order_by("nombre")
     filter_fields = [
         {
+            "type": "date",
+            "name": "fecha",
+            "label": "Fecha",
+            "value": fecha,
+        },
+        {
             "type": "text",
             "name": "material",
             "label": "Material",
             "placeholder": "Buscar por nombre de material",
-            "value": nombre_material,
+            "value": material,
         },
         {
             "type": "select",
             "name": "tipo",
+            "label": "Tipo",
             "placeholder": "Tipo (Todos)",
             "value": tipo,
             "options": [
@@ -104,15 +108,24 @@ def movimientos_lista(request):
                 {"value": "salida", "label": "Salida", "selected": tipo == "salida"},
             ],
         },
-        {"type": "date", "name": "fecha", "value": fecha},
+        {
+            "type": "text",
+            "name": "cantidad",
+            "label": "Cantidad",
+            "placeholder": "Cantidad",
+            "value": cantidad,
+        },
+        {
+            "type": "text",
+            "name": "usuario",
+            "label": "Usuario",
+            "placeholder": "Usuario",
+            "value": usuario,
+        },
     ]
     context = {
         "movimientos": movimientos_page,
         "materiales": materiales,
-        "query": query,
-        "tipo_actual": tipo,
-        "fecha": fecha,
-        "usuario": usuario,
         "filter_fields": filter_fields,
     }
 

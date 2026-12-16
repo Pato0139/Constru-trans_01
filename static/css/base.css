@@ -350,12 +350,38 @@ textarea {
 }
 
 /* DataTables: los controles nunca deben conservar fondos claros del tema base. */
-html body div.dataTables_wrapper div.dataTables_length select,
 html body div.dataTables_wrapper div.dataTables_filter input {
-  background: var(--card-bg) !important;
+  background-color: var(--card-bg) !important;
   color: var(--color-text) !important;
   border-color: var(--color-border) !important;
-  border-radius: var(--radius-md) !important;
+  border-radius: 8px !important;
+}
+
+html body div.dataTables_wrapper div.dataTables_length select {
+  background-color: var(--card-bg) !important;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.6rem center !important;
+  background-size: 12px 12px !important;
+  color: var(--color-text) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 8px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  min-width: 4.5rem !important;
+  width: auto !important;
+  padding: 0.25rem 1.85rem 0.25rem 0.7rem !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  cursor: pointer;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+}
+
+[data-theme="light"] html body div.dataTables_wrapper div.dataTables_length select,
+html[data-theme="light"] body div.dataTables_wrapper div.dataTables_length select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
 }
 
 html body div.dataTables_wrapper div.dataTables_length label,

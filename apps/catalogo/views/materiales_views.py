@@ -78,20 +78,6 @@ def materiales_lista(request):
         },
     ]
 
-    for nombre, etiqueta, placeholder in (
-        ("estado", "Estado", "Todos los estados"),
-        ("stock", "Stock", "Cualquier stock"),
-    ):
-        filter_fields.append({
-            "name": nombre,
-            "type": "select",
-            "placeholder": placeholder,
-            "label": etiqueta,
-            "options": [
-                {"value": value, "label": label, "selected": value == filtros_producto[nombre].value()}
-                for value, label in filtros_producto.fields[nombre].choices
-            ],
-        })
     for nombre, label in (("precio_min", "Precio mínimo"), ("precio_max", "Precio máximo")):
         filter_fields.append({
             "name": nombre,
@@ -102,6 +88,20 @@ def materiales_lista(request):
             "label": label,
             "placeholder": label,
             "value": filtros_producto[nombre].value(),
+        })
+    for nombre, etiqueta, placeholder in (
+        ("stock", "Stock", "Cualquier stock"),
+        ("estado", "Estado", "Todos los estados"),
+    ):
+        filter_fields.append({
+            "name": nombre,
+            "type": "select",
+            "placeholder": placeholder,
+            "label": etiqueta,
+            "options": [
+                {"value": value, "label": label, "selected": value == filtros_producto[nombre].value()}
+                for value, label in filtros_producto.fields[nombre].choices
+            ],
         })
 
     context = {

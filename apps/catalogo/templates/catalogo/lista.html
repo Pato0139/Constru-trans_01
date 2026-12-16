@@ -3,7 +3,7 @@
 {% load currency_tags %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/catalogo/lista.css' %}?v=1.8">
+<link rel="stylesheet" href="{% static 'css/catalogo/lista.css' %}?v=1.9">
 <link rel="stylesheet" href="{% static 'css/catalogo/theme.css' %}?v=1.0">
 {% endblock %}
 
@@ -108,16 +108,115 @@
         padding-left: 1.5rem !important;
     }
 
+    .catalogo-productos-filtros .filter-bar-card.ct-filter-enhanced {
+        margin-bottom: 0.35rem !important;
+    }
+
+    #tablaMateriales_wrapper > .d-flex.mt-3 {
+        margin-top: 0.25rem !important;
+        margin-bottom: 0.35rem !important;
+    }
+
+    #tablaMateriales_wrapper .dataTables_length {
+        padding: 0.2rem 0 !important;
+    }
+
     /* Ancho mínimo: si la pantalla es más angosta, la tabla scrollea
        horizontal (envuelta en .table-responsive) en vez de aplastar
        las columnas. Los % de ancho de cada columna se definen en el JS. */
     #tablaMateriales {
         min-width: 820px;
     }
+
+    @media (min-width: 992px) {
+        .catalogo-productos-filtros .filter-bar-card.ct-filter-enhanced {
+            padding-inline: 0 !important;
+        }
+
+        .catalogo-productos-filtros #filterForm.ct-filter-form {
+            display: grid !important;
+            grid-template-columns: 16% 12% 14% 9% 11% 13% 13% 12% !important;
+            column-gap: 0 !important;
+            row-gap: 0.75rem !important;
+            align-items: end !important;
+            width: 100% !important;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-field {
+            padding-inline: 0.35rem;
+            min-width: 0;
+            width: 100%;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-field:has([name="material"]) {
+            grid-column: 1;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-field:has([name="marca"]) {
+            grid-column: 2;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-field:has([name="tipo"]) {
+            grid-column: 3;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-pair {
+            grid-column: 4 / span 2;
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 0.35rem !important;
+            padding-inline: 0.35rem;
+            min-width: 0;
+            width: 100%;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-pair .ct-filter-field {
+            padding-inline: 0;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-field:has([name="stock"]) {
+            grid-column: 6;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-field:has([name="estado"]) {
+            grid-column: 7;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-actions {
+            grid-column: 8;
+            width: 100%;
+            margin: 0 !important;
+            padding-inline: 0.35rem !important;
+            justify-content: center;
+            flex-wrap: nowrap;
+            gap: 0.3rem;
+        }
+
+        .catalogo-productos-filtros #filterForm .ct-filter-actions .ct-filter-button {
+            padding: 0.42rem 0.42rem !important;
+            font-size: 0.75rem !important;
+            gap: 0.22rem;
+            white-space: nowrap !important;
+        }
+
+        #tablaMateriales {
+            width: 100% !important;
+            table-layout: fixed !important;
+        }
+
+        #tablaMateriales > thead > tr > th:nth-child(1) { width: 16% !important; }
+        #tablaMateriales > thead > tr > th:nth-child(2) { width: 12% !important; }
+        #tablaMateriales > thead > tr > th:nth-child(3) { width: 14% !important; }
+        #tablaMateriales > thead > tr > th:nth-child(4) { width: 9% !important; }
+        #tablaMateriales > thead > tr > th:nth-child(5) { width: 11% !important; }
+        #tablaMateriales > thead > tr > th:nth-child(6) { width: 13% !important; }
+        #tablaMateriales > thead > tr > th:nth-child(7) { width: 13% !important; }
+        #tablaMateriales > thead > tr > th:nth-child(8) { width: 12% !important; }
+    }
 </style>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/catalogo/materiales-ajax.js' %}?v=3.1"></script>
+<script src="{% static 'js/catalogo/materiales-ajax.js' %}?v=3.2"></script>
 <script src="{% static 'js/catalogo/catalogo-menu.js' %}?v=1.1"></script>
 {% endblock %}

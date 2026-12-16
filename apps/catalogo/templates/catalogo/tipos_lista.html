@@ -98,6 +98,59 @@
             transform: scale(1.05);
             transition: all 0.3s ease;
         }
+
+        @media (min-width: 992px) {
+            .inventory-materials-container .filter-bar-card.ct-filter-enhanced {
+                padding-inline: 0 !important;
+                margin-bottom: 0.5rem !important;
+            }
+
+            .inventory-materials-container #filterForm.ct-filter-form {
+                display: grid !important;
+                grid-template-columns: 14% 34% 18% 18% 16% !important;
+                column-gap: 0 !important;
+                row-gap: 0.75rem !important;
+                align-items: end !important;
+                width: 100% !important;
+            }
+
+            .inventory-materials-container #filterForm .ct-filter-field {
+                padding-inline: 0.5rem;
+                min-width: 0;
+                width: 100%;
+            }
+
+            .inventory-materials-container #filterForm .ct-filter-actions {
+                width: 100%;
+                margin: 0 !important;
+                padding-inline: 0.5rem !important;
+                justify-content: center;
+                flex-wrap: nowrap;
+                gap: 0.4rem;
+            }
+
+            .inventory-materials-container table.table {
+                width: 100% !important;
+                table-layout: fixed !important;
+            }
+
+            .inventory-materials-container table.table > thead > tr > th:nth-child(1) { width: 14% !important; }
+            .inventory-materials-container table.table > thead > tr > th:nth-child(2) { width: 34% !important; }
+            .inventory-materials-container table.table > thead > tr > th:nth-child(3) { width: 18% !important; }
+            .inventory-materials-container table.table > thead > tr > th:nth-child(4) { width: 18% !important; }
+            .inventory-materials-container table.table > thead > tr > th:nth-child(5) {
+                width: 16% !important;
+                text-align: center !important;
+            }
+
+            .inventory-materials-container table.table > tbody > tr > td:nth-child(5) {
+                text-align: center !important;
+            }
+
+            .inventory-materials-container table.table > tbody > tr > td:nth-child(5) > .d-flex {
+                justify-content: center !important;
+            }
+        }
 </style>
 </div>
 {% endblock %}

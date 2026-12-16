@@ -71,65 +71,111 @@ body:has(> .inventory-entry-modal.show) > .modal-backdrop {
 
 /* Distribución centrada y ordenada para la tabla de Movimientos en escritorio */
 @media (min-width: 1201px) {
-    .movimientos-table {
+    .inventory-materials-container .table-responsive > table.table.movimientos-table:not(#tablaMateriales):not(.ct-table-auto) {
+        table-layout: fixed !important;
         width: 100% !important;
-        table-layout: fixed;
     }
 
-    .movimientos-table thead th,
-    .movimientos-table tbody td {
+    .inventory-materials-container table.table.movimientos-table:not(#tablaMateriales) > thead > tr > th,
+    .inventory-materials-container table.table.movimientos-table:not(#tablaMateriales) > tbody > tr > td {
         vertical-align: middle !important;
         padding: 0.95rem 0.85rem !important;
+        text-align: center !important;
+        text-align-last: center !important;
     }
 
-    .movimientos-table .col-fecha,
-    .movimientos-table td[data-label="Fecha"] {
-        width: 13%;
-        text-align: center !important;
+    .inventory-materials-container table.table.movimientos-table:not(#tablaMateriales) > thead > tr > th.col-fecha {
+        width: 13% !important;
+    }
+
+    .inventory-materials-container table.table.movimientos-table:not(#tablaMateriales) > thead > tr > th.col-material {
+        width: 24% !important;
+    }
+
+    .inventory-materials-container table.table.movimientos-table:not(#tablaMateriales) > thead > tr > th.col-tipo {
+        width: 14% !important;
+    }
+
+    .inventory-materials-container table.table.movimientos-table:not(#tablaMateriales) > thead > tr > th.col-cantidad {
+        width: 11% !important;
+    }
+
+    .inventory-materials-container table.table.movimientos-table:not(#tablaMateriales) > thead > tr > th.col-motivo {
+        width: 24% !important;
+    }
+
+    .inventory-materials-container table.table.movimientos-table:not(#tablaMateriales) > thead > tr > th.col-usuario {
+        width: 14% !important;
+    }
+
+    .inventory-materials-container table.table.movimientos-table td[data-label="Fecha"] {
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
     }
 
-    .movimientos-table .col-material,
-    .movimientos-table td[data-label="Material"] {
-        width: 24%;
-        text-align: left !important;
+    .inventory-materials-container table.table.movimientos-table td[data-label="Cantidad"] {
+        font-variant-numeric: tabular-nums;
     }
 
-    .movimientos-table .col-tipo,
-    .movimientos-table td[data-label="Tipo"] {
-        width: 14%;
-        text-align: center !important;
+    .inventory-materials-container table.table.movimientos-table td .d-flex {
+        justify-content: center !important;
     }
 
-    .movimientos-table td[data-label="Tipo"] .inventory-status {
+    .inventory-materials-container table.table.movimientos-table td[data-label="Tipo"] .inventory-status {
         width: 7.75rem;
         max-width: 100%;
         justify-content: center;
+        display: inline-flex;
     }
 
-    .movimientos-table .col-cantidad,
-    .movimientos-table td[data-label="Cantidad"] {
-        width: 11%;
-        text-align: center !important;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .movimientos-table .col-motivo,
-    .movimientos-table td[data-label="Motivo"] {
-        width: 24%;
-        text-align: justify !important;
-        text-align-last: left;
+    .inventory-materials-container table.table.movimientos-table td .inventory-movement-reason {
         line-height: 1.45;
     }
 
-    .movimientos-table .col-usuario,
-    .movimientos-table td[data-label="Usuario"] {
-        width: 14%;
-        text-align: center !important;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+    /* Barra de filtros alineada con las columnas de la tabla */
+    .inventory-materials-page .table-container .filter-bar-card.ct-filter-enhanced {
+        padding: 1rem 0 !important;
+    }
+
+    .inventory-materials-page .table-container .filter-bar-card .ct-filter-form {
+        display: grid !important;
+        grid-template-columns: 13% 24% 14% 11% 24% 14%;
+        align-items: end !important;
+        column-gap: 0 !important;
+        row-gap: 0.75rem !important;
+    }
+
+    .inventory-materials-page .ct-filter-form .ct-filter-field {
+        padding-inline: 1rem;
+        grid-row: 1;
+    }
+
+    .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="fecha"]) {
+        grid-column: 1;
+    }
+
+    .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="material"]) {
+        grid-column: 2;
+    }
+
+    .inventory-materials-page .ct-filter-form .ct-filter-field:has(select[name="tipo"]) {
+        grid-column: 3;
+    }
+
+    .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="cantidad"]) {
+        grid-column: 4;
+    }
+
+    .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="usuario"]) {
+        grid-column: 6;
+    }
+
+    .inventory-materials-page .ct-filter-form .ct-filter-actions {
+        grid-column: 5;
+        grid-row: 1;
+        justify-content: center;
+        margin: 0 !important;
+        padding-inline: 1rem;
     }
 }
 

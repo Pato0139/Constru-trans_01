@@ -68,7 +68,7 @@
 
     .marcas-table .col-marca {
         width: 46%;
-        text-align: left !important;
+        text-align: center !important;
         overflow-wrap: anywhere;
     }
 
@@ -86,6 +86,12 @@
     .marcas-table tbody td {
         padding-top: 0.95rem !important;
         padding-bottom: 0.95rem !important;
+    }
+
+    .table-responsive > table.table.marcas-table:not(#tablaMateriales) > thead > tr > th,
+    .table-responsive > table.table.marcas-table:not(#tablaMateriales) > tbody > tr > td {
+        text-align: center !important;
+        text-align-last: center !important;
     }
 
     .marca-count-pill {
@@ -152,6 +158,63 @@
         display: flex;
         align-items: center;
         justify-content: center;
+    }
+
+    @media (min-width: 992px) {
+        .inventory-materials-container .table-responsive > table.table.marcas-table:not(#tablaMateriales):not(.ct-table-auto) {
+            table-layout: fixed !important;
+        }
+
+        .inventory-materials-container table.table.marcas-table:not(#tablaMateriales) > thead > tr > th.col-marca {
+            width: 46% !important;
+        }
+
+        .inventory-materials-container table.table.marcas-table:not(#tablaMateriales) > thead > tr > th.col-materiales {
+            width: 16% !important;
+        }
+
+        .inventory-materials-container table.table.marcas-table:not(#tablaMateriales) > thead > tr > th.col-estado {
+            width: 16% !important;
+        }
+
+        .inventory-materials-container table.table.marcas-table:not(#tablaMateriales) > thead > tr > th.col-acciones {
+            width: 22% !important;
+        }
+
+        .inventory-materials-page .table-container .filter-bar-card.ct-filter-enhanced {
+            padding: 1rem 0 !important;
+        }
+
+        .inventory-materials-page .table-container .filter-bar-card .ct-filter-form {
+            display: grid !important;
+            grid-template-columns: 46% 16% 16% 22%;
+            align-items: end !important;
+            column-gap: 0 !important;
+            row-gap: 0.75rem !important;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field {
+            padding-inline: 1rem;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="q"]) {
+            grid-column: 1;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="materiales"]) {
+            grid-column: 2;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field:has(select[name="estado"]) {
+            grid-column: 3;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-actions {
+            grid-column: 4;
+            justify-content: center;
+            margin: 0 !important;
+            padding-inline: 1rem;
+        }
     }
 </style>
 {% endblock %}

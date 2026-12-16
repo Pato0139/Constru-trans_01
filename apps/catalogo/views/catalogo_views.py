@@ -180,17 +180,25 @@ def eliminar_tipo_material(request, codigo):
 
 @admin_required
 def unidades_medida_lista(request):
-    query = request.GET.get("q")
+    codigo = request.GET.get("codigo", "").strip()
+    nombre = request.GET.get("nombre", "").strip()
+    abreviatura = request.GET.get("abreviatura", "").strip()
+    materiales = request.GET.get("materiales", "").strip()
     estado = request.GET.get("estado", "").strip()
 
-    unidades = UnidadMedida.objects.all()
+    unidades = UnidadMedida.objects.annotate(num_materiales=Count("materiales"))
 
-    if query:
-        unidades = unidades.filter(
-            Q(codigo__icontains=query)
-            | Q(nombre__icontains=query)
-            | Q(abreviatura__icontains=query)
-        )
+    if codigo:
+        unidades = unidades.filter(codigo__icontains=codigo)
+    if nombre:
+        unidades = unidades.filter(nombre__icontains=nombre)
+    if abreviatura:
+        unidades = unidades.filter(abreviatura__icontains=abreviatura)
+    if materiales:
+        try:
+            unidades = unidades.filter(num_materiales=int(materiales))
+        except ValueError:
+            unidades = unidades.none()
     if estado == "activo":
         unidades = unidades.filter(activa=True)
     elif estado == "inactivo":
@@ -198,19 +206,30 @@ def unidades_medida_lista(request):
 
     unidades = unidades.order_by("orden", "nombre")
 
-    unidades_lista = []
-    for unidad in unidades:
-        unidad.num_materiales = unidad.materiales.count()
-        unidades_lista.append(unidad)
-
     filter_fields = [
         {
             "type": "text",
-            "name": "q",
-            "label": "Buscar",
-            "placeholder": "Buscar unidad de medida...",
-            "value": query,
-            "size": "4",
+            "name": "codigo",
+            "label": "Código",
+            "placeholder": "Código",
+            "value": codigo,
+            "size": "2",
+        },
+        {
+            "type": "text",
+            "name": "nombre",
+            "label": "Unidad",
+            "placeholder": "Unidad",
+            "value": nombre,
+            "size": "3",
+        },
+        {
+            "type": "text",
+            "name": "abreviatura",
+            "label": "Abreviatura",
+            "placeholder": "Abreviatura",
+            "value": abreviatura,
+            "size": "2",
         },
         {
             "type": "select",
@@ -218,20 +237,31 @@ def unidades_medida_lista(request):
             "label": "Estado",
             "placeholder": "Estado (Todos)",
             "value": estado,
-            "size": "3",
+            "size": "2",
             "options": [
                 {"value": "activo", "label": "Activas", "selected": estado == "activo"},
                 {"value": "inactivo", "label": "Inactivas", "selected": estado == "inactivo"},
             ],
         },
+        {
+            "type": "text",
+            "name": "materiales",
+            "label": "Materiales",
+            "placeholder": "Cantidad",
+            "value": materiales,
+            "size": "2",
+        },
     ]
 
     context = {
-        "unidades": unidades_lista,
-        "query": query,
+        "unidades": unidades,
+        "codigo": codigo,
+        "nombre": nombre,
+        "abreviatura": abreviatura,
+        "materiales": materiales,
         "estado": estado,
         "filter_fields": filter_fields,
-        "has_filters": bool(query or estado),
+        "has_filters": bool(codigo or nombre or abreviatura or materiales or estado),
     }
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return render(request, "catalogo/_unidades_body.html", context)
@@ -324,6 +354,7 @@ def eliminar_unidad_medida(request, id):
 @admin_required
 def marcas_lista(request):
     query = request.GET.get("q", "").strip()
+    materiales = request.GET.get("materiales", "").strip()
 
     marcas = Marca.objects.annotate(
         num_materiales=Count("materiales"),
@@ -337,6 +368,11 @@ def marcas_lista(request):
     estado = request.GET.get("estado", "").strip()
     if query:
         marcas = marcas.filter(nombre__icontains=query)
+    if materiales:
+        try:
+            marcas = marcas.filter(num_materiales=int(materiales))
+        except ValueError:
+            marcas = marcas.none()
     if estado == "activo":
         marcas = marcas.filter(activo=True)
     elif estado == "inactivo":
@@ -352,6 +388,14 @@ def marcas_lista(request):
             "placeholder": "Buscar marca...",
             "value": query,
             "size": "4",
+        },
+        {
+            "type": "text",
+            "name": "materiales",
+            "label": "Materiales",
+            "placeholder": "Cantidad de materiales",
+            "value": materiales,
+            "size": "2",
         },
         {
             "type": "select",
@@ -370,9 +414,10 @@ def marcas_lista(request):
     context = {
         "marcas": marcas,
         "query": query,
+        "materiales": materiales,
         "estado": estado,
         "filter_fields": filter_fields,
-        "has_filters": bool(query or estado),
+        "has_filters": bool(query or materiales or estado),
     }
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return render(request, "catalogo/_marcas_body.html", context)
