@@ -39,19 +39,19 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 no-datatable u-inline-3e7cad1772">
+            <table class="table table-hover align-middle mb-0 no-datatable unidades-table u-inline-3e7cad1772">
                 <thead>
                     <tr class="u-inline-0d59a3f53c">
-                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-9c77c1e711">Código
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-9c77c1e711 col-codigo">Código
                         </th>
-                        <th class="py-3 px-4 text-muted small text-uppercase fw-bold u-inline-2ecb5783f5">Unidad</th>
-                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-c8421d9914">
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-2ecb5783f5 col-unidad">Unidad</th>
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-c8421d9914 col-abreviatura">
                             Abreviatura</th>
-                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-c341e3a2e2">Estado
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-c341e3a2e2 col-estado">Estado
                         </th>
-                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-e1986338af">
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-e1986338af col-materiales">
                             Materiales</th>
-                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-e1986338af">
+                        <th class="py-3 px-4 text-center text-muted small text-uppercase fw-bold u-inline-e1986338af col-acciones">
                             Acciones</th>
                     </tr>
                 </thead>
@@ -99,6 +99,129 @@
         opacity: 0.9;
         transform: scale(1.05);
         transition: all 0.3s ease;
+    }
+
+    .unidades-table {
+        width: 100% !important;
+        table-layout: fixed;
+    }
+
+    .unidades-table .col-codigo {
+        width: 12%;
+        text-align: center !important;
+    }
+
+    .unidades-table .col-unidad {
+        width: 26%;
+        text-align: center !important;
+    }
+
+    .unidades-table .col-abreviatura {
+        width: 14%;
+        text-align: center !important;
+    }
+
+    .unidades-table .col-estado {
+        width: 12%;
+        text-align: center !important;
+    }
+
+    .unidades-table .col-materiales {
+        width: 16%;
+        text-align: center !important;
+    }
+
+    .unidades-table .col-acciones {
+        width: 20%;
+        text-align: center !important;
+    }
+
+    .table-responsive > table.table.unidades-table:not(#tablaMateriales) > thead > tr > th,
+    .table-responsive > table.table.unidades-table:not(#tablaMateriales) > tbody > tr > td {
+        text-align: center !important;
+        text-align-last: center !important;
+    }
+
+    .unidades-actions-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+    }
+
+    @media (min-width: 992px) {
+        .inventory-materials-container .table-responsive > table.table.unidades-table:not(#tablaMateriales):not(.ct-table-auto) {
+            table-layout: fixed !important;
+        }
+
+        .inventory-materials-container table.table.unidades-table:not(#tablaMateriales) > thead > tr > th.col-codigo {
+            width: 12% !important;
+        }
+
+        .inventory-materials-container table.table.unidades-table:not(#tablaMateriales) > thead > tr > th.col-unidad {
+            width: 26% !important;
+        }
+
+        .inventory-materials-container table.table.unidades-table:not(#tablaMateriales) > thead > tr > th.col-abreviatura {
+            width: 14% !important;
+        }
+
+        .inventory-materials-container table.table.unidades-table:not(#tablaMateriales) > thead > tr > th.col-estado {
+            width: 12% !important;
+        }
+
+        .inventory-materials-container table.table.unidades-table:not(#tablaMateriales) > thead > tr > th.col-materiales {
+            width: 16% !important;
+        }
+
+        .inventory-materials-container table.table.unidades-table:not(#tablaMateriales) > thead > tr > th.col-acciones {
+            width: 20% !important;
+        }
+
+        .inventory-materials-page .table-container .filter-bar-card.ct-filter-enhanced {
+            padding: 1rem 0 !important;
+        }
+
+        .inventory-materials-page .table-container .filter-bar-card .ct-filter-form {
+            display: grid !important;
+            grid-template-columns: 12% 26% 14% 12% 16% 20%;
+            align-items: end !important;
+            column-gap: 0 !important;
+            row-gap: 0.75rem !important;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field {
+            padding-inline: 1rem;
+            grid-row: 1;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="codigo"]) {
+            grid-column: 1;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="nombre"]) {
+            grid-column: 2;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="abreviatura"]) {
+            grid-column: 3;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field:has(select[name="estado"]) {
+            grid-column: 4;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="materiales"]) {
+            grid-column: 5;
+        }
+
+        .inventory-materials-page .ct-filter-form .ct-filter-actions {
+            grid-column: 6;
+            grid-row: 1;
+            justify-content: center;
+            margin: 0 !important;
+            padding-inline: 1rem;
+        }
     }
 </style>
 {% endblock %}
