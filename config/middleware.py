@@ -166,6 +166,7 @@ _PEDIDOS_URLNAMES_ROLES = {
     "lista_pedidos_admin": {"admin"},
     "lista_entregas_admin": {"admin"},
     "ver_pedido_admin": {"admin", "cliente", "conductor"},
+    "estado_pedido_api": {"admin", "cliente", "conductor"},
     "crear_orden": {"admin"},
     "detalle_orden": {"admin"},
     "crear_pedido_admin": {"admin"},

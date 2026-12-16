@@ -9,8 +9,66 @@
 (function () {
   "use strict";
 
-  const TILE_CACHE_NAME = "constru-trans-map-tiles-v1";
+  const LOCAL_TILE_MIN_ZOOM = 10;
+  const LOCAL_TILE_MAX_ZOOM = 15;
   const BODEGA_DEFAULT = { lat: 5.8245, lng: -73.0341, label: "Bodega Constru-Trans (Duitama)" };
+  const geocodeCache = new Map();
+  const routeCache = new Map();
+
+  function agregarPreconnects() {
+    if (!document.head || document.head.dataset.ctRoutePreconnect === "1") return;
+    document.head.dataset.ctRoutePreconnect = "1";
+    [
+      "https://router.project-osrm.org",
+      "https://routing.openstreetmap.de",
+      "https://photon.komoot.io",
+      "https://nominatim.openstreetmap.org",
+      "https://a.basemaps.cartocdn.com",
+    ].forEach(function (origin) {
+      const link = document.createElement("link");
+      link.rel = "preconnect";
+      link.href = origin;
+      link.crossOrigin = "anonymous";
+      document.head.appendChild(link);
+    });
+  }
+
+  async function fetchJsonConTimeout(url, options, timeoutMs) {
+    const opts = options ? { ...options } : {};
+    const externalSignal = opts.signal;
+    const controller = new AbortController();
+    let timedOut = false;
+
+    const onExternalAbort = function () {
+      controller.abort();
+    };
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        const abortErr = new Error("Aborted");
+        abortErr.name = "AbortError";
+        throw abortErr;
+      }
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+
+    const timer = setTimeout(function () {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs || 4500);
+
+    try {
+      opts.signal = controller.signal;
+      const res = await fetch(url, opts);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (err) {
+      if (err && err.name === "AbortError" && !timedOut) throw err;
+      return null;
+    } finally {
+      clearTimeout(timer);
+      if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
 
   const CIUDADES_COORDS = {
     duitama: [5.8245, -73.0341],
@@ -120,19 +178,25 @@
   }
 
   function crearCapaConCacheOffline() {
+    const SUBDOMAINS = ["a", "b", "c", "d"];
     const OfflineTileLayer = window.L.TileLayer.extend({
       createTile: function (coords, done) {
         const tile = document.createElement("img");
         tile.alt = "";
+        tile.decoding = "async";
         tile.setAttribute("role", "presentation");
+        const sub = SUBDOMAINS[Math.abs(coords.x + coords.y) % SUBDOMAINS.length];
+        const hasLocalZoom = coords.z >= LOCAL_TILE_MIN_ZOOM && coords.z <= LOCAL_TILE_MAX_ZOOM;
         const localUrl = `/static/map-tiles/${coords.z}/${coords.x}/${coords.y}.png`;
-        const url = this.getTileUrl(coords);
-        const cartoUrl = `https://a.basemaps.cartocdn.com/rastertiles/voyager/${coords.z}/${coords.x}/${coords.y}.png`;
-        // 100% offline-first: usa los mosaicos locales de Boyacá primero,
-        // luego OSM y CartoDB si hay internet, y cuadrícula SVG si se sale de la zona sin red.
-        const sources = [localUrl];
+        const cartoUrl = `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${coords.z}/${coords.x}/${coords.y}.png`;
+        const osmUrl = this.getTileUrl(coords);
+
+        const sources = [];
         if (navigator.onLine) {
-          sources.push(url, cartoUrl);
+          sources.push(cartoUrl, osmUrl);
+          if (hasLocalZoom) sources.push(localUrl);
+        } else if (hasLocalZoom) {
+          sources.push(localUrl);
         }
         let step = 0;
 
@@ -169,12 +233,15 @@
     }
 
     return new OfflineTileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
+      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
       maxZoom: 19,
+      keepBuffer: 4,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
     });
   }
 
-  async function geocodificarDestino(direccion, ciudad) {
+  async function geocodificarDestino(direccion, ciudad, signal) {
     const dir = (direccion || "").trim();
     const ciu = (ciudad || "").trim();
 
@@ -190,30 +257,29 @@
       return { lat: ciudadFallback[0], lng: ciudadFallback[1], aproximado: true };
     }
 
+    const cacheKey = `${norm(ciu)}|${norm(dir)}`;
+    if (geocodeCache.has(cacheKey)) {
+      return geocodeCache.get(cacheKey);
+    }
+
     const query = ciu && !norm(dir).includes(norm(ciu)) ? `${dir}, ${ciu}, Boyacá, Colombia` : `${dir}, Colombia`;
 
-    try {
-      const pUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${ciudadFallback[0]}&lon=${ciudadFallback[1]}&limit=1`;
-      const pRes = await fetch(pUrl);
-      if (pRes.ok) {
-        const pData = await pRes.json();
-        if (pData.features && pData.features.length > 0) {
-          const [lng, lat] = pData.features[0].geometry.coordinates;
-          return { lat, lng, aproximado: false };
-        }
-      }
-    } catch (_e) {}
+    const pUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${ciudadFallback[0]}&lon=${ciudadFallback[1]}&limit=1`;
+    const pData = await fetchJsonConTimeout(pUrl, { signal }, 3500);
+    if (pData && pData.features && pData.features.length > 0) {
+      const [lng, lat] = pData.features[0].geometry.coordinates;
+      const res = { lat, lng, aproximado: false };
+      geocodeCache.set(cacheKey, res);
+      return res;
+    }
 
-    try {
-      const nUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=co&q=${encodeURIComponent(query)}`;
-      const nRes = await fetch(nUrl, { headers: { Accept: "application/json" } });
-      if (nRes.ok) {
-        const nData = await nRes.json();
-        if (nData && nData.length > 0) {
-          return { lat: parseFloat(nData[0].lat), lng: parseFloat(nData[0].lon), aproximado: false };
-        }
-      }
-    } catch (_e) {}
+    const nUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=co&q=${encodeURIComponent(query)}`;
+    const nData = await fetchJsonConTimeout(nUrl, { signal, headers: { Accept: "application/json" } }, 4500);
+    if (Array.isArray(nData) && nData.length > 0) {
+      const res = { lat: parseFloat(nData[0].lat), lng: parseFloat(nData[0].lon), aproximado: false };
+      geocodeCache.set(cacheKey, res);
+      return res;
+    }
 
     return { lat: ciudadFallback[0], lng: ciudadFallback[1], aproximado: true };
   }
@@ -250,10 +316,13 @@
     let destinoActual = null;
     let direccionActual = container.dataset.direccion || "";
     let ciudadActual = container.dataset.ciudad || "";
+    let activeAbort = null;
+
+    agregarPreconnects();
 
     function ensureMap(lat, lng) {
       if (!mapa) {
-        mapa = window.L.map(mapEl).setView([lat, lng], 14);
+        mapa = window.L.map(mapEl, { preferCanvas: true }).setView([lat, lng], 14);
         crearCapaConCacheOffline().addTo(mapa);
       } else {
         setTimeout(() => mapa.invalidateSize(), 120);
@@ -291,7 +360,27 @@
       });
     }
 
-    async function trazarRuta() {
+    async function obtenerRutaOsrm(origen, destino, signal) {
+      const cacheKey = `${origen.lat.toFixed(4)},${origen.lng.toFixed(4)}->${destino.lat.toFixed(4)},${destino.lng.toFixed(4)}`;
+      if (routeCache.has(cacheKey)) {
+        return routeCache.get(cacheKey);
+      }
+      const coordsPath = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}?overview=full&geometries=geojson&steps=true`;
+      const endpoints = [
+        `https://router.project-osrm.org/route/v1/driving/${coordsPath}`,
+        `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordsPath}`,
+      ];
+      for (let i = 0; i < endpoints.length; i++) {
+        const data = await fetchJsonConTimeout(endpoints[i], { signal }, 5000);
+        if (data && data.routes && data.routes.length > 0) {
+          routeCache.set(cacheKey, data.routes[0]);
+          return data.routes[0];
+        }
+      }
+      return null;
+    }
+
+    async function trazarRuta(signal) {
       if (!destinoActual) return;
       ensureMap(destinoActual.lat, destinoActual.lng);
 
@@ -313,49 +402,47 @@
 
       actualizarBotonesExternos();
 
-      // Intentar trazado real por carretera con OSRM si hay conexión
+      // Intentar trazado real por carretera con OSRM (principal + espejo OSM) con timeout y caché
       if (navigator.onLine) {
         if (statusEl) statusEl.textContent = "Calculando ruta óptima...";
         try {
-          const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${origenActual.lng},${origenActual.lat};${destinoActual.lng},${destinoActual.lat}?overview=full&geometries=geojson&steps=true`;
-          const res = await fetch(osrmUrl);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.routes && data.routes.length > 0) {
-              const route = data.routes[0];
-              const latlngs = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-              rutaLayer = window.L.polyline(latlngs, {
-                color: "#3b82f6",
-                weight: 6,
-                opacity: 0.9,
-                lineJoin: "round",
-              }).addTo(mapa);
+          const route = await obtenerRutaOsrm(origenActual, destinoActual, signal);
+          if (signal && signal.aborted) return;
+          if (route) {
+            const latlngs = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+            rutaLayer = window.L.polyline(latlngs, {
+              color: "#3b82f6",
+              weight: 6,
+              opacity: 0.9,
+              lineJoin: "round",
+            }).addTo(mapa);
 
-              mapa.fitBounds(rutaLayer.getBounds(), { padding: [36, 36] });
+            mapa.fitBounds(rutaLayer.getBounds(), { padding: [36, 36] });
 
-              if (etaTimeEl) etaTimeEl.textContent = formatearDuracion(route.duration);
-              if (etaDistEl) etaDistEl.textContent = formatearDistancia(route.distance);
-              if (statusEl) {
-                statusEl.textContent = destinoActual.aproximado
-                  ? "Ruta calculada (destino aproximado por ciudad)"
-                  : "Ruta en tiempo real";
-              }
-
-              const steps = [];
-              (route.legs || []).forEach((leg) => {
-                (leg.steps || []).forEach((st) => {
-                  steps.push(traducirManiobra(st));
-                });
-              });
-              renderizarPasos(
-                steps.length
-                  ? steps
-                  : [{ icono: "bi-geo-alt-fill", texto: `Dirígete hacia ${direccionActual}`, distancia: formatearDistancia(route.distance) }]
-              );
-              return;
+            if (etaTimeEl) etaTimeEl.textContent = formatearDuracion(route.duration);
+            if (etaDistEl) etaDistEl.textContent = formatearDistancia(route.distance);
+            if (statusEl) {
+              statusEl.textContent = destinoActual.aproximado
+                ? "Ruta calculada (destino aproximado por ciudad)"
+                : "Ruta en tiempo real";
             }
+
+            const steps = [];
+            (route.legs || []).forEach((leg) => {
+              (leg.steps || []).forEach((st) => {
+                steps.push(traducirManiobra(st));
+              });
+            });
+            renderizarPasos(
+              steps.length
+                ? steps
+                : [{ icono: "bi-geo-alt-fill", texto: `Dirígete hacia ${direccionActual}`, distancia: formatearDistancia(route.distance) }]
+            );
+            return;
           }
-        } catch (_e) {}
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
       }
 
       // Respaldo offline / sin OSRM: línea directa + estimación aproximada
@@ -385,14 +472,23 @@
     }
 
     async function cargarRuta(direccion, ciudad) {
+      if (activeAbort) activeAbort.abort();
+      activeAbort = new AbortController();
+      const signal = activeAbort.signal;
+
       direccionActual = direccion || direccionActual;
       ciudadActual = ciudad || ciudadActual;
       if (destLabelEl) {
         destLabelEl.textContent = `${direccionActual}${ciudadActual ? " · " + ciudadActual : ""}`;
       }
       if (statusEl) statusEl.textContent = "Ubicando destino...";
-      destinoActual = await geocodificarDestino(direccionActual, ciudadActual);
-      await trazarRuta();
+      try {
+        destinoActual = await geocodificarDestino(direccionActual, ciudadActual, signal);
+        if (signal.aborted) return;
+        await trazarRuta(signal);
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
     }
 
     if (btnGps) {
@@ -405,12 +501,14 @@
         if (statusEl) statusEl.textContent = "Obteniendo tu ubicación GPS...";
         navigator.geolocation.getCurrentPosition(
           function (pos) {
+            if (activeAbort) activeAbort.abort();
+            activeAbort = new AbortController();
             origenActual = {
               lat: pos.coords.latitude,
               lng: pos.coords.longitude,
               label: "Mi ubicación actual (GPS)",
             };
-            trazarRuta();
+            trazarRuta(activeAbort.signal);
             btnGps.disabled = false;
           },
           function () {
@@ -451,15 +549,15 @@
       let pendienteDir = "";
       let pendienteCiudad = "";
 
-      document.querySelectorAll(".ct-btn-como-llegar").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          pendienteDir = btn.dataset.direccion || "";
-          pendienteCiudad = btn.dataset.ciudad || "";
-          const tituloEl = modalEl.querySelector("[data-route-modal-title]");
-          if (tituloEl && btn.dataset.pedido) {
-            tituloEl.textContent = `Cómo llegar · Pedido #CT-${btn.dataset.pedido}`;
-          }
-        });
+      document.addEventListener("click", function (event) {
+        const btn = event.target.closest(".ct-btn-como-llegar");
+        if (!btn) return;
+        pendienteDir = btn.dataset.direccion || "";
+        pendienteCiudad = btn.dataset.ciudad || "";
+        const tituloEl = modalEl.querySelector("[data-route-modal-title]");
+        if (tituloEl && btn.dataset.pedido) {
+          tituloEl.textContent = `Cómo llegar · Pedido #CT-${btn.dataset.pedido}`;
+        }
       });
 
       modalEl.addEventListener("shown.bs.modal", function () {

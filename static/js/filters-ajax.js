@@ -39,7 +39,10 @@
     function isAjaxRequest(form) {
         if (!form || form.dataset.noAjaxFilter === 'true') return false;
         if (_isManagedByMaterialesAjax(form)) return false;
-        return form.dataset.ajaxFilterForm === 'true' || Boolean(form.dataset.tbodyId);
+        if (form.matches('[data-filter-panel]') || form.closest('[data-filter-panel]')) return false;
+        if (form.dataset.ajaxFilterForm === 'true' || Boolean(form.dataset.tbodyId)) return true;
+        if ((form.method || 'get').toLowerCase() !== 'get' || form.dataset.ajax === 'false') return false;
+        return Boolean(form.closest('.filter-bar-card, .filter-card-container') && findTargetTbody(form));
     }
 
     function _extractAndSyncPagination(html, fallbackTbodyId) {
@@ -212,11 +215,21 @@
 
         const tbody = findTargetTbody(form);
         if (!tbody) return;
+        const DEBOUNCE_MS = 320;
         let currentQueryString = window.location.search || '';
         let abortController = null;
+        let debounceTimer = null;
+        let isSyncingFields = false;
         const fields = Array.from(form.elements).filter(field =>
             field.name && field.matches(FILTER_CONTROLS)
         );
+
+        function cancelPendingFilter() {
+            if (debounceTimer) {
+                clearTimeout(debounceTimer);
+                debounceTimer = null;
+            }
+        }
 
         function buildUrl() {
             const formData = new FormData(form);
@@ -243,9 +256,10 @@
             }
         }
 
-        async function applyAjaxFilter(updateHistory = true) {
+        async function applyAjaxFilter(updateHistory = true, force = false) {
+            cancelPendingFilter();
             const { full, qs } = buildUrl();
-            if (updateHistory && qs === currentQueryString) {
+            if (!force && updateHistory && qs === currentQueryString) {
                 abortController?.abort();
                 return;
             }
@@ -285,6 +299,15 @@
                             if (matchedTbody) {
                                 _replaceTbodySafe(tbody, matchedTbody.innerHTML);
                                 // Actualizar paginación si existe
+                                if (tbody.id) {
+                                    const curAjaxPag = document.querySelector('[data-ajax-pagination-for="' + tbody.id + '"]');
+                                    const newAjaxPag = doc.querySelector('[data-ajax-pagination-for="' + tbody.id + '"]');
+                                    if (curAjaxPag && newAjaxPag) {
+                                        curAjaxPag.replaceWith(newAjaxPag);
+                                    } else if (curAjaxPag && !newAjaxPag) {
+                                        curAjaxPag.innerHTML = '';
+                                    }
+                                }
                                 const curPag = document.querySelector('nav[aria-label="Paginación"]');
                                 const newPag = doc.querySelector('nav[aria-label="Paginación"]');
                                 if (curPag && newPag) {
@@ -327,26 +350,67 @@
             }
         }
 
+        function scheduleAutoFilter(immediate = false) {
+            if (isSyncingFields) return;
+            cancelPendingFilter();
+            if (immediate) {
+                applyAjaxFilter();
+                return;
+            }
+            debounceTimer = setTimeout(function () {
+                debounceTimer = null;
+                applyAjaxFilter();
+            }, DEBOUNCE_MS);
+        }
+
+        fields.forEach(field => {
+            if (field.tagName === 'SELECT' || field.type === 'date' || field.type === 'month') {
+                field.addEventListener('change', function () {
+                    scheduleAutoFilter(true);
+                });
+            } else {
+                field.addEventListener('input', function () {
+                    scheduleAutoFilter(false);
+                });
+                field.addEventListener('search', function () {
+                    scheduleAutoFilter(true);
+                });
+            }
+        });
+
+        form.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter') return;
+            if (event.target.closest('.app-select-panel')) return;
+            if (event.target.matches(FILTER_CONTROLS)) {
+                event.preventDefault();
+                applyAjaxFilter(true, true);
+            }
+        });
+
         form.addEventListener('submit', function (event) {
             event.preventDefault();
-            applyAjaxFilter();
+            applyAjaxFilter(true, true);
         });
 
         const clearLink = form.querySelector('.filter-clear-btn, .ct-clear-btn');
         clearLink?.addEventListener('click', function (event) {
             if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
+            isSyncingFields = true;
             resetFilterFields(fields);
+            isSyncingFields = false;
             applyAjaxFilter();
         });
 
         global.addEventListener('popstate', function () {
             if (!form.isConnected) return;
             const params = new URLSearchParams(window.location.search);
+            isSyncingFields = true;
             fields.forEach(field => {
                 field.value = params.get(field.name) || '';
                 field.dispatchEvent(new Event('change'));
             });
+            isSyncingFields = false;
             applyAjaxFilter(false);
         });
     }
@@ -597,6 +661,8 @@
         if (!applyBtn) {
             applyBtn = document.createElement('button');
             applyBtn.type = isForm ? 'submit' : 'button';
+        } else if (isForm) {
+            applyBtn.type = 'submit';
         }
 
         let clearBtn = form.querySelector(
@@ -694,15 +760,45 @@
                 });
                 dataTable.draw();
             };
+            const debouncedApply = debounce(apply, 220);
+            let isResetting = false;
+            searchable.forEach(field => {
+                if (field.tagName === 'SELECT' || field.type === 'date' || field.type === 'month') {
+                    field.addEventListener('change', () => {
+                        if (!isResetting) apply();
+                    });
+                } else {
+                    field.addEventListener('input', () => {
+                        if (!isResetting) debouncedApply();
+                    });
+                    field.addEventListener('search', () => {
+                        if (!isResetting) apply();
+                    });
+                }
+            });
             applyBtn.addEventListener('click', apply);
             clearBtn.addEventListener('click', () => {
+                isResetting = true;
                 resetFilterFields(controls);
+                isResetting = false;
                 apply();
             });
             form.addEventListener('keydown', event => {
-                if (event.key === 'Enter' && event.target.matches('input')) {
+                if (event.key !== 'Enter') return;
+                if (event.target.closest('.app-select-panel')) return;
+                if (event.target.matches(FILTER_CONTROLS)) {
                     event.preventDefault();
                     apply();
+                }
+            });
+        } else {
+            form.addEventListener('keydown', event => {
+                if (event.key !== 'Enter') return;
+                if (event.target.closest('.app-select-panel')) return;
+                if (event.target.matches('select')) {
+                    event.preventDefault();
+                    if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                    else form.submit();
                 }
             });
         }
@@ -714,8 +810,9 @@
         root.querySelectorAll(FILTER_CARDS).forEach(card => {
             if (!card.parentElement.closest(FILTER_CARDS)) enhanceFilterBar(card);
         });
-        root.querySelectorAll('form[data-ajax-filter-form="true"], form[data-tbody-id]')
-            .forEach(bindStandardAutoFilter);
+        root.querySelectorAll(
+            'form[data-ajax-filter-form="true"], form[data-tbody-id], .filter-bar-card form, .filter-card-container form, form.filter-bar-card, form.filter-card-container'
+        ).forEach(bindStandardAutoFilter);
     }
 
     let _activePageFetch = null;

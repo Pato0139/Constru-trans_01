@@ -270,6 +270,7 @@ def _render_lista_por_estado(
         datos = {k: v for k, v in (filtro.cleaned_data or {}).items()}
     cliente_query = datos.get("cliente") or ""
     conductor_query = (datos.get("conductor_nombre") or "") if mostrar_filtro_conductor else ""
+    vehiculo_query = datos.get("vehiculo") or ""
     destino_query = datos.get("destino") or ""
     fecha_valor = datos.get("fecha")
     fecha_query = fecha_valor.isoformat() if fecha_valor else ""
@@ -333,17 +334,30 @@ def _render_lista_por_estado(
 
     from config.pagination import es_peticion_ajax, paginar_queryset, render_tabla_ajax
 
-    has_filters = bool(cliente_query or conductor_query or destino_query or fecha_query or q or estado_query)
-    if conductor_query:
+    has_filters = bool(
+        cliente_query or conductor_query or vehiculo_query or destino_query or fecha_query or q or estado_query
+    )
+    if conductor_query or vehiculo_query:
         pedidos_list = list(pedidos)
-        palabras = _normalizar_busqueda_conductor(conductor_query).split()
+        palabras_conductor = _normalizar_busqueda_conductor(conductor_query).split() if conductor_query else []
+        palabras_vehiculo = _normalizar_busqueda_conductor(vehiculo_query).split() if vehiculo_query else []
         coincidencias = []
         for pedido in pedidos_list:
-            conductor = pedido.conductor_usuario
-            if conductor:
+            if palabras_conductor:
+                conductor = pedido.conductor_usuario
+                if not conductor:
+                    continue
                 nombre = _normalizar_busqueda_conductor(f"{conductor.nombres} {conductor.apellidos}")
-                if all(palabra in nombre for palabra in palabras):
-                    coincidencias.append(pedido)
+                if not all(palabra in nombre for palabra in palabras_conductor):
+                    continue
+            if palabras_vehiculo:
+                veh = pedido.vehiculo_asignado_actual
+                if not veh:
+                    continue
+                texto_veh = _normalizar_busqueda_conductor(f"{veh.placa} {veh.marca} {veh.modelo}")
+                if not all(palabra in texto_veh for palabra in palabras_vehiculo):
+                    continue
+            coincidencias.append(pedido)
         pedidos_page = paginar_queryset(request, coincidencias, per_page=15)
     else:
         # Paginar directo en SQL (LIMIT/OFFSET) sin traer todos los pedidos de Neon
@@ -368,6 +382,7 @@ def _render_lista_por_estado(
         "pedidos": pedidos_page,
         "cliente_query": cliente_query,
         "conductor_query": conductor_query,
+        "vehiculo_query": vehiculo_query,
         "mostrar_filtro_conductor": mostrar_filtro_conductor,
         "destino_query": destino_query,
         "fecha_query": fecha_query,

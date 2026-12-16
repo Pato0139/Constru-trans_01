@@ -10,7 +10,100 @@
 (function () {
   "use strict";
 
-  const TILE_CACHE_NAME = "constru-trans-map-tiles-v1";
+  const LOCAL_TILE_MIN_ZOOM = 10;
+  const LOCAL_TILE_MAX_ZOOM = 15;
+  const REVERSE_CACHE_KEY = "ct-map-reverse-cache-v1";
+  const SEARCH_CACHE_KEY = "ct-map-search-cache-v1";
+  const CACHE_MAX_ENTRIES = 120;
+
+  function agregarPreconnects() {
+    if (!document.head || document.head.dataset.ctMapPreconnect === "1") return;
+    document.head.dataset.ctMapPreconnect = "1";
+    [
+      "https://photon.komoot.io",
+      "https://nominatim.openstreetmap.org",
+      "https://a.basemaps.cartocdn.com",
+      "https://tile.openstreetmap.org",
+    ].forEach(function (origin) {
+      const link = document.createElement("link");
+      link.rel = "preconnect";
+      link.href = origin;
+      link.crossOrigin = "anonymous";
+      document.head.appendChild(link);
+    });
+  }
+
+  function crearCacheMemoria(storageKey) {
+    const map = new Map();
+    try {
+      const raw = sessionStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.slice(-CACHE_MAX_ENTRIES).forEach(function (pair) {
+            if (Array.isArray(pair) && pair.length === 2) map.set(pair[0], pair[1]);
+          });
+        }
+      }
+    } catch (_e) {}
+
+    return {
+      get: function (key) {
+        return map.has(key) ? map.get(key) : null;
+      },
+      set: function (key, value) {
+        if (map.has(key)) map.delete(key);
+        map.set(key, value);
+        if (map.size > CACHE_MAX_ENTRIES) {
+          const oldest = map.keys().next().value;
+          map.delete(oldest);
+        }
+        try {
+          sessionStorage.setItem(storageKey, JSON.stringify(Array.from(map.entries())));
+        } catch (_e) {}
+      },
+    };
+  }
+
+  const reverseCache = crearCacheMemoria(REVERSE_CACHE_KEY);
+  const searchCache = crearCacheMemoria(SEARCH_CACHE_KEY);
+
+  async function fetchJsonConTimeout(url, options, timeoutMs) {
+    const opts = options ? { ...options } : {};
+    const externalSignal = opts.signal;
+    const controller = new AbortController();
+    let timedOut = false;
+
+    const onExternalAbort = function () {
+      controller.abort();
+    };
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        const abortErr = new Error("Aborted");
+        abortErr.name = "AbortError";
+        throw abortErr;
+      }
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+
+    const timer = setTimeout(function () {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs || 4000);
+
+    try {
+      opts.signal = controller.signal;
+      const res = await fetch(url, opts);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (err) {
+      if (err && err.name === "AbortError" && !timedOut) throw err;
+      return null;
+    } finally {
+      clearTimeout(timer);
+      if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
 
   const COORDENADAS_CIUDADES = {
     duitama: [5.8245, -73.0341],
@@ -227,10 +320,27 @@
         mejor = lugar;
       }
     }
-    if (mejor && menorDist <= 0.5) {
+    if (mejor && menorDist <= 1.2) {
       return {
         texto: `Sector ${mejor.nombre}`,
         ciudad: mejor.ciudad,
+      };
+    }
+    // Respaldo por cercanía al casco urbano del municipio (hasta 12 km)
+    let ciudadCercana = "";
+    let menorDistCiudad = Infinity;
+    for (const [clave, coords] of Object.entries(COORDENADAS_CIUDADES)) {
+      const d = distanciaKm(lat, lng, coords[0], coords[1]);
+      if (d < menorDistCiudad) {
+        menorDistCiudad = d;
+        ciudadCercana = clave;
+      }
+    }
+    if (ciudadCercana && menorDistCiudad <= 12) {
+      const nombreCapitalizado = ciudadCercana.replace(/\b\w/g, (c) => c.toUpperCase());
+      return {
+        texto: `Ubicación (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        ciudad: nombreCapitalizado,
       };
     }
     return {
@@ -240,22 +350,27 @@
   }
 
   function crearCapaConCacheOffline() {
+    const SUBDOMAINS = ["a", "b", "c", "d"];
     const OfflineTileLayer = window.L.TileLayer.extend({
       createTile: function (coords, done) {
         const tile = document.createElement("img");
         tile.alt = "";
+        tile.decoding = "async";
         tile.setAttribute("role", "presentation");
+        const sub = SUBDOMAINS[Math.abs(coords.x + coords.y) % SUBDOMAINS.length];
+        const hasLocalZoom = coords.z >= LOCAL_TILE_MIN_ZOOM && coords.z <= LOCAL_TILE_MAX_ZOOM;
         const localUrl = `/static/map-tiles/${coords.z}/${coords.x}/${coords.y}.png`;
-        const url = this.getTileUrl(coords);
-        const cartoUrl = `https://a.basemaps.cartocdn.com/rastertiles/voyager/${coords.z}/${coords.x}/${coords.y}.png`;
-        // Orden de carga 100% resiliente offline:
-        // 1) Mosaico local preempaquetado (instantáneo y 100% sin internet para Boyacá)
-        // 2) OpenStreetMap (si hay internet y la zona/zoom no está local)
-        // 3) CartoDB Voyager (respaldo online)
-        // 4) Cuadrícula SVG offline (si no hay internet y se sale de Boyacá)
-        const sources = [localUrl];
+        const cartoUrl = `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${coords.z}/${coords.x}/${coords.y}.png`;
+        const osmUrl = this.getTileUrl(coords);
+
+        // Online: CartoDB (4 subdominios CDN, sin rate-limit) -> OSM -> local (si aplica) -> SVG.
+        // Offline: mosaico local preempaquetado (z 10-15) -> cuadrícula SVG.
+        const sources = [];
         if (navigator.onLine) {
-          sources.push(url, cartoUrl);
+          sources.push(cartoUrl, osmUrl);
+          if (hasLocalZoom) sources.push(localUrl);
+        } else if (hasLocalZoom) {
+          sources.push(localUrl);
         }
         let step = 0;
 
@@ -292,8 +407,11 @@
     }
 
     return new OfflineTileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
+      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
       maxZoom: 19,
+      keepBuffer: 4,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
     });
   }
 
@@ -318,6 +436,7 @@
 
     if (!modalEl || !inputDireccion || modalEl.dataset.mapPickerBound === "1") return;
     modalEl.dataset.mapPickerBound = "1";
+    agregarPreconnects();
 
     let mapa = null;
     let marcador = null;
@@ -338,10 +457,13 @@
 
     let debounceTimer = null;
     let searchAbort = null;
+    let reverseAbort = null;
     let ciudadPunto = "";
 
     function invalidarPunto() {
       geocodeSeq++;
+      reverseAbort?.abort();
+      reverseAbort = null;
       ciudadPunto = "";
       btnConfirmar.disabled = true;
       previewEditInput.value = "";
@@ -509,7 +631,50 @@
       };
     }
 
-    async function obtenerDireccionDesdeCoordenadas(lat, lng, etiquetaPreferida) {
+    async function resolverReversaOnline(lat, lng, signal) {
+      const photonReverseUrl = `https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&lang=default`;
+      const nomReverseUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=es`;
+
+      // Consultar Photon Reverse (rápido, ~150-300ms) y Nominatim en paralelo con timeouts cortos
+      const photonPromise = fetchJsonConTimeout(photonReverseUrl, { signal }, 3000).then(function (data) {
+        const feat = data && Array.isArray(data.features) ? data.features[0] : null;
+        if (!feat) return null;
+        const parsed = formatearSugerenciaPhoton(feat);
+        return parsed.ciudad ? { texto: parsed.direccion, ciudad: parsed.ciudad } : null;
+      });
+
+      const nomPromise = fetchJsonConTimeout(
+        nomReverseUrl,
+        { signal, headers: { Accept: "application/json" } },
+        4200
+      ).then(function (data) {
+        if (!data) return null;
+        const parsed = construirDireccionDesdeNominatim(data);
+        return parsed.ciudad ? parsed : null;
+      });
+
+      // Devolver el primero que entregue una ciudad válida sin esperar al más lento
+      return new Promise(function (resolve) {
+        let pendientes = 2;
+        let resuelto = false;
+
+        function manejar(res) {
+          if (resuelto) return;
+          if (res && res.ciudad) {
+            resuelto = true;
+            resolve(res);
+            return;
+          }
+          pendientes -= 1;
+          if (pendientes === 0) resolve(null);
+        }
+
+        photonPromise.then(manejar).catch(function () { manejar(null); });
+        nomPromise.then(manejar).catch(function () { manejar(null); });
+      });
+    }
+
+    async function obtenerDireccionDesdeCoordenadas(lat, lng, etiquetaPreferida, ciudadConocida) {
       invalidarPunto();
       const seq = geocodeSeq;
       if (!estaEnZonaCobertura(lat, lng)) {
@@ -519,28 +684,42 @@
       latActual = lat;
       lngActual = lng;
       actualizarEnlaceMaps(lat, lng);
+
+      // Si ya tenemos ciudad válida (p. ej. al elegir una sugerencia), validar al instante (0ms)
+      if (ciudadConocida) {
+        const opcionValida = Array.from(selectCiudad.options).find(opt =>
+          opt.value && normalizarClave(opt.value) === normalizarClave(ciudadConocida)
+        );
+        if (opcionValida) {
+          validarPunto(opcionValida.value, etiquetaPreferida || "");
+          return;
+        }
+      }
+
+      const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+      const cached = reverseCache.get(cacheKey);
+      if (cached && cached.ciudad) {
+        validarPunto(cached.ciudad, cached.texto || etiquetaPreferida || "");
+        return;
+      }
+
       previewEl.textContent = "Verificando ciudad y dirección…";
       const cercano = encontrarLugarCercanoOffline(lat, lng);
       if (navigator.onLine) {
+        reverseAbort = new AbortController();
         try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=es`,
-            { signal: AbortSignal.timeout(8000) }
-          );
-          if (res.ok) {
-            const data = await res.json();
-            if (seq !== geocodeSeq) return;
-            const { texto, ciudad } = construirDireccionDesdeNominatim(data);
-            if (ciudad) {
-              validarPunto(ciudad, texto || etiquetaPreferida || "");
-              return;
-            }
+          const resultado = await resolverReversaOnline(lat, lng, reverseAbort.signal);
+          if (seq !== geocodeSeq) return;
+          if (resultado && resultado.ciudad) {
+            reverseCache.set(cacheKey, resultado);
+            validarPunto(resultado.ciudad, resultado.texto || etiquetaPreferida || "");
+            return;
           }
-        } catch (_err) {
-          // Sin conexión solo se admiten referencias cercanas del catálogo local.
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
         }
       }
-      if (seq === geocodeSeq) validarPunto(cercano.ciudad, cercano.texto);
+      if (seq === geocodeSeq) validarPunto(cercano.ciudad, etiquetaPreferida || cercano.texto);
     }
 
     function renderizarSugerencias(items) {
@@ -573,7 +752,7 @@
             mapa.setView([item.lat, item.lng], 16);
             marcador.setLatLng([item.lat, item.lng]);
           }
-          obtenerDireccionDesdeCoordenadas(item.lat, item.lng, item.direccion);
+          obtenerDireccionDesdeCoordenadas(item.lat, item.lng, item.direccion, item.ciudad);
         });
         sugerenciasEl.appendChild(btn);
       });
@@ -609,71 +788,86 @@
             mapa.setView([top.lat, top.lng], 16);
             marcador.setLatLng([top.lat, top.lng]);
           }
-          await obtenerDireccionDesdeCoordenadas(top.lat, top.lng, top.direccion);
+          await obtenerDireccionDesdeCoordenadas(top.lat, top.lng, top.direccion, top.ciudad);
         } else {
           renderizarSugerencias(locales);
         }
         return;
       }
 
-      if (searchAbort) searchAbort.abort();
-      searchAbort = new AbortController();
-
-      const [biasLat, biasLng] = obtenerCentroInicial();
-      const queryBias =
-        ciudadSel && !normalizarClave(q).includes(normalizarClave(ciudadSel))
-          ? `${q} ${ciudadSel}`
-          : q;
-
-      if (autoSelectFirst && btnBuscar) {
-        btnBuscar.disabled = true;
-        btnBuscar.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+      // Mostrar coincidencias locales al instante mientras llega la respuesta online
+      if (!autoSelectFirst && locales.length > 0) {
+        renderizarSugerencias(locales);
       }
 
+      const cacheKey = `${normalizarClave(ciudadSel)}|${normalizarClave(q)}`;
+      const cachedRemotos = searchCache.get(cacheKey);
       let remotos = [];
-      try {
-        const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(queryBias)}&lat=${biasLat}&lon=${biasLng}&limit=5&lang=default`;
-        const pRes = await fetch(photonUrl, { signal: searchAbort.signal });
-        if (pRes.ok) {
-          const pData = await pRes.json();
-          const feats = (pData.features || []).filter(function (f) {
-            const cc = (f.properties && f.properties.countrycode) || "";
-            return !cc || cc.toUpperCase() === "CO";
-          });
-          remotos = feats.map(formatearSugerenciaPhoton);
+
+      if (cachedRemotos) {
+        remotos = cachedRemotos;
+      } else {
+        if (searchAbort) searchAbort.abort();
+        searchAbort = new AbortController();
+        const signal = searchAbort.signal;
+
+        const [biasLat, biasLng] = obtenerCentroInicial();
+        const queryBias =
+          ciudadSel && !normalizarClave(q).includes(normalizarClave(ciudadSel))
+            ? `${q} ${ciudadSel}`
+            : q;
+
+        if (autoSelectFirst && btnBuscar) {
+          btnBuscar.disabled = true;
+          btnBuscar.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
         }
 
-        if (remotos.length === 0) {
-          const nomQ =
-            ciudadSel && !normalizarClave(q).includes(normalizarClave(ciudadSel))
-              ? `${q}, ${ciudadSel}, Boyacá, Colombia`
-              : `${q}, Colombia`;
-          const nRes = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&limit=4&countrycodes=co&addressdetails=1&accept-language=es&q=${encodeURIComponent(nomQ)}`,
-            { signal: searchAbort.signal, headers: { Accept: "application/json" } }
-          );
-          if (nRes.ok) {
-            const nData = await nRes.json();
-            remotos = (nData || []).map(function (lugar) {
-              const info = construirDireccionDesdeNominatim(lugar);
-              const partes = (lugar.display_name || "").split(",");
-              return {
-                lat: parseFloat(lugar.lat),
-                lng: parseFloat(lugar.lon),
-                titulo: partes[0] ? partes[0].trim() : info.texto,
-                subtitulo: partes.slice(1, 4).join(",").trim(),
-                direccion: info.texto || (partes[0] || "").trim(),
-                ciudad: info.ciudad,
-              };
+        try {
+          const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(queryBias)}&lat=${biasLat}&lon=${biasLng}&limit=5&lang=default`;
+          const pData = await fetchJsonConTimeout(photonUrl, { signal }, 3200);
+          if (pData && Array.isArray(pData.features)) {
+            const feats = pData.features.filter(function (f) {
+              const cc = (f.properties && f.properties.countrycode) || "";
+              return !cc || cc.toUpperCase() === "CO";
             });
+            remotos = feats.map(formatearSugerenciaPhoton);
           }
-        }
-      } catch (err) {
-        if (err && err.name === "AbortError") return;
-      } finally {
-        if (autoSelectFirst && btnBuscar) {
-          btnBuscar.disabled = false;
-          btnBuscar.innerHTML = '<i class="bi bi-search me-1"></i> Buscar';
+
+          if (remotos.length === 0) {
+            const nomQ =
+              ciudadSel && !normalizarClave(q).includes(normalizarClave(ciudadSel))
+                ? `${q}, ${ciudadSel}, Boyacá, Colombia`
+                : `${q}, Colombia`;
+            const nData = await fetchJsonConTimeout(
+              `https://nominatim.openstreetmap.org/search?format=json&limit=4&countrycodes=co&addressdetails=1&accept-language=es&q=${encodeURIComponent(nomQ)}`,
+              { signal, headers: { Accept: "application/json" } },
+              4200
+            );
+            if (Array.isArray(nData)) {
+              remotos = nData.map(function (lugar) {
+                const info = construirDireccionDesdeNominatim(lugar);
+                const partes = (lugar.display_name || "").split(",");
+                return {
+                  lat: parseFloat(lugar.lat),
+                  lng: parseFloat(lugar.lon),
+                  titulo: partes[0] ? partes[0].trim() : info.texto,
+                  subtitulo: partes.slice(1, 4).join(",").trim(),
+                  direccion: info.texto || (partes[0] || "").trim(),
+                  ciudad: info.ciudad,
+                };
+              });
+            }
+          }
+          if (remotos.length > 0) {
+            searchCache.set(cacheKey, remotos);
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        } finally {
+          if (autoSelectFirst && btnBuscar) {
+            btnBuscar.disabled = false;
+            btnBuscar.innerHTML = '<i class="bi bi-search me-1"></i> Buscar';
+          }
         }
       }
 
@@ -696,7 +890,7 @@
           mapa.setView([top.lat, top.lng], 16);
           marcador.setLatLng([top.lat, top.lng]);
         }
-        await obtenerDireccionDesdeCoordenadas(top.lat, top.lng, top.direccion);
+        await obtenerDireccionDesdeCoordenadas(top.lat, top.lng, top.direccion, top.ciudad);
       } else {
         renderizarSugerencias(combinados.slice(0, 7));
       }
@@ -716,7 +910,7 @@
       lngActual = cLng;
 
       if (!mapa) {
-        mapa = window.L.map("mapa-selector").setView([cLat, cLng], 15);
+        mapa = window.L.map("mapa-selector", { preferCanvas: true }).setView([cLat, cLng], 15);
         crearCapaConCacheOffline().addTo(mapa);
 
         marcador = window.L.marker([cLat, cLng], { draggable: true }).addTo(mapa);

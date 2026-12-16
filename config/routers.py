@@ -68,6 +68,26 @@ class EnrutadorInventario:
             pass
         return True
 
+    @staticmethod
+    def _en_transaccion_local() -> bool:
+        try:
+            from django.db import connections
+
+            return "local" in connections and connections["local"].in_atomic_block
+        except Exception:
+            return False
+
+    def _resolver_alias_local(self, alias: str, hints: dict) -> str:
+        """Evita abrir una segunda conexión SQLite ('default' vs 'local') sobre el mismo archivo."""
+        if alias != "default":
+            return alias
+        instance = hints.get("instance")
+        if instance is not None and getattr(getattr(instance, "_state", None), "db", None) == "local":
+            return "local"
+        if self._en_transaccion_local():
+            return "local"
+        return alias
+
     def db_for_read(self, model, **hints):
         if model._meta.label in _MODELOS_COMPARTIDOS:
             bd = self._elegir_bd()
@@ -75,17 +95,24 @@ class EnrutadorInventario:
                 return "local"
             return bd
         if model._meta.app_label in _APPS_LOCALES:
-            return "default"
+            return self._resolver_alias_local("default", hints)
         bd = self._elegir_bd()
         if bd == "remota" and self._puede_leer_desde_espejo_local(model):
             return "local"
         return bd
 
     def db_for_write(self, model, **hints):
+        instance = hints.get("instance")
+        if (
+            instance is not None
+            and getattr(getattr(instance, "_state", None), "db", None) == "local"
+            and self._en_transaccion_local()
+        ):
+            return "local"
         if model._meta.label in _MODELOS_COMPARTIDOS:
             return self._elegir_bd()
         if model._meta.app_label in _APPS_LOCALES:
-            return "default"
+            return self._resolver_alias_local("default", hints)
         return self._elegir_bd()
 
     def allow_relation(self, obj1, obj2, **hints):

@@ -139,14 +139,31 @@ window.AppPageLifecycle.onPageLoad(function () {
         if (count) count.textContent = `${page.recordsDisplay} registros`;
     });
 
-    function applyFilters() {
-        if (!form.reportValidity()) return;
+    let filterTimer = null;
+    let isResetting = false;
+
+    function cancelPendingFilter() {
+        if (filterTimer) {
+            clearTimeout(filterTimer);
+            filterTimer = null;
+        }
+    }
+
+    function applyFilters(showValidation = true) {
+        cancelPendingFilter();
+        if (showValidation) {
+            if (!form.reportValidity()) return;
+        } else if (!form.checkValidity()) {
+            return;
+        }
         const nuevosFiltros = valores();
         const maximo = Number(nuevosFiltros.precio_max);
         const limite = maximo > 0 && maximo % 1000 === 0 ? maximo + 999.99 : maximo;
         if (nuevosFiltros.precio_min && nuevosFiltros.precio_max &&
             Number(nuevosFiltros.precio_min) > limite) {
-            AppHTTP.showError('El precio máximo debe ser igual o mayor que el mínimo.');
+            if (showValidation) {
+                AppHTTP.showError('El precio máximo debe ser igual o mayor que el mínimo.');
+            }
             return;
         }
         filtros = nuevosFiltros;
@@ -154,14 +171,56 @@ window.AppPageLifecycle.onPageLoad(function () {
         table.ajax.reload();
     }
 
+    function scheduleAutoFilter(immediate = false) {
+        if (isResetting) return;
+        cancelPendingFilter();
+        if (immediate) {
+            applyFilters(false);
+            return;
+        }
+        filterTimer = setTimeout(function () {
+            filterTimer = null;
+            applyFilters(false);
+        }, 320);
+    }
+
+    campos.forEach(campo => {
+        if (campo.tagName === 'SELECT' || campo.type === 'date' || campo.type === 'month') {
+            campo.addEventListener('change', function () {
+                scheduleAutoFilter(true);
+            });
+        } else {
+            campo.addEventListener('input', function () {
+                scheduleAutoFilter(false);
+            });
+            campo.addEventListener('search', function () {
+                scheduleAutoFilter(true);
+            });
+        }
+    });
+
+    form.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter') return;
+        if (event.target.closest('.app-select-panel')) return;
+        if (event.target.matches('input, select')) {
+            event.preventDefault();
+            applyFilters(true);
+        }
+    });
+
     form.addEventListener('submit', function (event) {
         event.preventDefault();
-        applyFilters();
+        applyFilters(true);
     });
 
     clearBtn?.addEventListener('click', function (event) {
         event.preventDefault();
-        campos.forEach(campo => { campo.value = ''; });
-        applyFilters();
+        isResetting = true;
+        campos.forEach(campo => {
+            campo.value = '';
+            campo.dispatchEvent(new Event('change'));
+        });
+        isResetting = false;
+        applyFilters(false);
     });
 });
