@@ -307,16 +307,17 @@ def parse_fecha_entrega(value):
     return None
 
 
-def _es_fecha_pasada(fecha_str):
-    """
-    Verifica si el valor de fecha proporcionado corresponde a una fecha
-    anterior a la fecha actual (hoy). Regresa True si es pasado.
-    """
-    fecha = parse_fecha_entrega(fecha_str)
+def _validar_fecha_entrega(valor):
+    if not valor:
+        return None, None
+    fecha = parse_fecha_entrega(valor)
     if fecha is None:
-        return False
-    today = timezone.localtime(timezone.now()).date()
-    return fecha.date() < today
+        return None, "Formato de fecha inválido. Usa DD/MM/YYYY HH:MM."
+    if timezone.is_naive(fecha):
+        fecha = timezone.make_aware(fecha, timezone.get_default_timezone())
+    if fecha <= timezone.now():
+        return None, "Selecciona una fecha y hora de entrega posteriores a la hora actual."
+    return fecha, None
 
 
 def _normalizar_items_pedido(materiales_ids, cantidades):
@@ -568,19 +569,10 @@ def crear_pedido(request):
         direccion_detalle = request.POST.get("direccion_detalle", "").strip()
         direccion = construir_direccion_destino(ciudad, direccion_detalle)
         fecha_entrega_raw = request.POST.get("fecha_entrega") or request.POST.get("fecha_entrega_picker")
-        fecha_entrega = parse_fecha_entrega(fecha_entrega_raw)
+        fecha_entrega, error_fecha = _validar_fecha_entrega(fecha_entrega_raw)
 
-        if fecha_entrega_raw and not fecha_entrega:
-            if _es_fecha_pasada(fecha_entrega_raw):
-                messages.error(
-                    request,
-                    "Solo se aceptan fechas a partir de hoy en adelante.",
-                )
-            else:
-                messages.error(
-                    request,
-                    "Formato de fecha inválido. Usa DD/MM/YYYY HH:MM, DD-MM-YYYY HH:MM o 2026-12-31 15:30.",
-                )
+        if error_fecha:
+            messages.error(request, error_fecha)
             return render(
                 request,
                 "clientes/form.html",
@@ -824,19 +816,10 @@ def editar_pedido(request, id):
         direccion_detalle = request.POST.get("direccion_detalle", "").strip()
         direccion = construir_direccion_destino(ciudad, direccion_detalle)
         fecha_entrega_raw = request.POST.get("fecha_entrega") or request.POST.get("fecha_entrega_picker")
-        fecha_entrega = parse_fecha_entrega(fecha_entrega_raw)
+        fecha_entrega, error_fecha = _validar_fecha_entrega(fecha_entrega_raw)
 
-        if fecha_entrega_raw and not fecha_entrega:
-            if _es_fecha_pasada(fecha_entrega_raw):
-                messages.error(
-                    request,
-                    "Solo se aceptan fechas a partir de hoy en adelante.",
-                )
-            else:
-                messages.error(
-                    request,
-                    "Formato de fecha inválido. Usa DD/MM/YYYY HH:MM, DD-MM-YYYY HH:MM o 2026-12-31 15:30.",
-                )
+        if error_fecha:
+            messages.error(request, error_fecha)
             return render(
                 request,
                 "clientes/form.html",

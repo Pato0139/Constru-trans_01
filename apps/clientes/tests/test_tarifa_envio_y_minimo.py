@@ -1,4 +1,6 @@
+from datetime import datetime
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -81,6 +83,34 @@ class TarifaEnvioYMinimoPedidoTests(TestCase):
         self.assertEqual(pedido.tarifa_envio, Decimal("0.00"))
         self.assertEqual(pedido.total, Decimal("52000.00"))
         self.assertEqual(pedido.precio, Decimal("52000.00"))
+
+    def test_horario_del_mismo_dia_debe_ser_futuro_al_crear_y_editar(self):
+        self.client.force_login(self.cliente_user)
+        url = reverse("clientes:crear_pedido")
+        datos = {
+            "material_id[]": [str(self.material_26k.pk)],
+            "cantidad[]": ["2"],
+            "ciudad": "Duitama",
+            "direccion_detalle": "Calle 10 # 15-20",
+        }
+        ahora = datetime.fromisoformat("2026-12-16T08:00:00-05:00")
+        with patch("apps.clientes.views.timezone.now", return_value=ahora):
+            for horario in ("16/12/2026 07:00", "16/12/2026 08:00"):
+                respuesta = self.client.post(url, {**datos, "fecha_entrega": horario})
+                self.assertContains(respuesta, "posteriores a la hora actual")
+                self.assertFalse(Pedido.objects.filter(usuario=self.cliente_user).exists())
+
+            respuesta = self.client.post(url, {**datos, "fecha_entrega": "16/12/2026 09:00"})
+            self.assertEqual(respuesta.status_code, 302)
+            pedido = Pedido.objects.get(usuario=self.cliente_user)
+            programada = datetime.fromisoformat("2026-12-16T09:00:00-05:00")
+            self.assertEqual(pedido.fecha_entrega_programada, programada)
+
+            editar = reverse("clientes:editar_pedido", args=[pedido.pk])
+            respuesta = self.client.post(editar, {**datos, "fecha_entrega": "16/12/2026 07:30"})
+            self.assertContains(respuesta, "posteriores a la hora actual")
+            pedido.refresh_from_db()
+            self.assertEqual(pedido.fecha_entrega_programada, programada)
 
     def test_envio_otro_destino_suma_tarifa_15000_y_pago_la_incluye(self):
         self.client.force_login(self.cliente_user)

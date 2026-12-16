@@ -50,9 +50,16 @@ window.AppAjaxNavigation = (() => {
     const PREFETCH_MAX_ITEMS = 10;
     const prefetchCache = new Map();
     let prefetchTimer = null;
+    let prefetchRequest = null;
 
     function clearPrefetchCache() {
         prefetchCache.clear();
+    }
+
+    function cancelPrefetch() {
+        clearTimeout(prefetchTimer);
+        prefetchRequest?.abort();
+        prefetchRequest = null;
     }
 
     function getPrefetched(href) {
@@ -71,26 +78,32 @@ window.AppAjaxNavigation = (() => {
         const destination = new URL(link.href, window.location.href);
         if (!canNavigateTo(destination)) return;
         if (destination.href === window.location.href) return;
-        if (getPrefetched(destination.href)) return;
+        if (activeRequest || getPrefetched(destination.href)) return;
 
-        clearTimeout(prefetchTimer);
+        cancelPrefetch();
         prefetchTimer = setTimeout(() => {
-            if (getPrefetched(destination.href)) return;
+            if (activeRequest || getPrefetched(destination.href)) return;
+            const controller = new AbortController();
+            prefetchRequest = controller;
             fetch(destination.href, {
                 method: 'GET',
                 headers: { 'X-App-Navigation': 'true', 'X-App-Prefetch': 'true' },
                 credentials: 'same-origin',
+                signal: controller.signal,
             }).then(async (res) => {
                 if (!res.ok) return;
                 const ct = res.headers.get('content-type') || '';
                 if (!ct.includes('text/html') || res.headers.get('content-disposition')?.includes('attachment')) return;
                 const html = await res.text();
+                if (controller.signal.aborted) return;
                 if (prefetchCache.size >= PREFETCH_MAX_ITEMS) {
                     const oldestKey = prefetchCache.keys().next().value;
                     if (oldestKey) prefetchCache.delete(oldestKey);
                 }
                 prefetchCache.set(destination.href, { html, finalUrl: res.url || destination.href, ts: Date.now() });
-            }).catch(() => {});
+            }).catch(() => {}).finally(() => {
+                if (prefetchRequest === controller) prefetchRequest = null;
+            });
         }, 90);
     }
 
@@ -456,10 +469,7 @@ window.AppAjaxNavigation = (() => {
                 element.dataset.resumeTableLength = saved.length;
             });
         }
-        if (lockHistory) {
-            lockedUrl = destination.href;
-            window.history.replaceState({ appHistoryLock: true }, '', destination);
-        } else if (replaceHistory) {
+        if (replaceHistory || destination.href === window.location.href) {
             window.history.replaceState({}, '', destination);
         } else {
             window.history.pushState({}, '', destination);
@@ -491,6 +501,7 @@ window.AppAjaxNavigation = (() => {
         }
 
         ensureLoadedScripts();
+        cancelPrefetch();
         if (activeRequest) activeRequest.abort();
         activeRequest = new AbortController();
         const requestController = activeRequest;
@@ -617,32 +628,8 @@ window.AppAjaxNavigation = (() => {
         navigate(destination.href, { method, body: formData });
     });
 
-    const lockHistory = Boolean(document.body?.dataset?.ajaxShell)
-        && document.body.dataset.ajaxShell !== 'landing';
-    let lockedUrl = window.location.href;
-    if (lockHistory && window.history && typeof window.history.pushState === 'function') {
-        window.history.replaceState({ appHistoryLock: true }, '', lockedUrl);
-        window.history.pushState({ appHistoryLock: true }, '', lockedUrl);
-    }
-
     window.addEventListener('popstate', () => {
-        if (lockHistory) {
-            window.history.pushState({ appHistoryLock: true }, '', lockedUrl);
-            return;
-        }
-        navigate(window.location.href, { replaceHistory: true });
-    });
-
-    window.addEventListener('pageshow', (event) => {
-        if (!lockHistory) return;
-        const navEntries = window.performance && typeof window.performance.getEntriesByType === 'function'
-            ? window.performance.getEntriesByType('navigation')
-            : [];
-        const isBackForward = event.persisted
-            || (navEntries.length > 0 && navEntries[0].type === 'back_forward');
-        if (isBackForward) {
-            window.location.replace('/usuarios/panel/');
-        }
+        navigate(window.location.href, { replaceHistory: true, bypassPrefetch: true });
     });
 
     return { navigate };

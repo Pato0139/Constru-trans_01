@@ -217,6 +217,15 @@ class VehiculoUnicoPorConductorTests(TestCase):
         conductores, vehiculos = _obtener_recursos_transporte_para_pedido(segundo)
         self.assertIn(self.zapata_user, conductores)
         self.assertIn(self.vehiculo_a, vehiculos)
+        self.client.force_login(self.admin)
+        url = reverse("pedidos:crear_entrega", args=[segundo.pk])
+        formulario = self.client.get(url)
+        self.assertContains(formulario, f'data-vehiculo-activo="{self.vehiculo_a.pk}"')
+        self.assertContains(formulario, f'data-conductor="{self.zapata_user.pk}"')
+
+        intento = self.client.post(url, {"conductor": self.zapata_user.pk, "vehiculo": self.vehiculo_b.pk})
+        self.assertContains(intento, f'data-vehiculo-activo="{self.vehiculo_a.pk}"', status_code=400)
+        self.assertEqual(intento.context["conductor_seleccionado"], str(self.zapata_user.pk))
         asignar_conductor_y_vehiculo(segundo, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
         with self.assertRaises(ValueError):
             self.zapata_perfil.asignar_vehiculo(self.vehiculo_b)

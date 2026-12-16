@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError, router, transaction
 from django.db.models import F, OuterRef, Prefetch, Q, Subquery
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -450,20 +450,21 @@ def _obtener_recursos_transporte_para_pedido(orden):
     y excluye recursos ocupados en otros envíos activos.
     """
 
-    for u in Usuario.objects.filter(
+    alias = orden._state.db or "default"
+    for u in Usuario.objects.using(alias).filter(
         rol="conductor",
         estado="activo",
         is_active=True,
         perfil_conductor__isnull=True,
     ):
         try:
-            Conductor.ensure_for_user(u)
+            Conductor.ensure_for_user(u, using=alias)
         except Exception:
             pass
 
     # Los conductores en ruta pueden recibir pedidos pendientes con su mismo vehículo.
     conductores = list(
-        Usuario.objects.filter(
+        Usuario.objects.using(alias).filter(
             rol="conductor",
             estado="activo",
             is_active=True,
@@ -473,7 +474,7 @@ def _obtener_recursos_transporte_para_pedido(orden):
         .prefetch_related(
             Prefetch(
                 "perfil_conductor__asignaciones_vehiculo",
-                queryset=ConductorVehiculo.objects.filter(fecha_fin__isnull=True).select_related("vehiculo").order_by("fecha_asignacion", "pk"),
+                queryset=ConductorVehiculo.objects.using(alias).filter(fecha_fin__isnull=True).select_related("vehiculo").order_by("fecha_asignacion", "pk"),
                 to_attr="asignaciones_activas",
             )
         )
@@ -482,7 +483,7 @@ def _obtener_recursos_transporte_para_pedido(orden):
 
     # Mapa: conductor_usuario_id -> primer vehículo activo en entregas sin finalizar
     entregas_activas = priorizar_vehiculo_habitual(
-        Entrega.objects.filter(
+        Entrega.objects.using(alias).filter(
             estado__in=["pendiente", "en_ruta"],
             vehiculo__isnull=False,
         )
@@ -502,8 +503,8 @@ def _obtener_recursos_transporte_para_pedido(orden):
         if cond_uid and cond_uid not in vehiculo_activo_por_conductor_uid:
             vehiculo_activo_por_conductor_uid[cond_uid] = ent.vehiculo
 
-    reservas = dict(ConductorVehiculo.objects.filter(fecha_fin__isnull=True).values_list(
-        "vehiculo_id", "conductor_id"
+    reservas = dict(ConductorVehiculo.objects.using(alias).filter(fecha_fin__isnull=True).values_list(
+        "vehiculo_id", "conductor__usuario_id"
     ))
     for vehiculo_id, conductor_id in reservas.items():
         conductor_uid_por_vehiculo_id.setdefault(vehiculo_id, conductor_id)
@@ -523,14 +524,14 @@ def _obtener_recursos_transporte_para_pedido(orden):
             vehiculos_propios_conductores_ids.add(veh_activo.id_vehiculo)
 
     vehiculo_orden_actual_id = (
-        Entrega.objects.filter(pedido=orden, estado__in=["pendiente", "en_ruta"])
+        Entrega.objects.using(alias).filter(pedido=orden, estado__in=["pendiente", "en_ruta"])
         .values_list("vehiculo_id", flat=True)
         .first()
     )
     vehiculos_ocupados_ids.discard(vehiculo_orden_actual_id)
 
     vehiculos_libres_ids = set(
-        Vehiculo.objects.filter(
+        Vehiculo.objects.using(alias).filter(
             Q(estado="disponible", capacidad_carga__gte=5)
             | Q(entregas__pedido=orden, entregas__estado__in=["pendiente", "en_ruta"])
         )
@@ -540,7 +541,7 @@ def _obtener_recursos_transporte_para_pedido(orden):
     )
 
     vehiculos = list(
-        Vehiculo.objects.filter(
+        Vehiculo.objects.using(alias).filter(
             pk__in=(vehiculos_libres_ids | vehiculos_propios_conductores_ids)
         )
         .distinct()
@@ -548,6 +549,7 @@ def _obtener_recursos_transporte_para_pedido(orden):
     )
     for v in vehiculos:
         v.conductor_activo_id = conductor_uid_por_vehiculo_id.get(v.id_vehiculo)
+        v.libre_para_asignar = v.pk in vehiculos_libres_ids
 
     return conductores, vehiculos
 
@@ -1009,13 +1011,15 @@ def ver_pedido_admin(request, id):
 
 @admin_required
 def crear_entrega(request, orden_id):
+    alias = router.db_for_write(Pedido) or "default"
     orden = get_object_or_404(
-        Pedido.objects.select_related("usuario", "cliente__usuario").prefetch_related("detalles__material"),
+        Pedido.objects.using(alias).select_related("usuario", "cliente__usuario", "pago", "conductor"),
         codigo_pedido=orden_id,
     )
 
-    entrega_existente = orden.entregas.filter(conductor__isnull=False, vehiculo__isnull=False).first()
-    if entrega_existente or orden.estado in (Pedido.VEHICULO_ASIGNADO, Pedido.EN_RUTA, Pedido.ENTREGADO, Pedido.CANCELADO):
+    entrega_existente = orden.entregas.using(alias).first()
+    transporte_asignado = entrega_existente and entrega_existente.conductor_id and entrega_existente.vehiculo_id
+    if transporte_asignado or orden.estado in (Pedido.VEHICULO_ASIGNADO, Pedido.EN_RUTA, Pedido.ENTREGADO, Pedido.CANCELADO):
         messages.warning(
             request,
             "Este pedido ya cuenta con conductor y vehículo asignados; la asignación no se puede modificar.",
@@ -1029,30 +1033,13 @@ def crear_entrega(request, orden_id):
         )
         return redirect("pedidos:ver_pedido_admin", id=orden.codigo_pedido)
 
-    conductores, vehiculos = _obtener_recursos_transporte_para_pedido(orden)
-
-    total_peso_estimado = sum((d.cantidad for d in orden.detalles.all()), 0)
-
+    conductor_id = vehiculo_id = ""
     if request.method == "POST":
         conductor_id = request.POST.get("conductor")
         vehiculo_id = request.POST.get("vehiculo")
 
-        if not conductor_id:
-            messages.error(request, "Por favor selecciona un conductor activo.")
-            return render(
-                request,
-                "pedidos/asignar_entrega.html",
-                {
-                    "orden": orden,
-                    "conductores": conductores,
-                    "vehiculos": vehiculos,
-                    "total_peso": total_peso_estimado,
-                },
-                status=400,
-            )
-
-        if not vehiculo_id:
-            usuario_cond_tmp = Usuario.objects.filter(pk=conductor_id, rol="conductor").first()
+        if not vehiculo_id and conductor_id and conductor_id.isdecimal():
+            usuario_cond_tmp = Usuario.objects.using(alias).filter(pk=conductor_id, rol="conductor").first()
             perfil_tmp = getattr(usuario_cond_tmp, "perfil_conductor", None) if usuario_cond_tmp else None
             veh_actual = perfil_tmp.vehiculo_actual if perfil_tmp else None
             if veh_actual:
@@ -1067,42 +1054,34 @@ def crear_entrega(request, orden_id):
             )
         except ValidationError as exc:
             _mensajes_error(request, exc)
-            return render(
+        else:
+            usuario_conductor = entrega.conductor.usuario
+            vehiculo_bloqueado = entrega.vehiculo
+            registrar_actividad(
                 request,
-                "pedidos/asignar_entrega.html",
-                {
-                    "orden": orden,
-                    "conductores": conductores,
-                    "vehiculos": vehiculos,
-                    "total_peso": total_peso_estimado,
-                },
-                status=400,
+                "editar",
+                "entrega",
+                entrega.id_entrega,
+                f"Envío de pedido #{orden.codigo_pedido} asignado a {usuario_conductor.nombre_mostrar} con vehículo {vehiculo_bloqueado.placa}",
             )
 
-        usuario_conductor = entrega.conductor.usuario
-        vehiculo_bloqueado = entrega.vehiculo
-        registrar_actividad(
-            request,
-            "editar",
-            "entrega",
-            entrega.id_entrega,
-            f"Envío de pedido #{orden.codigo_pedido} asignado a {usuario_conductor.nombre_mostrar} con vehículo {vehiculo_bloqueado.placa}",
-        )
+            messages.success(
+                request,
+                f"Envío del pedido #{orden.codigo_pedido} asignado correctamente a {usuario_conductor.nombre_mostrar} "
+                f"con vehículo {vehiculo_bloqueado.placa}. Queda en estado «Vehículo Asignado» listo para preparación e inicio de ruta.",
+            )
+            return redirect("pedidos:lista_entregas_admin")
 
-        messages.success(
-            request,
-            f"Envío del pedido #{orden.codigo_pedido} asignado correctamente a {usuario_conductor.nombre_mostrar} "
-            f"con vehículo {vehiculo_bloqueado.placa}. Queda en estado «Vehículo Asignado» listo para preparación e inicio de ruta.",
-        )
-        return redirect("pedidos:lista_entregas_admin")
-
+    conductores, vehiculos = _obtener_recursos_transporte_para_pedido(orden)
     context = {
         "orden": orden,
         "conductores": conductores,
         "vehiculos": vehiculos,
-        "total_peso": total_peso_estimado,
+        "detalles": orden.detalles.using(alias).select_related("material"),
+        "conductor_seleccionado": conductor_id or str(getattr(orden.conductor, "usuario_id", None) or ""),
+        "vehiculo_seleccionado": vehiculo_id or str(getattr(entrega_existente, "vehiculo_id", None) or ""),
     }
-    return render(request, "pedidos/asignar_entrega.html", context)
+    return render(request, "pedidos/asignar_entrega.html", context, status=400 if request.method == "POST" else 200)
 
 
 

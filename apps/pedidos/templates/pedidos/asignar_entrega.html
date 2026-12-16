@@ -36,7 +36,7 @@
                     <div class="col-12 border-top pt-2" style="border-color: var(--color-border) !important;">
                         <span class="text-muted small d-block mb-1">Materiales a despachar:</span>
                         <div class="d-flex flex-wrap gap-2">
-                            {% for det in orden.detalles.all %}
+                            {% for det in detalles %}
                                 <span class="badge bg-secondary text-white py-2 px-3">
                                     <i class="bi bi-box-seam me-1 text-warning"></i> {{ det.cantidad }} x {{ det.material.nombre }}
                                 </span>
@@ -55,15 +55,16 @@
                 <div class="row g-3">
                     <!-- Selector de Conductor -->
                     <div class="col-md-6">
-                        <label class="form-label small fw-bold text-muted text-uppercase">
+                        <label for="select-conductor" class="form-label small fw-bold text-muted text-uppercase">
                             <i class="bi bi-person-badge me-1 text-accent"></i> Conductor Asignado <span class="text-danger">*</span>
                         </label>
                         <select id="select-conductor" name="conductor" class="form-select py-2" required>
                             <option value="">-- Selecciona un conductor activo --</option>
                             {% for c in conductores %}
                             <option value="{{ c.id }}"
-                                    data-vehiculo-id="{{ c.vehiculo_activo_id|default:c.vehiculo_reservado_id|default:'' }}"
-                                    {% if orden.conductor_id == c.conductor_profile.pk %}selected{% endif %}>
+                                    data-vehiculo-activo="{{ c.vehiculo_activo_id|default:'' }}"
+                                    data-vehiculo-reservado="{{ c.vehiculo_reservado_id|default:'' }}"
+                                    {% if conductor_seleccionado == c.id|stringformat:"s" %}selected{% endif %}>
                                 {{ c.nombres }} {{ c.apellidos }} (Lic. {{ c.conductor_profile.numero_licencia|default:"PEND" }})
                             </option>
                             {% endfor %}
@@ -73,19 +74,21 @@
 
                     <!-- Selector de Vehículo -->
                     <div class="col-md-6">
-                        <label class="form-label small fw-bold text-muted text-uppercase">
+                        <label for="select-vehiculo" class="form-label small fw-bold text-muted text-uppercase">
                             <i class="bi bi-truck me-1 text-accent"></i> Vehículo Asignado <span class="text-danger">*</span>
                         </label>
                         <select id="select-vehiculo" name="vehiculo" class="form-select py-2" required>
                             <option value="">-- Selecciona un vehículo disponible --</option>
                             {% for v in vehiculos %}
                             <option value="{{ v.id_vehiculo }}"
-                                    {% if orden.entregas.first.vehiculo_id == v.id_vehiculo %}selected{% endif %}>
+                                    data-conductor="{{ v.conductor_activo_id|default:'' }}"
+                                    data-libre="{% if v.libre_para_asignar %}1{% endif %}"
+                                    {% if vehiculo_seleccionado == v.pk|stringformat:"s" %}selected{% endif %}>
                                 {{ v.placa }} - {{ v.tipo_vehiculo }} (Cap: {{ v.capacidad_carga }} tons)
                             </option>
                             {% endfor %}
                         </select>
-                        <div class="form-text text-muted small">Flota en estado disponible para iniciar recorrido.</div>
+                        <div id="asignar-vehiculo-ayuda" class="form-text text-muted small" aria-live="polite"></div>
                     </div>
                 </div>
 
@@ -93,8 +96,8 @@
                     <button type="submit" class="btn btn-warning rounded-pill py-3 fw-bold text-dark shadow-sm">
                         <i class="bi bi-check2-circle me-2"></i> Confirmar y Programar Despacho
                     </button>
-                    <a href="{% url 'pedidos:lista_pedidos_admin' %}" class="btn btn-outline-secondary rounded-pill py-2">
-                        <i class="bi bi-arrow-left me-2"></i> Cancelar y Volver
+                    <a href="{% url 'pedidos:ver_pedido_admin' orden.pk %}" class="btn btn-outline-secondary rounded-pill py-2">
+                        <i class="bi bi-arrow-left me-2"></i> Volver al pedido
                     </a>
                 </div>
             </form>
@@ -117,25 +120,37 @@
 </div>
 
 <script>
-document.addEventListener("DOMContentLoaded", function() {
+window.AppPageLifecycle.onPageLoad(function() {
     const selectConductor = document.getElementById("select-conductor");
     const selectVehiculo = document.getElementById("select-vehiculo");
 
-    if (selectConductor && selectVehiculo) {
-        selectConductor.addEventListener("change", function() {
-            const selectedOption = this.options[this.selectedIndex];
-            const vehiculoId = selectedOption.getAttribute("data-vehiculo-id");
-            if (vehiculoId) {
-                for (let i = 0; i < selectVehiculo.options.length; i++) {
-                    if (selectVehiculo.options[i].value === vehiculoId) {
-                        selectVehiculo.selectedIndex = i;
-                        break;
-                    }
-                }
-            }
+    if (!selectConductor || !selectVehiculo) return;
+
+    const ayuda = document.getElementById("asignar-vehiculo-ayuda");
+    function actualizarVehiculos() {
+        const conductor = selectConductor.selectedOptions[0];
+        const activo = conductor?.dataset.vehiculoActivo;
+        const reservado = conductor?.dataset.vehiculoReservado;
+        const opciones = Array.from(selectVehiculo.options).filter(opcion => opcion.value);
+        opciones.forEach(opcion => {
+            opcion.hidden = activo
+                ? opcion.value !== activo
+                : !(opcion.dataset.libre || (conductor?.value && opcion.dataset.conductor === conductor.value));
+            opcion.disabled = opcion.hidden;
         });
+        const elegible = id => opciones.some(opcion => opcion.value === id && !opcion.hidden);
+        if (activo || !elegible(selectVehiculo.value)) {
+            const preferido = activo || reservado;
+            selectVehiculo.value = elegible(preferido) ? preferido : "";
+        }
+        ayuda.textContent = activo
+            ? "Este conductor tiene entregas pendientes y utiliza su vehículo asignado."
+            : "Puedes elegir un vehículo libre o usar el que ya tiene reservado.";
+        selectVehiculo.dispatchEvent(new Event("change", { bubbles: true }));
     }
-});
+    selectConductor.addEventListener("change", actualizarVehiculos);
+    actualizarVehiculos();
+}, { once: true });
 </script>
 
 <style>

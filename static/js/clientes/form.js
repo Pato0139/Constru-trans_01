@@ -519,6 +519,15 @@ function parseToIso(value) {
     return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
+function horarioMinimoEntrega() {
+    const formatter = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'America/Bogota',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    });
+    return formatter.format(new Date(Date.now() + 60_000)).replace(' ', 'T');
+}
+
 function enlazarHorarioEntrega() {
     const dialog = document.getElementById('entrega-dialog');
     const field = document.getElementById('fecha_entrega_text');
@@ -526,10 +535,16 @@ function enlazarHorarioEntrega() {
     dialog.dataset.bound = '1';
     const date = dialog.querySelector('#entrega-dia');
     const time = dialog.querySelector('#entrega-hora');
+    function actualizarLimites() {
+        const [hoy, hora] = horarioMinimoEntrega().split('T');
+        date.min = hoy;
+        time.min = date.value === hoy ? hora : '';
+    }
     function open() {
         const iso = parseToIso(field.value.trim()) || '';
         date.value = iso.slice(0, 10);
         time.value = iso.slice(11, 16);
+        actualizarLimites();
         dialog.showModal();
     }
     function apply(value) {
@@ -547,12 +562,16 @@ function enlazarHorarioEntrega() {
         }
     });
     document.getElementById('btn-fecha-entrega')?.addEventListener('click', open);
+    date.addEventListener('input', actualizarLimites);
+    time.addEventListener('focus', actualizarLimites);
     dialog.addEventListener('click', event => {
         if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
         if (event.target.closest('[data-clear]')) apply('');
     });
     dialog.querySelector('form').addEventListener('submit', event => {
         event.preventDefault();
+        actualizarLimites();
+        if (!event.currentTarget.reportValidity()) return;
         apply(formatFechaParaInput(date.value + 'T' + time.value));
     });
 }
@@ -607,6 +626,14 @@ window.AppPageLifecycle.onPageLoad(() => {
     selectCiudad?.addEventListener('change', actualizarTotalDisplay);
 
     formPedido.addEventListener('submit', (event) => {
+        const fecha = document.getElementById('fecha_entrega_text');
+        const horario = parseToIso(fecha?.value.trim());
+        if (horario && horario < horarioMinimoEntrega()) {
+            event.preventDefault();
+            mostrarAvisoPedido('Selecciona una fecha y hora de entrega posteriores a la hora actual.');
+            fecha.focus();
+            return;
+        }
         const filas = document.querySelectorAll('#lista-detalles tr.material-item');
         if (!filas.length) {
             event.preventDefault();

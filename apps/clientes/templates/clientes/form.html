@@ -220,6 +220,7 @@
                     <label>Hora
                         <input class="form-control mt-1" type="time" id="entrega-hora" required>
                     </label>
+                    <p class="form-text mb-0">Elige una hora futura. Horario de Colombia.</p>
                     <div class="d-flex flex-wrap gap-2 justify-content-end">
                         <button type="button" class="btn me-auto" data-clear>Borrar</button>
                         <button type="button" class="btn" data-close>Cancelar</button>
@@ -308,6 +309,6 @@
 
 {% block extra_js %}
 <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
-<script src="{% static 'js/clientes/form.js' %}?v=2.1"></script>
+<script src="{% static 'js/clientes/form.js' %}?v=2.2"></script>
 <script src="{% static 'js/clientes/map-picker.js' %}?v=1.7"></script>
 {% endblock %}
