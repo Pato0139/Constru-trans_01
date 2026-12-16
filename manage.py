@@ -13,7 +13,11 @@ def main():
         os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.dev"
     else:
         os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
-    if len(sys.argv) > 1 and sys.argv[1] == "runserver":
+    if (
+        len(sys.argv) > 1
+        and sys.argv[1] == "runserver"
+        and (os.environ.get("RUN_MAIN") != "true" or "--noreload" in sys.argv)
+    ):
         import django
 
         django.setup()

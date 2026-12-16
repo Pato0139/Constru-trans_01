@@ -1685,6 +1685,7 @@
                 .then(response => {
                     if ([401, 403].includes(response.status) || response.redirected) {
                         clearInterval(pollInterval);
+                        pollInterval = null;
                         return null;
                     }
                     if (response.status === 404) {

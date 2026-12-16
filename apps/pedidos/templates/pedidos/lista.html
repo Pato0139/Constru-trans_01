@@ -46,6 +46,11 @@
                             class="form-control form-control-sm bg-surface text-main filter-input" placeholder="Cliente...">
                     </div>
                     <div class="standard-filter-field">
+                        <input type="date" id="filter-fecha" name="fecha" value="{{ fecha_query }}"
+                            class="form-control form-control-sm bg-surface text-main filter-input"
+                            data-filter-label="Fecha" aria-label="Fecha del pedido">
+                    </div>
+                    <div class="standard-filter-field">
                         <input type="text" id="filter-destino" name="destino" value="{{ destino_query }}"
                             class="form-control form-control-sm bg-surface text-main filter-input" placeholder="Dirección...">
                     </div>
@@ -57,6 +62,12 @@
                             maxlength="100" autocomplete="off">
                     </div>
                     {% endif %}
+                    <div class="standard-filter-field">
+                        <input type="search" id="filter-vehiculo" name="vehiculo" value="{{ vehiculo_query }}"
+                            class="form-control form-control-sm bg-surface text-main filter-input"
+                            data-filter-label="Vehículo" aria-label="Vehículo asignado" placeholder="Placa o modelo..."
+                            maxlength="100" autocomplete="off">
+                    </div>
                     <div class="standard-filter-field" style="flex: 1 1 190px; min-width: 160px;">
                         <select id="filter-estado" name="estado" class="form-select form-select-sm bg-surface text-main filter-select">
                             {% if es_historial %}
@@ -124,6 +135,81 @@
 }
 .text-accent {
     color: var(--color-accent, #ffd600) !important;
+}
+
+/* Alinear cada filtro directamente sobre su columna correspondiente en la tabla */
+@media (min-width: 1200px) {
+    .orders-list-table-container .filter-bar-card.ct-filter-enhanced {
+        padding-inline: 0 !important;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form.ct-filter-form {
+        display: grid !important;
+        grid-template-columns: 10% 16% 11% 16% 12% 11% 12% 12%;
+        column-gap: 0 !important;
+        row-gap: 0.75rem !important;
+        align-items: end !important;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-field {
+        padding-inline: 0.5rem;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-id) {
+        grid-column: 1;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-cliente) {
+        grid-column: 2;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-fecha) {
+        grid-column: 3;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-destino) {
+        grid-column: 4;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-conductor) {
+        grid-column: 5;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-vehiculo) {
+        grid-column: 6;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-estado) {
+        grid-column: 7;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-actions {
+        grid-column: 8;
+        width: 100%;
+        margin: 0 !important;
+        padding-inline: 0.5rem !important;
+        justify-content: center;
+        flex-wrap: nowrap;
+        gap: 0.35rem;
+    }
+
+    .orders-list-table-container #admin-envios-filter-form .ct-filter-actions .ct-filter-button {
+        padding: 0.45rem 0.48rem !important;
+        font-size: 0.78rem !important;
+        gap: 0.25rem;
+        white-space: nowrap !important;
+    }
+
+    .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) > thead > tr > th:nth-child(1) { width: 10% !important; }
+    .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) > thead > tr > th:nth-child(2) { width: 16% !important; }
+    .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) > thead > tr > th:nth-child(3) { width: 11% !important; }
+    .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) > thead > tr > th:nth-child(4) { width: 16% !important; }
+    .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) > thead > tr > th:nth-child(5) { width: 12% !important; }
+    .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) > thead > tr > th:nth-child(6) { width: 11% !important; }
+    .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) > thead > tr > th:nth-child(7) { width: 12% !important; }
+    .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) > thead > tr > th:nth-child(8) { width: 12% !important; }
 }
 </style>
 {% endblock %}

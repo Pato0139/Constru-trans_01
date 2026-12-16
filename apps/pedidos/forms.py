@@ -68,6 +68,7 @@ class FiltroPedidosForm(forms.Form):
 
     cliente = forms.CharField(required=False, max_length=100, strip=True)
     conductor_nombre = forms.CharField(required=False, max_length=100, strip=True)
+    vehiculo = forms.CharField(required=False, max_length=100, strip=True)
     destino = forms.CharField(required=False, max_length=150, strip=True)
     q = forms.CharField(required=False, max_length=100, strip=True)
     fecha = forms.DateField(
