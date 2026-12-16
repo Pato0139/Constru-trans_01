@@ -15,7 +15,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import DatabaseError, IntegrityError, transaction
-from django.db.models import F, Prefetch, Q, Sum, Value
+from django.db.models import Exists, F, OuterRef, Prefetch, Q, Sum, Value
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -1151,6 +1151,10 @@ def detalle_entrega_conductor(request, entrega_id):
     context = {
         "entrega": entrega,
         "pedido": entrega.pedido,
+        "transportes_equipo": entrega.pedido.entregas.exclude(estado="cancelado")
+        .exclude(pk=entrega.pk)
+        .select_related("conductor__usuario", "vehiculo")
+        .order_by("es_complementaria", "pk"),
         "pago": entrega.pedido.pago_actual,
         "detalles": entrega.pedido.detalles.all(),
         "vehiculo": entrega.vehiculo,
@@ -1896,6 +1900,7 @@ def lista_conductores(request):
     categoria = request.GET.get("categoria", "").strip()
     estado = request.GET.get("estado", "").strip()
     vehiculo = request.GET.get("vehiculo", "").strip()
+    envios_activos = request.GET.get("envios", "").strip()
 
     asignaciones_activas = Prefetch(
         "perfil_conductor__asignaciones_vehiculo",
@@ -1904,18 +1909,37 @@ def lista_conductores(request):
         ),
         to_attr="asignaciones_activas",
     )
+    entregas_activas_qs = (
+        Entrega.objects.filter(estado__in=ESTADOS_ENTREGA_ACTIVA)
+        .exclude(pedido__estado__in=(Pedido.ENTREGADO, Pedido.CANCELADO))
+        .select_related("vehiculo")
+    )
     entregas_activas = Prefetch(
         "perfil_conductor__entregas",
-        queryset=Entrega.objects.filter(estado__in=ESTADOS_ENTREGA_ACTIVA),
+        queryset=entregas_activas_qs,
         to_attr="entregas_activas",
+    )
+    entregas_legacy_activas = Prefetch(
+        "entrega_set",
+        queryset=entregas_activas_qs,
+        to_attr="entregas_legacy_activas",
     )
 
     conductores = (
         Usuario.objects.filter(rol="conductor")
         .select_related("perfil_conductor")
-        .prefetch_related(asignaciones_activas, entregas_activas)
+        .prefetch_related(asignaciones_activas, entregas_activas, entregas_legacy_activas)
         .order_by("-id")
     )
+    entregas_coincidentes_qs = (
+        Entrega.objects.filter(estado__in=ESTADOS_ENTREGA_ACTIVA)
+        .exclude(pedido__estado__in=(Pedido.ENTREGADO, Pedido.CANCELADO))
+        .filter(
+            Q(conductor__usuario_id=OuterRef("pk"))
+            | Q(conductor_usuario_id=OuterRef("pk"))
+        )
+    )
+    conductores = conductores.annotate(tiene_envios_activos=Exists(entregas_coincidentes_qs))
 
     if query:
         conductores = conductores.filter(
@@ -1949,16 +1973,36 @@ def lista_conductores(request):
             perfil_conductor__asignaciones_vehiculo__fecha_fin__isnull=True,
             perfil_conductor__asignaciones_vehiculo__vehiculo__placa__icontains=vehiculo,
         )
+    if envios_activos == "activos":
+        conductores = conductores.filter(tiene_envios_activos=True)
+    elif envios_activos == "sin_activos":
+        conductores = conductores.filter(tiene_envios_activos=False)
+    conductores = conductores.distinct()
 
     from config.pagination import es_peticion_ajax, paginar_queryset, render_tabla_ajax
 
     conductores_page = paginar_queryset(request, conductores, per_page=12)
     for c in conductores_page:
-        # Calcular vehículo asignado actual solo para los conductores visibles en esta página
+        # Una entrega activa también prueba que ese vehículo está a cargo del conductor.
+        # Usarla como respaldo evita mostrar «Sin asignar» si falta la reserva histórica.
         asig = getattr(c.conductor_profile, "asignaciones_activas", None) if c.conductor_profile else None
-        c.vehiculos_asignados = [a.vehiculo for a in asig or []]
         # Envíos activos en curso
-        entregas = getattr(c.conductor_profile, "entregas_activas", None) if c.conductor_profile else None
+        entregas_por_id = {
+            envio.pk: envio
+            for envio in (
+                getattr(c.conductor_profile, "entregas_activas", None)
+                if c.conductor_profile
+                else []
+            )
+        }
+        for envio in getattr(c, "entregas_legacy_activas", []):
+            entregas_por_id.setdefault(envio.pk, envio)
+        entregas = list(entregas_por_id.values())
+        vehiculos = {asignacion.vehiculo_id: asignacion.vehiculo for asignacion in asig or []}
+        for entrega in entregas or []:
+            if entrega.vehiculo_id and entrega.vehiculo:
+                vehiculos.setdefault(entrega.vehiculo_id, entrega.vehiculo)
+        c.vehiculos_asignados = list(vehiculos.values())
         c.envios_activos_count = len(entregas) if entregas else 0
 
     if es_peticion_ajax(request):
@@ -1980,6 +2024,7 @@ def lista_conductores(request):
         "categoria": categoria,
         "estado": estado,
         "vehiculo": vehiculo,
+        "envios_activos": envios_activos,
     }
     return render(request, "usuarios/conductores_lista.html", context)
 
@@ -2415,11 +2460,15 @@ def detalle_conductor(request, id):
     entregas = Entrega.objects.filter(conductor=perfil)
     entregas_activas = list(
         entregas.filter(estado__in=ESTADOS_ENTREGA_ACTIVA)
+        .exclude(pedido__estado__in=(Pedido.ENTREGADO, Pedido.CANCELADO))
         .select_related("pedido", "vehiculo")
         .order_by("-fecha_salida")
     )
     novedades = Novedad.objects.filter(entrega__conductor=perfil).order_by("-fecha_generada")
-    vehiculo_actual = perfil.vehiculo_actual
+    vehiculo_actual = perfil.vehiculo_actual or next(
+        (entrega.vehiculo for entrega in entregas_activas if entrega.vehiculo_id),
+        None,
+    )
     historial_vehiculos = perfil.asignaciones_vehiculo.select_related("vehiculo").order_by(
         "-fecha_asignacion"
     )

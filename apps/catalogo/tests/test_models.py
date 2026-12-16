@@ -1,11 +1,43 @@
+from django.core.exceptions import ValidationError
 from django.db.models import F
 from django.test import TestCase
 
-from apps.catalogo.forms import MaterialForm
-from apps.catalogo.models import Marca, MaterialConstruccion, Stock, UnidadMedida
+from apps.catalogo.forms import CatalogoForm, MaterialForm
+from apps.catalogo.models import Catalogo, Marca, MaterialConstruccion, Stock, UnidadMedida
 
 
 class CatalogoModelsTests(TestCase):
+    def test_categoria_exige_separar_las_palabras_de_los_numeros(self):
+        for nombre in ("Nit40g3No", "nitrogen0", "ni5trogeno"):
+            with self.subTest(nombre=nombre):
+                formulario = CatalogoForm({"codigo_catalogo": "ERT-CEM", "nombre_empresa": nombre})
+                self.assertIn("nombre_empresa", formulario.errors)
+
+        formulario = CatalogoForm({"codigo_catalogo": "ACERO-60", "nombre_empresa": "Acero grado 60"})
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+
+    def test_categoria_rechaza_nombres_duplicados_al_crear_y_editar(self):
+        original = Catalogo.objects.create(codigo_catalogo="CAT1", nombre_empresa="Nitrógeno líquido")
+        otra = Catalogo.objects.create(codigo_catalogo="CAT2", nombre_empresa="Cementos")
+        datos = {"codigo_catalogo": "CAT3", "nombre_empresa": "  NITROGENO   LIQUIDO  "}
+
+        self.assertIn("nombre_empresa", CatalogoForm(datos).errors)
+        self.assertIn("nombre_empresa", CatalogoForm(datos, instance=otra).errors)
+
+        formulario = CatalogoForm(datos, instance=original)
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        self.assertEqual(formulario.save().pk, "CAT1")
+        self.assertFalse(Catalogo.objects.filter(pk="CAT3").exists())
+
+    def test_categoria_revalida_el_nombre_al_guardar(self):
+        formulario = CatalogoForm({"codigo_catalogo": "CAT2", "nombre_empresa": "Nitrogeno"})
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        Catalogo.objects.create(codigo_catalogo="CAT1", nombre_empresa="Nitrógeno")
+
+        with self.assertRaises(ValidationError):
+            formulario.save()
+        self.assertFalse(Catalogo.objects.filter(pk="CAT2").exists())
+
     def test_crear_unidad_medida(self):
         unidad = UnidadMedida.objects.create(
             codigo="M3", nombre="Metros cúbicos", abreviatura="m3", activa=True

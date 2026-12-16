@@ -1,6 +1,9 @@
+import unicodedata
+
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, router
 from django.utils import timezone
 
 from apps.usuarios.models import Usuario
@@ -44,6 +47,35 @@ class Catalogo(models.Model):
 
     class Meta:
         db_table = "catalogo"
+
+    def validar_nombre_unico(self, using=None):
+        def clave(nombre):
+            normalizado = unicodedata.normalize("NFD", nombre.casefold())
+            sin_tildes = "".join(
+                c for c in normalizado if not unicodedata.combining(c) or c == "\N{COMBINING TILDE}"
+            )
+            return " ".join(sin_tildes.split())
+
+        if not self.nombre_empresa:
+            return
+        alias = using or router.db_for_write(type(self), instance=self)
+        categorias = type(self).objects.using(alias)
+        if not self._state.adding:
+            categorias = categorias.exclude(pk=self.pk)
+        nombre = clave(self.nombre_empresa)
+        if any(clave(otro) == nombre for otro in categorias.values_list("nombre_empresa", flat=True).iterator()):
+            raise ValidationError({"nombre_empresa": "Ya existe una categoría con este nombre."})
+
+    def clean(self):
+        super().clean()
+        if any(
+            any(c.isalpha() for c in palabra) and any(c.isdigit() for c in palabra)
+            for palabra in (self.nombre_empresa or "").split()
+        ):
+            raise ValidationError({
+                "nombre_empresa": "Separa las palabras y los números con un espacio. Ejemplo: Acero grado 60.",
+            })
+        self.validar_nombre_unico()
 
     def __str__(self):
         return self.nombre_empresa

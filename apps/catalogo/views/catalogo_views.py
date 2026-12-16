@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import Case, CharField, Count, Q, Value, When
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -110,6 +111,9 @@ def crear_tipo_material(request):
         if form.is_valid():
             try:
                 tipo = form.save()
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
                 registrar_actividad(
                     request,
                     "crear",
@@ -119,8 +123,6 @@ def crear_tipo_material(request):
                 )
                 messages.success(request, "Tipo de material creado correctamente.")
                 return redirect("catalogo:tipos_material_lista")
-            except Exception as e:
-                messages.error(request, f"Error al crear tipo de material: {e}")
     else:
         form = CatalogoForm()
     context = {"form": form, "action": "crear"}
@@ -134,16 +136,20 @@ def editar_tipo_material(request, codigo):
     if request.method == "POST":
         form = CatalogoForm(request.POST, instance=tipo)
         if form.is_valid():
-            form.save()
-            registrar_actividad(
-                request,
-                "editar",
-                "catalogo",
-                tipo.pk,
-                f"Tipo de material editado: {tipo.nombre_empresa}",
-            )
-            messages.success(request, "Tipo de material actualizado correctamente.")
-            return redirect("catalogo:tipos_material_lista")
+            try:
+                form.save()
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                registrar_actividad(
+                    request,
+                    "editar",
+                    "catalogo",
+                    tipo.pk,
+                    f"Tipo de material editado: {tipo.nombre_empresa}",
+                )
+                messages.success(request, "Tipo de material actualizado correctamente.")
+                return redirect("catalogo:tipos_material_lista")
     else:
         form = CatalogoForm(instance=tipo)
     context = {"form": form, "action": "editar", "tipo": tipo}

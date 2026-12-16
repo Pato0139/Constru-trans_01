@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import OuterRef, Subquery
 from django.db.models.functions import Coalesce
 from django.urls import reverse
@@ -20,6 +20,109 @@ from config.db_utils import select_for_update_if_supported
 logger = logging.getLogger(__name__)
 
 ESTADOS_ENTREGA_ACTIVA = ("pendiente", "en_ruta")
+
+
+def recursos_transporte_complementario(alias):
+    activas = Entrega.objects.using(alias).filter(estado__in=ESTADOS_ENTREGA_ACTIVA).exclude(
+        pedido__estado__in=(Pedido.ENTREGADO, Pedido.CANCELADO)
+    )
+    reservas = ConductorVehiculo.objects.using(alias).filter(fecha_fin__isnull=True)
+    pedidos_comprometidos = Pedido.objects.using(alias).filter(
+        estado__in=(Pedido.AUTORIZADO_DESPACHO, Pedido.VEHICULO_ASIGNADO, Pedido.EN_RUTA)
+    )
+    conductores = (
+        Conductor.objects.using(alias).filter(estado="activo", usuario__is_active=True, usuario__estado="activo")
+        .exclude(pk__in=activas.filter(conductor_id__isnull=False).values("conductor_id"))
+        .exclude(usuario_id__in=activas.filter(conductor_usuario_id__isnull=False).values("conductor_usuario_id"))
+        .exclude(pk__in=reservas.values("conductor_id"))
+        .exclude(pk__in=pedidos_comprometidos.filter(conductor_id__isnull=False).values("conductor_id"))
+        .exclude(usuario_id__in=pedidos_comprometidos.filter(
+            conductor_usuario_legacy_id__isnull=False
+        ).values("conductor_usuario_legacy_id"))
+    )
+    vehiculos = (
+        Vehiculo.objects.using(alias).filter(estado="disponible")
+        .exclude(pk__in=activas.filter(vehiculo_id__isnull=False).values("vehiculo_id"))
+        .exclude(pk__in=reservas.values("vehiculo_id"))
+    )
+    return conductores, vehiculos
+
+
+def cambiar_transporte_complementario(
+    pedido, *, quitar=False, conductor_id=None, vehiculo_id=None, entrega_id=None
+):
+    alias = _resolver_db_alias(pedido)
+    with transaction.atomic(using=alias):
+        orden = select_for_update_if_supported(Pedido.objects.using(alias), alias).get(pk=pedido.pk)
+        if orden.estado not in (Pedido.AUTORIZADO_DESPACHO, Pedido.VEHICULO_ASIGNADO) or not orden.puede_despacharse:
+            raise ValidationError("El transporte complementario se puede modificar antes de iniciar la ruta.")
+        envios = orden.entregas.using(alias).filter(estado="pendiente")
+        principal = envios.filter(es_complementaria=False, conductor__isnull=False, vehiculo__isnull=False).first()
+        if principal is None:
+            raise ValidationError("Primero asigna el conductor y vehículo principales.")
+        if quitar:
+            complementarias = envios.filter(es_complementaria=True)
+            if entrega_id:
+                complementarias = complementarias.filter(pk=entrega_id)
+            complementaria = complementarias.order_by("pk").first()
+            if complementaria is None:
+                raise ValidationError("El pedido no tiene transporte complementario pendiente.")
+            ahora = timezone.now()
+            complementaria.transicionar("cancelado")
+            complementaria.motivo_cancelacion = "Transporte complementario retirado antes de iniciar la ruta."
+            complementaria.save(using=alias, update_fields=["estado", "motivo_cancelacion"])
+            _cerrar_asignacion_vehiculo_si_libre(alias, complementaria.vehiculo_id, complementaria.conductor_id, ahora=ahora)
+            crear_notificacion_unica(
+                complementaria.conductor.usuario, f"Transporte retirado - Pedido #CT-{orden.pk}",
+                "Se retiró tu asignación complementaria para este pedido.",
+                link=reverse("usuarios:panel_conductor"), using=alias,
+            )
+            return complementaria
+        conductor = select_for_update_if_supported(Conductor.objects.using(alias), alias).filter(pk=conductor_id).first()
+        vehiculo = select_for_update_if_supported(Vehiculo.objects.using(alias), alias).filter(pk=vehiculo_id).first()
+        conductores_libres, vehiculos_libres = recursos_transporte_complementario(alias)
+        if conductor is None or not conductores_libres.filter(pk=conductor.pk).exists():
+            raise ValidationError("Selecciona un conductor distinto y completamente disponible.")
+        if vehiculo is None or not vehiculos_libres.filter(pk=vehiculo.pk).exists():
+            raise ValidationError("Selecciona un vehículo distinto y completamente disponible.")
+        try:
+            ConductorVehiculo.objects.using(alias).create(conductor=conductor, vehiculo=vehiculo)
+        except IntegrityError as exc:
+            raise ValidationError("El vehículo acaba de recibir otra asignación. Selecciona otro.") from exc
+        complementaria = Entrega.objects.using(alias).create(
+            pedido=orden, conductor=conductor, conductor_usuario=conductor.usuario, vehiculo=vehiculo,
+            es_complementaria=True, fecha_asignacion=timezone.now(), direccion_entrega=principal.direccion_entrega,
+        )
+        crear_notificacion_unica(
+            conductor.usuario,
+            f"Transporte complementario - Pedido #CT-{orden.pk}",
+            f"Recoge el vehículo {vehiculo.tipo_vehiculo} de placa {vehiculo.placa}, coordina la carga "
+            "del pedido con el equipo de conductores y diríjanse juntos al mismo destino.",
+            link=reverse("usuarios:detalle_entrega_conductor", args=[complementaria.pk]), using=alias,
+        )
+        crear_notificacion_unica(
+            principal.conductor.usuario, f"Apoyo de transporte - Pedido #CT-{orden.pk}",
+            f"{conductor.usuario.nombre_mostrar} llevará el vehículo {vehiculo.placa}. Coordinen con todo el equipo la carga y la entrega.",
+            link=reverse("usuarios:detalle_entrega_conductor", args=[principal.pk]), using=alias,
+        )
+        otros_conductores = Usuario.objects.using(alias).filter(
+            pk__in=envios.filter(conductor__isnull=False)
+            .exclude(pk=complementaria.pk)
+            .values_list("conductor__usuario_id", flat=True),
+            rol="conductor",
+            is_active=True,
+        ).exclude(pk=principal.conductor.usuario_id)
+        for usuario_equipo in otros_conductores:
+            crear_notificacion_unica(
+                usuario_equipo,
+                f"Nuevo transporte agregado - Pedido #CT-{orden.pk}",
+                f"{conductor.usuario.nombre_mostrar} se sumó al equipo con el vehículo {vehiculo.placa}. "
+                "Coordinen la carga y el viaje con todos los conductores asignados.",
+                tipo="info",
+                link=reverse("usuarios:panel_conductor"),
+                using=alias,
+            )
+        return complementaria
 
 
 def _entregas_activas_vehiculo(db_alias, vehiculo_id, *, excluir_entrega_id=None, conductor_id=None):
@@ -210,6 +313,20 @@ def notificar_evento_logistico(evento, pedido, actor=None, extra_info="", using=
     except Exception:
         link_pedido = f"/pedidos/detalle/{codigo}/"
 
+    def notificar_conductores_asignados(titulo, mensaje, tipo="info"):
+        ids = Entrega.objects.using(db_alias).filter(
+            pedido_id=pedido.pk,
+            conductor__isnull=False,
+        ).exclude(estado="cancelado").values_list("conductor__usuario_id", flat=True)
+        usuarios = Usuario.objects.using(db_alias).filter(
+            pk__in=ids, rol="conductor", is_active=True
+        ).distinct()
+        for conductor_usr in usuarios:
+            crear_notificacion_unica(
+                conductor_usr, titulo, mensaje, tipo=tipo,
+                link=link_pedido, using=db_alias,
+            )
+
     if evento == "pago_aprobado":
         titulo_cliente = f"Pago aprobado - Pedido #CT-{codigo}"
         msg_cliente = (
@@ -349,6 +466,11 @@ def notificar_evento_logistico(evento, pedido, actor=None, extra_info="", using=
                 link=link_pedido,
                 using=db_alias,
             )
+        notificar_conductores_asignados(
+            f"Pedido en ruta - Pedido #CT-{codigo}",
+            f"El pedido #CT-{codigo} inició la ruta hacia {pedido.direccion_destino}. "
+            "Coordina con el otro conductor asignado para realizar juntos la entrega.",
+        )
 
     elif evento == "entregado":
         nombre_actor = actor.nombre_mostrar if actor and hasattr(actor, "nombre_mostrar") else "El conductor"
@@ -379,6 +501,12 @@ def notificar_evento_logistico(evento, pedido, actor=None, extra_info="", using=
                 link=link_pedido,
                 using=db_alias,
             )
+        notificar_conductores_asignados(
+            f"Pedido entregado - Pedido #CT-{codigo}",
+            f"El pedido #CT-{codigo} fue marcado como entregado en {pedido.direccion_destino}. "
+            "La entrega compartida quedó finalizada para ambos conductores.",
+            tipo="success",
+        )
 
     elif evento == "pago_rechazado":
         pago = pedido.pago_actual
@@ -920,14 +1048,12 @@ def reasignar_recursos_entrega(
     db_alias = using or "default"
     ahora = timezone.now()
     with transaction.atomic(using=db_alias):
-        entrega = (
-            select_for_update_if_supported(Entrega.objects.using(db_alias), db_alias)
-            .select_related("pedido")
-            .get(pk=entrega_id)
-        )
+        envios = Entrega.objects.using(db_alias)
+        pedido_id = envios.values_list("pedido_id", flat=True).get(pk=entrega_id)
         orden = select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias).get(
-            pk=entrega.pedido_id
+            pk=pedido_id
         )
+        entrega = select_for_update_if_supported(envios, db_alias).get(pk=entrega_id)
         if orden.estado in (Pedido.ENTREGADO, Pedido.CANCELADO) or entrega.estado in (
             "entregado", "cancelado"
         ):
@@ -1107,28 +1233,14 @@ def confirmar_preparacion_e_iniciar_ruta(entrega_o_pedido, usuario, using=None):
     db_alias = _resolver_db_alias(entrega_o_pedido, using)
 
     with transaction.atomic(using=db_alias):
-        if isinstance(entrega_o_pedido, Entrega):
-            entrega = (
-                select_for_update_if_supported(Entrega.objects.using(db_alias), db_alias)
-                .select_related("pedido", "conductor__usuario", "vehiculo")
-                .get(pk=entrega_o_pedido.pk)
-            )
-            orden = (
-                select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias)
-                .get(pk=entrega.pedido_id)
-            )
+        es_envio = isinstance(entrega_o_pedido, Entrega)
+        pedido_id = entrega_o_pedido.pedido_id if es_envio else entrega_o_pedido.pk
+        orden = select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias).get(pk=pedido_id)
+        envios = select_for_update_if_supported(Entrega.objects.using(db_alias), db_alias).filter(pedido=orden)
+        if es_envio:
+            entrega = envios.get(pk=entrega_o_pedido.pk)
         else:
-            orden = (
-                select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias)
-                .get(pk=entrega_o_pedido.pk)
-            )
-            entrega = (
-                select_for_update_if_supported(Entrega.objects.using(db_alias), db_alias)
-                .select_related("conductor__usuario", "vehiculo")
-                .filter(pedido=orden)
-                .order_by("id_entrega")
-                .first()
-            )
+            entrega = envios.filter(es_complementaria=False).order_by("pk").first()
 
         _verificar_permiso_operacion_envio(orden, entrega, usuario, db_alias=db_alias)
 
@@ -1175,16 +1287,39 @@ def confirmar_preparacion_e_iniciar_ruta(entrega_o_pedido, usuario, using=None):
                 conductor=conductor, vehiculo_id=entrega.vehiculo_id
             )
 
+        transportes_activos = list(
+            envios.filter(estado__in=ESTADOS_ENTREGA_ACTIVA).order_by("pk")
+        )
+        if any(envio.estado != "pendiente" for envio in transportes_activos):
+            raise ValidationError(
+                "Todos los transportes deben estar pendientes antes de iniciar la ruta del pedido."
+            )
+        if entrega not in transportes_activos:
+            raise ValidationError("El transporte seleccionado ya no está disponible para iniciar ruta.")
+        equipo = [envio for envio in transportes_activos if envio.pk != entrega.pk]
+        transportes_pendientes = transportes_activos
+        if any(not envio.conductor_id or not envio.vehiculo_id for envio in transportes_pendientes):
+            raise ValidationError(
+                "Confirma un conductor y un vehículo disponible para cada transporte antes de iniciar la ruta."
+            )
+        if len({envio.conductor_id for envio in transportes_pendientes}) != len(transportes_pendientes):
+            raise ValidationError("Cada transporte debe tener un conductor diferente.")
+        if len({envio.vehiculo_id for envio in transportes_pendientes}) != len(transportes_pendientes):
+            raise ValidationError("Cada transporte debe tener un vehículo diferente.")
+        for apoyo in equipo:
+            if Entrega.objects.using(db_alias).filter(conductor_id=apoyo.conductor_id, estado="en_ruta").exclude(
+                vehiculo_id=apoyo.vehiculo_id
+            ).exclude(pedido__estado__in=(Pedido.ENTREGADO, Pedido.CANCELADO)).exists():
+                raise ValidationError("El otro conductor debe finalizar la ruta que tiene con un vehículo distinto.")
+
         ahora = timezone.now()
         actor_db = _resolver_usuario_en_db(usuario, db_alias=db_alias)
 
-        entrega.fecha_salida = ahora
-        entrega.confirmado_salida_por = actor_db
-        entrega.transicionar("en_ruta")
-        entrega.save(
-            using=db_alias,
-            update_fields=["estado", "fecha_salida", "confirmado_salida_por"],
-        )
+        for envio in [entrega, *equipo]:
+            envio.fecha_salida = ahora
+            envio.confirmado_salida_por = actor_db
+            envio.transicionar("en_ruta")
+            envio.save(using=db_alias, update_fields=["estado", "fecha_salida", "confirmado_salida_por"])
 
         orden.fecha_toma_entrega = ahora
         orden.transicionar(Pedido.EN_RUTA)
@@ -1193,13 +1328,13 @@ def confirmar_preparacion_e_iniciar_ruta(entrega_o_pedido, usuario, using=None):
             update_fields=["estado", "fecha_toma_entrega"],
         )
 
-        vehiculo = (
-            select_for_update_if_supported(Vehiculo.objects.using(db_alias), db_alias)
-            .get(pk=entrega.vehiculo_id)
-        )
-        if vehiculo.estado != "en_ruta":
-            vehiculo.estado = "en_ruta"
-            vehiculo.save(using=db_alias, update_fields=["estado"])
+        vehiculos = select_for_update_if_supported(Vehiculo.objects.using(db_alias), db_alias).filter(
+            pk__in=[envio.vehiculo_id for envio in [entrega, *equipo]]
+        ).order_by("pk")
+        for vehiculo in vehiculos:
+            if vehiculo.estado != "en_ruta":
+                vehiculo.estado = "en_ruta"
+                vehiculo.save(using=db_alias, update_fields=["estado"])
 
         notificar_evento_logistico(
             "en_ruta",
@@ -1220,6 +1355,10 @@ def confirmar_preparacion_e_iniciar_ruta(entrega_o_pedido, usuario, using=None):
         return entrega
 
 
+def _otros_transportes_del_equipo(envios, entrega, estado):
+    return list(envios.filter(estado=estado).exclude(pk=entrega.pk).order_by("pk"))
+
+
 def marcar_pedido_entregado(entrega_o_pedido, usuario, observacion="", using=None):
     """
     Transición: En Ruta -> Entregado.
@@ -1229,28 +1368,14 @@ def marcar_pedido_entregado(entrega_o_pedido, usuario, observacion="", using=Non
     db_alias = _resolver_db_alias(entrega_o_pedido, using)
 
     with transaction.atomic(using=db_alias):
-        if isinstance(entrega_o_pedido, Entrega):
-            entrega = (
-                select_for_update_if_supported(Entrega.objects.using(db_alias), db_alias)
-                .select_related("pedido", "conductor__usuario", "vehiculo")
-                .get(pk=entrega_o_pedido.pk)
-            )
-            orden = (
-                select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias)
-                .get(pk=entrega.pedido_id)
-            )
+        es_envio = isinstance(entrega_o_pedido, Entrega)
+        pedido_id = entrega_o_pedido.pedido_id if es_envio else entrega_o_pedido.pk
+        orden = select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias).get(pk=pedido_id)
+        envios = select_for_update_if_supported(Entrega.objects.using(db_alias), db_alias).filter(pedido=orden)
+        if es_envio:
+            entrega = envios.get(pk=entrega_o_pedido.pk)
         else:
-            orden = (
-                select_for_update_if_supported(Pedido.objects.using(db_alias), db_alias)
-                .get(pk=entrega_o_pedido.pk)
-            )
-            entrega = (
-                select_for_update_if_supported(Entrega.objects.using(db_alias), db_alias)
-                .select_related("conductor__usuario", "vehiculo")
-                .filter(pedido=orden)
-                .order_by("id_entrega")
-                .first()
-            )
+            entrega = envios.filter(es_complementaria=False).order_by("pk").first()
 
         _verificar_permiso_operacion_envio(orden, entrega, usuario, db_alias=db_alias)
 
@@ -1272,6 +1397,12 @@ def marcar_pedido_entregado(entrega_o_pedido, usuario, observacion="", using=Non
             using=db_alias,
             update_fields=["estado", "fecha_entrega", "entregado_por"],
         )
+        equipo = _otros_transportes_del_equipo(envios, entrega, "en_ruta")
+        for apoyo in equipo:
+            apoyo.transicionar("entregado")
+            apoyo.fecha_entrega = ahora
+            apoyo.entregado_por = actor_db
+            apoyo.save(using=db_alias, update_fields=["estado", "fecha_entrega", "entregado_por"])
 
         orden.fecha_entrega_real = ahora
         orden.transicionar(Pedido.ENTREGADO)
@@ -1280,12 +1411,8 @@ def marcar_pedido_entregado(entrega_o_pedido, usuario, observacion="", using=Non
             update_fields=["estado", "fecha_entrega_real"],
         )
 
-        _cerrar_asignacion_vehiculo_si_libre(
-            db_alias,
-            entrega.vehiculo_id,
-            entrega.conductor_id,
-            ahora=ahora,
-        )
+        for envio in sorted([entrega, *equipo], key=lambda item: item.conductor_id or 0):
+            _cerrar_asignacion_vehiculo_si_libre(db_alias, envio.vehiculo_id, envio.conductor_id, ahora=ahora)
 
         observacion_limpia = (observacion or "").strip()
         if observacion_limpia and actor_db:

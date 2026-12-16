@@ -128,6 +128,8 @@ class UsuarioViewsTests(TestCase):
         detalle = self.client.get(reverse("usuarios:detalle_conductor", args=[self.conductor_user.pk]))
 
         self.assertContains(lista, "2 en curso")
+        self.assertContains(lista, self.vehiculo.placa)
+        self.assertEqual(detalle.context["vehiculo_actual"], self.vehiculo)
         self.assertEqual({entrega.pk for entrega in detalle.context["entregas_activas"]}, ids_activos)
         self.assertEqual(detalle.context["entregas_total"], 1)
         for entrega_id in ids_activos:

@@ -105,6 +105,23 @@ class ControlMaestroBloqueoTests(TestCase):
             estado=Pago.APROBADO,
         )
 
+    def test_orden_imprimible_muestra_los_datos_del_pedido(self):
+        self.client.force_login(self.cliente_user)
+        url = reverse("pedidos:ver_pedido_admin", args=[self.pedido.pk])
+        self.assertContains(self.client.get(url), f'href="{url}?imprimir=1"')
+
+        respuesta = self.client.get(url, {"imprimir": "1"})
+        self.assertTemplateUsed(respuesta, "pedidos/orden_imprimible.html")
+        self.assertContains(respuesta, f"Orden de pedido #CT-{self.pedido.pk}")
+        self.assertContains(respuesta, "Tunja Calle 10 # 5-20")
+        self.assertContains(respuesta, "Gravilla")
+        self.assertContains(respuesta, "300.000")
+        self.assertEqual(respuesta["Cache-Control"], "private, no-store")
+
+        self.client.force_login(self.conductor_user)
+        respuesta = self.client.get(url, {"imprimir": "1"})
+        self.assertEqual(respuesta.status_code, 403)
+
     def test_historial_filtra_por_el_conductor_que_muestra_la_tabla(self):
         self.conductor_user.apellidos = "Ramírez"
         self.conductor_user.save(update_fields=["apellidos"])

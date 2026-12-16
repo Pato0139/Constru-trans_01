@@ -17,11 +17,13 @@ from apps.catalogo.models.movimientos import MovimientoInventario
 from apps.logistica.models import ConductorVehiculo, Entrega, Vehiculo
 from apps.logistica.services import (
     asignar_conductor_y_vehiculo,
+    cambiar_transporte_complementario,
     cancelar_envio_pedido,
     confirmar_preparacion_e_iniciar_ruta,
     marcar_pedido_entregado,
     obtener_vehiculo_activo_conductor,
     priorizar_vehiculo_habitual,
+    recursos_transporte_complementario,
     verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago,
 )
 from apps.usuarios.models import Conductor, Usuario
@@ -675,8 +677,14 @@ def ver_pedido_admin(request, id):
                 },
             )
 
+    entregas_del_rol = orden.entregas.all()
+    if usuario_actual.rol == "conductor" and not es_admin:
+        filtro_conductor = Q(conductor_usuario_id=usuario_actual.pk)
+        if perfil_conductor is not None:
+            filtro_conductor |= Q(conductor_id=perfil_conductor.pk)
+        entregas_del_rol = entregas_del_rol.filter(filtro_conductor)
     entrega = (
-        orden.entregas.select_related(
+        entregas_del_rol.select_related(
             "conductor__usuario",
             "vehiculo",
             "confirmado_salida_por",
@@ -688,6 +696,24 @@ def ver_pedido_admin(request, id):
         or orden.conductor_usuario
     )
     vehiculo = (entrega.vehiculo if entrega else None) or orden.vehiculo_asignado_actual
+    if request.method == "GET" and request.GET.get("imprimir") == "1":
+        respuesta = render(
+            request,
+            "pedidos/orden_imprimible.html",
+            {
+                "orden": orden,
+                "cliente": orden.cliente_usuario,
+                "entrega": entrega,
+                "conductor": conductor_usuario,
+                "vehiculo": vehiculo,
+                "pago": orden.pago_actual,
+                "materiales": orden.detalles.select_related("material__unidad_medida"),
+                "estado": orden.estado_admin_display if es_admin else orden.estado_gestion_display,
+            },
+        )
+        respuesta["Cache-Control"] = "private, no-store"
+        return respuesta
+
     transporte_asignado = bool(
         (
             entrega
@@ -703,6 +729,26 @@ def ver_pedido_admin(request, id):
 
     if request.method == "POST":
         accion = request.POST.get("accion")
+        if accion in ("agregar_transporte_complementario", "quitar_transporte_complementario"):
+            if not es_admin:
+                return _respuesta_no_autorizada(request)
+            try:
+                apoyo = cambiar_transporte_complementario(
+                    orden,
+                    quitar=accion == "quitar_transporte_complementario",
+                    conductor_id=request.POST.get("conductor_complementario") or None,
+                    vehiculo_id=request.POST.get("vehiculo_complementario") or None,
+                    entrega_id=request.POST.get("entrega_complementaria_id") or None,
+                )
+            except (TypeError, ValueError):
+                messages.error(request, "Selecciona un conductor y un vehículo válidos.")
+            except ValidationError as exc:
+                _mensajes_error(request, exc)
+            else:
+                cambio = "retirado" if accion == "quitar_transporte_complementario" else "asignado"
+                registrar_actividad(request, "editar", "pedido", orden.pk, f"Transporte complementario {cambio}: envío #{apoyo.pk}.")
+                messages.success(request, f"Transporte complementario {cambio}.")
+            return redirect("pedidos:ver_pedido_admin", id=orden.pk)
 
         if usuario_actual.rol == "conductor" and not es_admin:
             if accion in ("iniciar_ruta", "confirmar", "cancelar") and not conductor_asignado:
@@ -728,7 +774,7 @@ def ver_pedido_admin(request, id):
                 )
             if accion == "iniciar_ruta":
                 try:
-                    confirmar_preparacion_e_iniciar_ruta(orden, request.user)
+                    confirmar_preparacion_e_iniciar_ruta(entrega or orden, request.user)
                     registrar_actividad(
                         request,
                         "iniciar_entrega",
@@ -747,7 +793,7 @@ def ver_pedido_admin(request, id):
             if accion == "confirmar":
                 observacion = request.POST.get("observacion", "").strip()[:2000]
                 try:
-                    marcar_pedido_entregado(orden, request.user, observacion=observacion)
+                    marcar_pedido_entregado(entrega or orden, request.user, observacion=observacion)
                     registrar_actividad(
                         request,
                         "confirmar_entrega",
@@ -920,7 +966,7 @@ def ver_pedido_admin(request, id):
             return redirect("pedidos:ver_pedido_admin", id=orden.codigo_pedido)
 
     entrega = (
-        orden.entregas.select_related(
+        entregas_del_rol.select_related(
             "conductor__usuario",
             "vehiculo",
             "confirmado_salida_por",
@@ -981,6 +1027,34 @@ def ver_pedido_admin(request, id):
     if es_admin and orden.estado not in (Pedido.EN_RUTA, Pedido.ENTREGADO, Pedido.CANCELADO):
         conductores_disponibles, vehiculos_disponibles = _obtener_recursos_transporte_para_pedido(orden)
 
+    complementos = list(
+        orden.entregas.filter(es_complementaria=True)
+        .exclude(estado="cancelado")
+        .select_related("conductor__usuario", "vehiculo")
+        .order_by("pk")
+    )
+    puede_editar_complemento = bool(
+        es_admin and entrega and entrega.conductor_id and entrega.vehiculo_id
+        and orden.estado in (Pedido.AUTORIZADO_DESPACHO, Pedido.VEHICULO_ASIGNADO) and orden.puede_despacharse
+    )
+    conductores_complemento, vehiculos_complemento = (), ()
+    if puede_editar_complemento:
+        # Las páginas GET pueden leer desde el espejo SQLite, que puede ir retrasado
+        # frente a Neon. La disponibilidad de transporte debe salir de la BD activa.
+        alias_transporte = "remota" if debe_usar_bd_remota() else (orden._state.db or "default")
+        libres, disponibles = recursos_transporte_complementario(alias_transporte)
+        # Excluir explícitamente los recursos ya asignados a este pedido. Además de
+        # evitar duplicados, esto protege la interfaz si el espejo local y Neon
+        # todavía difieren durante una sincronización.
+        conductores_ya_asignados = [c.conductor_id for c in complementos if c.conductor_id]
+        vehiculos_ya_asignados = [c.vehiculo_id for c in complementos if c.vehiculo_id]
+        if conductores_ya_asignados:
+            libres = libres.exclude(pk__in=conductores_ya_asignados)
+        if vehiculos_ya_asignados:
+            disponibles = disponibles.exclude(pk__in=vehiculos_ya_asignados)
+        conductores_complemento = list(libres.select_related("usuario").order_by("usuario__nombres", "usuario__apellidos"))
+        vehiculos_complemento = list(disponibles.order_by("placa"))
+
     context = {
         "orden": orden,
         "entrega": entrega,
@@ -992,6 +1066,10 @@ def ver_pedido_admin(request, id):
         "conductores_disponibles": conductores_disponibles,
         "vehiculos_disponibles": vehiculos_disponibles,
         "puede_asignar_transporte": puede_asignar_transporte,
+        "complementos": complementos,
+        "puede_editar_complemento": puede_editar_complemento,
+        "conductores_complemento": conductores_complemento,
+        "vehiculos_complemento": vehiculos_complemento,
         "puede_iniciar_ruta": (
             usuario_actual.rol == "conductor"
             and conductor_asignado

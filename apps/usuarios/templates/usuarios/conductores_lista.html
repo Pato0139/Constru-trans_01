@@ -61,6 +61,13 @@
                     <input type="text" name="vehiculo" class="form-control form-control-sm bg-surface text-main filter-input"
                            placeholder="Placa..." value="{{ vehiculo }}">
                 </div>
+                <div class="standard-filter-field" style="flex: 1 1 145px; min-width: 130px;">
+                    <select name="envios" class="form-select form-select-sm bg-surface text-main filter-select">
+                        <option value="" {% if not envios_activos %}selected{% endif %}>Envíos (Todos)</option>
+                        <option value="activos" {% if envios_activos == 'activos' %}selected{% endif %}>Con envíos activos</option>
+                        <option value="sin_activos" {% if envios_activos == 'sin_activos' %}selected{% endif %}>Sin envíos activos</option>
+                    </select>
+                </div>
                 <div class="standard-filter-actions">
                     <button class="btn btn-sm btn-primary px-3 fw-bold" type="submit" title="Filtrar">
                         <i class="bi bi-search me-1"></i>Filtrar

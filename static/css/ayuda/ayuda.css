@@ -989,6 +989,55 @@
   color: var(--color-text, #ffffff);
 }
 
+@media (max-width: 575.98px) {
+  .ayuda-container--sugerencia {
+    padding: 1rem 0.5rem;
+  }
+
+  .ayuda-container--sugerencia .ayuda-card {
+    padding: 1rem;
+  }
+
+  .sugerencia-page-header {
+    align-items: stretch !important;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .sugerencia-page-header .ayuda-heading {
+    font-size: 1.05rem;
+    line-height: 1.35;
+  }
+
+  .sugerencia-back-button {
+    align-self: flex-end;
+    flex: 0 0 auto;
+    justify-content: center;
+    min-width: 7rem;
+    min-height: 2.75rem;
+    padding-inline: 1rem !important;
+    white-space: nowrap;
+  }
+
+  .ayuda-container--sugerencia .sugerencia-form {
+    padding: 1rem;
+  }
+
+  .sugerencia-form-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem !important;
+  }
+
+  .sugerencia-form-actions .btn-ayuda {
+    justify-content: center;
+    min-width: 0;
+    min-height: 2.9rem;
+    padding: 0.7rem 0.5rem;
+    white-space: nowrap;
+  }
+}
+
 .ayuda-ver-btn {
   display: inline-flex;
   align-items: center;

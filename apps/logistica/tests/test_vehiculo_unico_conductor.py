@@ -8,10 +8,12 @@ from django.urls import reverse
 from apps.logistica.models import ConductorVehiculo, Vehiculo
 from apps.logistica.services import (
     asignar_conductor_y_vehiculo,
+    cambiar_transporte_complementario,
     confirmar_preparacion_e_iniciar_ruta,
     marcar_pedido_entregado,
     obtener_vehiculo_activo_conductor,
     reasignar_recursos_entrega,
+    recursos_transporte_complementario,
 )
 from apps.pagos.models import Pago
 from apps.pedidos.models import Pedido
@@ -194,6 +196,119 @@ class VehiculoUnicoPorConductorTests(TestCase):
         pedido4 = self._crear_pedido_autorizado()
         entrega4 = asignar_conductor_y_vehiculo(pedido4, self.edward_user, self.vehiculo_a, usuario_admin=self.admin)
         self.assertEqual(entrega4.vehiculo_id, self.vehiculo_a.pk)
+
+    def test_transporte_complementario_notifica_y_finaliza_para_ambos(self):
+        pedido = self._crear_pedido_autorizado()
+        principal = asignar_conductor_y_vehiculo(pedido, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
+        self.client.force_login(self.admin)
+        url = reverse("pedidos:ver_pedido_admin", args=[pedido.pk])
+        self.assertContains(self.client.get(url), "Agregar transporte")
+        respuesta = self.client.post(url, {
+            "accion": "agregar_transporte_complementario",
+            "conductor_complementario": self.edward_perfil.pk,
+            "vehiculo_complementario": self.vehiculo_b.pk,
+        })
+        self.assertRedirects(respuesta, url, fetch_redirect_response=False)
+        apoyo = pedido.entregas.get(es_complementaria=True)
+        self.assertEqual(pedido.envio_actual.pk, principal.pk)
+        self.assertTrue(self.edward_user.notificaciones.filter(
+            link=reverse("usuarios:detalle_entrega_conductor", args=[apoyo.pk]), mensaje__contains=self.vehiculo_b.placa
+        ).exists())
+        self.assertTrue(self.zapata_user.notificaciones.filter(titulo__startswith="Apoyo de transporte").exists())
+        tercer_usuario = Usuario.objects.create_user(
+            username="tercer_conductor_test",
+            email="tercer_conductor@constru-trans.com",
+            password="Password123!",
+            nombres="Tercer",
+            apellidos="Conductor",
+            documento="7711223344",
+            tipo_documento="CC",
+            rol="conductor",
+        )
+        tercer_perfil, _ = Conductor.ensure_for_user(tercer_usuario)
+        vehiculo_c = Vehiculo.objects.create(
+            placa="TR4621",
+            tipo_vehiculo="Camion",
+            marca="Foton",
+            modelo="Aumark 2025",
+            capacidad_carga=Decimal("5.00"),
+            estado="disponible",
+        )
+        tercer_transporte = cambiar_transporte_complementario(
+            pedido, conductor_id=tercer_perfil.pk, vehiculo_id=vehiculo_c.pk
+        )
+        self.assertEqual(
+            pedido.entregas.filter(es_complementaria=True, estado="pendiente").count(), 2
+        )
+        self.assertContains(self.client.get(url), "2 transportes adicionales asignados")
+
+        self.client.force_login(self.edward_user)
+        self.assertContains(
+            self.client.get(reverse("usuarios:detalle_entrega_conductor", args=[apoyo.pk])),
+            "coordina la carga",
+        )
+        panel_apoyo = self.client.get(reverse("usuarios:panel_conductor"))
+        self.assertIn(apoyo, panel_apoyo.context["entregas"])
+        confirmar_preparacion_e_iniciar_ruta(principal, self.zapata_user)
+        apoyo.refresh_from_db()
+        tercer_transporte.refresh_from_db()
+        self.assertEqual(apoyo.estado, "en_ruta")
+        self.assertEqual(tercer_transporte.estado, "en_ruta")
+        for usuario in (self.zapata_user, self.edward_user, tercer_usuario):
+            self.assertTrue(usuario.notificaciones.filter(titulo=f"Pedido en ruta - Pedido #CT-{pedido.pk}").exists())
+        marcar_pedido_entregado(apoyo, self.edward_user)
+        self.assertEqual(set(pedido.entregas.values_list("estado", flat=True)), {"entregado"})
+        for usuario in (self.zapata_user, self.edward_user, tercer_usuario):
+            self.assertTrue(usuario.notificaciones.filter(titulo=f"Pedido entregado - Pedido #CT-{pedido.pk}").exists())
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.estado, Pedido.ENTREGADO)
+        self.assertFalse(ConductorVehiculo.objects.filter(fecha_fin__isnull=True).exists())
+        self.assertEqual(set(Vehiculo.objects.values_list("estado", flat=True)), {"disponible"})
+
+    def test_transporte_complementario_requiere_recursos_libres_y_se_puede_retirar(self):
+        pedido = self._crear_pedido_autorizado()
+        principal = asignar_conductor_y_vehiculo(pedido, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
+        with self.assertRaisesMessage(ValidationError, "conductor distinto"):
+            cambiar_transporte_complementario(pedido, conductor_id=self.zapata_perfil.pk, vehiculo_id=self.vehiculo_b.pk)
+        with self.assertRaisesMessage(ValidationError, "vehículo distinto"):
+            cambiar_transporte_complementario(pedido, conductor_id=self.edward_perfil.pk, vehiculo_id=self.vehiculo_a.pk)
+        otro = self._crear_pedido_autorizado()
+        asignar_conductor_y_vehiculo(otro, self.edward_user, self.vehiculo_b, usuario_admin=self.admin)
+        libres, vehiculos = recursos_transporte_complementario("default")
+        self.assertFalse(libres.exists())
+        self.assertFalse(vehiculos.exists())
+        self.client.force_login(self.admin)
+        self.assertContains(
+            self.client.get(reverse("pedidos:ver_pedido_admin", args=[pedido.pk])),
+            "debe haber un conductor y un vehículo libres",
+        )
+        confirmar_preparacion_e_iniciar_ruta(otro, self.edward_user)
+        marcar_pedido_entregado(otro, self.edward_user)
+
+        apoyo = cambiar_transporte_complementario(pedido, conductor_id=self.edward_perfil.pk, vehiculo_id=self.vehiculo_b.pk)
+        cambiar_transporte_complementario(pedido, quitar=True)
+        apoyo.refresh_from_db()
+        self.assertEqual(apoyo.estado, "cancelado")
+        self.assertEqual(pedido.envio_actual.pk, principal.pk)
+        self.assertFalse(ConductorVehiculo.objects.filter(conductor=self.edward_perfil, fecha_fin__isnull=True).exists())
+        nuevo_apoyo = cambiar_transporte_complementario(pedido, conductor_id=self.edward_perfil.pk, vehiculo_id=self.vehiculo_b.pk)
+        self.assertNotEqual(nuevo_apoyo.pk, apoyo.pk)
+
+    def test_selector_complementario_consulta_disponibilidad_en_base_activa(self):
+        pedido = self._crear_pedido_autorizado()
+        asignar_conductor_y_vehiculo(pedido, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
+        self.client.force_login(self.admin)
+        with (
+            patch("apps.pedidos.views.debe_usar_bd_remota", return_value=True),
+            patch(
+                "apps.pedidos.views.recursos_transporte_complementario",
+                return_value=(Conductor.objects.none(), Vehiculo.objects.none()),
+            ) as buscar_recursos,
+        ):
+            response = self.client.get(reverse("pedidos:ver_pedido_admin", args=[pedido.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        buscar_recursos.assert_called_once_with("remota")
 
     def test_panel_muestra_reserva_sin_entregas(self):
         self.client.force_login(self.admin)

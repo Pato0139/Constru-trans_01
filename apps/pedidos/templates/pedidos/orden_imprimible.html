@@ -1,0 +1,107 @@
+{% load currency_tags %}
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Orden de pedido #CT-{{ orden.pk }} | ConstruTrans</title>
+    <style>
+        @page { margin: 14mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #edf1f5; color: #172337; font: 11pt/1.45 Arial, sans-serif; }
+        main { max-width: 58rem; margin: 1rem auto; padding: 2rem; background: #fff; }
+        header { border-bottom: 2px solid #243c5a; padding-bottom: .75rem; }
+        h1 { margin: .2rem 0 .4rem; font-size: 23pt; }
+        h2 { margin: 0 0 .4rem; font-size: 12pt; }
+        p { margin: .25rem 0; }
+        section { margin: 1.1rem 0; }
+        .metadatos { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+        .metadatos > section { flex: 1 1 14rem; margin-bottom: 0; }
+        .materiales { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border-bottom: 1px solid #a7b2c0; padding: .55rem; text-align: left; }
+        th { border-top: 1px solid #a7b2c0; }
+        .importe { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .totales { margin-left: auto; max-width: 22rem; break-inside: avoid; }
+        .totales div { display: flex; justify-content: space-between; gap: 1rem; }
+        dd { margin: 0; }
+        .total { margin-top: .45rem; padding-top: .45rem; border-top: 2px solid #243c5a; font-size: 14pt; font-weight: bold; }
+        button { display: block; margin: 1rem auto; padding: .6rem 1rem; font: inherit; cursor: pointer; }
+        @media print {
+            body, main { background: #fff; color: #000; }
+            main { max-width: none; margin: 0; padding: 0; }
+            button { display: none; }
+            .materiales { overflow: visible; }
+            thead { display: table-header-group; }
+            tr { break-inside: avoid; }
+            h2 { break-after: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <button type="button" id="imprimir-orden">Imprimir orden</button>
+    <main>
+        <header>
+            <strong>ConstruTrans</strong>
+            <h1>Orden de pedido #CT-{{ orden.pk }}</h1>
+            <p>{{ orden.fecha_solicitud|date:"d/m/Y H:i" }} · {{ estado }}</p>
+        </header>
+
+        <div class="metadatos">
+            <section>
+                <h2>Cliente</h2>
+                <p>{{ cliente.nombre_mostrar|default:"Sin registrar" }}</p>
+                {% if cliente.email %}<p>{{ cliente.email }}</p>{% endif %}
+                {% if cliente.telefono %}<p>{{ cliente.telefono }}</p>{% endif %}
+            </section>
+            <section>
+                <h2>Entrega</h2>
+                <p><strong>Origen</strong> {{ orden.direccion_origen|default:"Bodega Central" }}</p>
+                <p><strong>Destino</strong> {{ orden.direccion_destino|default:"Sin registrar" }}</p>
+                <p><strong>Programada</strong> {{ orden.fecha_entrega_programada|date:"d/m/Y H:i"|default:"Por programar" }}</p>
+                {% if entrega %}<p><strong>Envío</strong> #ENV-{{ entrega.pk }}</p>{% endif %}
+                {% if orden.fecha_entrega_real %}<p><strong>Entregada</strong> {{ orden.fecha_entrega_real|date:"d/m/Y H:i" }}</p>{% endif %}
+                {% if conductor %}<p><strong>Conductor</strong> {{ conductor.nombre_mostrar }}</p>{% endif %}
+                {% if vehiculo %}<p><strong>Vehículo</strong> {{ vehiculo.placa }}</p>{% endif %}
+            </section>
+        </div>
+
+        <section class="materiales">
+            <h2>Materiales solicitados</h2>
+            <table>
+                <thead><tr><th scope="col">Material</th><th scope="col">Cantidad</th><th scope="col" class="importe">Precio unitario</th><th scope="col" class="importe">Subtotal</th></tr></thead>
+                <tbody>
+                    {% for item in materiales %}
+                        <tr>
+                            <td>{{ item.material.nombre|default:"Material no disponible" }}</td>
+                            <td>{{ item.cantidad }} {{ item.material.unidad_medida.abreviatura }}</td>
+                            <td class="importe">{{ item.precio_unitario|currency }}</td>
+                            <td class="importe">{{ item.subtotal|currency }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4">Sin materiales registrados.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <dl class="totales">
+            <div><dt>Subtotal de materiales</dt><dd>{{ orden.subtotal|currency }}</dd></div>
+            <div><dt>Recargo de envío aplicado</dt><dd>{{ orden.recargo_envio_aplicado|currency }}</dd></div>
+            {% if orden.impuesto %}<div><dt>Impuesto</dt><dd>{{ orden.impuesto|currency }}</dd></div>{% endif %}
+            {% if orden.descuento %}<div><dt>Descuento</dt><dd>−{{ orden.descuento|currency }}</dd></div>{% endif %}
+            <div class="total"><dt>Total (COP)</dt><dd>{{ orden.total|currency }}</dd></div>
+        </dl>
+        {% if pago %}
+            <section>
+                <h2>Pago</h2>
+                <p>{{ pago.get_estado_display }} · {{ pago.get_metodo_display }} · {{ pago.monto|currency }} COP</p>
+            </section>
+        {% endif %}
+    </main>
+    <script>
+        document.getElementById('imprimir-orden').addEventListener('click', () => window.print());
+        window.addEventListener('load', () => window.print(), { once: true });
+    </script>
+</body>
+</html>

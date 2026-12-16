@@ -287,9 +287,10 @@ class Entrega(TransicionMixin, models.Model):
         db_column="entrega_conductor_usuario_id",
     )
     sincronizado = models.BooleanField(default=False)
+    es_complementaria = models.BooleanField(default=False)
 
     class Meta:
-        ordering = ["-fecha_salida"]
+        ordering = ["es_complementaria", "-fecha_salida"]
         db_table = "entrega"
         permissions = (
             ("registrar_entrega", "Puede registrar entregas"),

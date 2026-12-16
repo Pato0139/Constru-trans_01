@@ -23,6 +23,9 @@
                     <span class="fw-bold text-main">Pedido #CT-{{ pedido.codigo_pedido }}</span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
+                    {% if entrega.es_complementaria %}
+                        <span class="badge bg-info text-dark">Transporte complementario</span>
+                    {% endif %}
                     {% if entrega.estado == 'pendiente' %}
                         <span class="badge bg-info text-dark"><i class="bi bi-truck-front me-1"></i>{{ entrega.estado_logistico_display }}</span>
                     {% elif entrega.estado == 'en_ruta' %}
@@ -34,6 +37,23 @@
                     {% endif %}
                     <span class="text-muted small">Asignado el {{ entrega.fecha_asignacion_efectiva|date:"d/m/Y h:i A"|default:pedido.fecha_solicitud|date:"d/m/Y" }}</span>
                 </div>
+                {% if entrega.es_complementaria %}
+                    <p class="small text-muted mt-2 mb-0">Tu tarea: recoger el vehículo {{ vehiculo.tipo_vehiculo }} ({{ vehiculo.placa }}), coordinar la carga con el equipo y dirigirse al mismo destino. Cuando cualquiera de los conductores marque el pedido como entregado, se completará para todo el equipo.</p>
+                {% endif %}
+                {% if transportes_equipo %}
+                <div class="small mt-2">
+                    <strong class="text-main">Equipo asignado a este pedido:</strong>
+                    <ul class="mb-0 mt-1 ps-3">
+                        {% for transporte_equipo in transportes_equipo %}
+                        <li>
+                            {{ transporte_equipo.conductor.usuario.nombre_mostrar|default:transporte_equipo.conductor_usuario.nombre_mostrar }}
+                            · {{ transporte_equipo.vehiculo.placa }}
+                            {% if transporte_equipo.es_complementaria %}(adicional){% else %}(principal){% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
             </div>
 
             <!-- Operational Action Buttons -->

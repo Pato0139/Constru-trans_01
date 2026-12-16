@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django import forms
-from django.db import router
+from django.db import connections, router, transaction
 
 from apps.compras.models import Proveedor
 from config.forms_base import StrictModelForm
@@ -345,6 +345,11 @@ class UnidadMedidaForm(StrictModelForm):
         return codigo
 
 class CatalogoForm(StrictModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance._state.adding:
+            self.fields["codigo_catalogo"].disabled = True
+
     class Meta:
         model = Catalogo
         fields = ["codigo_catalogo", "nombre_empresa"]
@@ -371,9 +376,28 @@ class CatalogoForm(StrictModelForm):
 
     def clean_codigo_catalogo(self):
         codigo = self.cleaned_data.get("codigo_catalogo")
-        if codigo:
+        if codigo and self.instance._state.adding:
             codigo = codigo.strip().upper()
-
-            if not self.instance.pk and Catalogo.objects.filter(codigo_catalogo=codigo).exists():
+            alias = router.db_for_write(Catalogo, instance=self.instance)
+            if Catalogo.objects.using(alias).filter(pk=codigo).exists():
                 raise forms.ValidationError("Ya existe un tipo de material con este código.")
         return codigo
+
+    def save(self, commit=True):
+        tipo = super().save(commit=False)
+        if not commit:
+            return tipo
+        alias = router.db_for_write(Catalogo, instance=tipo)
+        conexion = connections[alias]
+        with transaction.atomic(using=alias):
+            if conexion.vendor == "postgresql":
+                # Serializa la comprobación del nombre con otros cambios al catálogo.
+                tabla = conexion.ops.quote_name(Catalogo._meta.db_table)
+                with conexion.cursor() as cursor:
+                    cursor.execute(f"LOCK TABLE {tabla} IN SHARE ROW EXCLUSIVE MODE")
+            tipo.validar_nombre_unico(using=alias)
+            if tipo._state.adding and Catalogo.objects.using(alias).filter(pk=tipo.pk).exists():
+                raise forms.ValidationError({"codigo_catalogo": "Ya existe un tipo de material con este código."})
+            tipo.save(using=alias, force_insert=tipo._state.adding)
+            self.save_m2m()
+        return tipo

@@ -617,93 +617,7 @@
         background-color: #ffffff !important;
     }
 
-    .print-order-only {
-        display: none;
-    }
-
-    @media print {
-        @page {
-            margin: 12mm;
-        }
-
-        body * {
-            visibility: hidden !important;
-        }
-
-        #print-order-only,
-        #print-order-only * {
-            visibility: visible !important;
-        }
-
-        #print-order-only {
-            display: block !important;
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            color: #111827 !important;
-            background: #fff !important;
-            font: 10pt Arial, sans-serif;
-        }
-
-        #print-order-only h1,
-        #print-order-only h2,
-        #print-order-only h3,
-        #print-order-only p {
-            margin: 0 0 8px;
-        }
-
-        #print-order-only table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 12px 0;
-        }
-
-        #print-order-only th,
-        #print-order-only td {
-            border: 1px solid #9ca3af;
-            padding: 6px;
-            text-align: left;
-        }
-
-        #print-order-only .print-total {
-            text-align: right;
-            font-size: 14pt;
-            font-weight: bold;
-            margin-top: 12px;
-        }
-    }
 </style>
-
-<section id="print-order-only" class="print-order-only" aria-hidden="true">
-    <h1>Orden de Pedido #CT-{{ orden.codigo_pedido }}</h1>
-    <p>Fecha: {{ orden.fecha_solicitud|date:"d/m/Y h:i A" }} · Estado: {% if user_rol == "admin" %}{{ orden.estado_admin_display }}{% else %}{{ orden.estado_gestion_display }}{% endif %}</p>
-    <h2>Datos del cliente</h2>
-    <p>{{ orden.cliente.usuario.nombres|default:orden.usuario.nombres }} {{ orden.cliente.usuario.apellidos|default:orden.usuario.apellidos }}</p>
-    <p>{{ orden.cliente.usuario.email|default:orden.usuario.email }}{% if orden.usuario.telefono %} · {{ orden.usuario.telefono }}{% endif %}</p>
-    <h2>Entrega</h2>
-    <p>Origen: {{ orden.direccion_origen|default:"Bodega Central" }}</p>
-    <p>Destino: {{ orden.direccion_destino }}</p>
-    <p>Fecha programada: {{ orden.fecha_entrega_programada|date:"d/m/Y h:i A"|default:"Por programar" }}</p>
-    <h2>Materiales solicitados</h2>
-    <table>
-        <thead><tr><th>Material</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead>
-        <tbody>
-            {% for item in orden.detalles.all %}
-            <tr>
-                <td>{{ item.material.nombre|default:"Material no disponible" }}</td>
-                <td>{{ item.cantidad }}{% if item.material.unidad_medida %} {{ item.material.unidad_medida.abreviatura }}{% endif %}</td>
-                <td>{{ item.precio_unitario|currency }}</td>
-                <td>{{ item.subtotal|currency }}</td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="4">No hay materiales registrados.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    <p class="print-total">Total: {{ orden.total|currency }}</p>
-    {% if pago %}<p>Pago: {{ pago.get_estado_display }} · {{ pago.get_metodo_display|default:pago.metodo }} · {{ pago.monto|currency }}</p>{% endif %}
-</section>
 
 <div class="row justify-content-center">
     <div class="col-lg-12">
@@ -1090,6 +1004,78 @@
                         {% endif %}
                         {% endif %}
 
+                        {% if complementos or puede_editar_complemento %}
+                        <section class="mt-3 pt-3 border-top border-secondary border-opacity-25">
+                            {% if complementos %}
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <h6 class="text-main mb-1"><i class="bi bi-truck me-2" aria-hidden="true"></i>Transportes adicionales</h6>
+                                    <p class="small mb-0">{{ complementos|length }} transporte{{ complementos|length|pluralize:"s" }} adicional{{ complementos|length|pluralize:"es" }} asignado{{ complementos|length|pluralize:"s" }}.</p>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-column gap-2 mb-3">
+                                {% for complemento in complementos %}
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 border border-secondary border-opacity-25 p-2">
+                                    <div class="small">
+                                        <i class="bi bi-person-badge text-accent me-1" aria-hidden="true"></i>
+                                        {{ complemento.conductor.usuario.nombre_mostrar }}
+                                        <span class="text-muted mx-1">·</span>
+                                        <i class="bi bi-truck text-info me-1" aria-hidden="true"></i>
+                                        {{ complemento.vehiculo.placa }} · {{ complemento.vehiculo.tipo_vehiculo }}
+                                    </div>
+                                    {% if puede_editar_complemento %}
+                                    <form method="post" class="m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="entrega_complementaria_id" value="{{ complemento.pk }}">
+                                        <button type="submit" name="accion" value="quitar_transporte_complementario" class="btn btn-sm btn-outline-danger">
+                                            Quitar transporte
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                            {% if puede_editar_complemento %}
+                            <h6 class="text-main mb-1">¿Necesitas otro transporte?</h6>
+                            <p class="text-muted small mb-2">Agrega los vehículos y conductores disponibles que necesites. Cada transporte usa una pareja distinta.</p>
+                            {% if conductores_complemento and vehiculos_complemento %}
+                            <details>
+                                <summary class="btn btn-sm btn-outline-warning">Agregar transporte</summary>
+                                <form method="post" class="mt-3">
+                                    {% csrf_token %}
+                                    <div class="row g-2">
+                                        <div class="col-sm-6">
+                                            <label class="form-label small" for="conductor-complementario">Conductor disponible</label>
+                                            <select id="conductor-complementario" name="conductor_complementario" class="form-select" required>
+                                                <option value="">Selecciona un conductor</option>
+                                                {% for conductor in conductores_complemento %}
+                                                <option value="{{ conductor.pk }}">{{ conductor.usuario.nombre_mostrar }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label small" for="vehiculo-complementario">Vehículo disponible</label>
+                                            <select id="vehiculo-complementario" name="vehiculo_complementario" class="form-select" required>
+                                                <option value="">Selecciona un vehículo</option>
+                                                {% for vehiculo_apoyo in vehiculos_complemento %}
+                                                <option value="{{ vehiculo_apoyo.pk }}">{{ vehiculo_apoyo.placa }} · {{ vehiculo_apoyo.tipo_vehiculo }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <button type="submit" name="accion" value="agregar_transporte_complementario" class="btn btn-sm btn-warning mt-3">
+                                        Confirmar transporte
+                                    </button>
+                                </form>
+                            </details>
+                            {% else %}
+                            <p class="small mb-0">No hay conductores y vehículos disponibles para agregar otro transporte.</p>
+                            {% endif %}
+                            {% endif %}
+                        </section>
+                        {% endif %}
+
                         <!-- Historial y Trazabilidad del Envío -->
                         <div class="mt-3 pt-3 border-top border-secondary border-opacity-25">
                             <p class="text-accent small fw-700 text-uppercase mb-2">
@@ -1462,9 +1448,11 @@
                     <i class="bi bi-arrow-left me-1"></i> Volver a Mis Pedidos
                 </a>
                 {% endif %}
-                <button class="btn btn-outline-light rounded-pill px-4 small" id="print-btn">
-                    <i class="bi bi-printer me-1"></i> Imprimir Orden
-                </button>
+                <a class="btn btn-outline-light rounded-pill px-4 small"
+                    href="{% url 'pedidos:ver_pedido_admin' orden.pk %}?imprimir=1"
+                    target="_blank" rel="noopener">
+                    <i class="bi bi-printer me-1" aria-hidden="true"></i> Imprimir Orden
+                </a>
             </div>
 
         </div>
@@ -1534,14 +1522,6 @@
 {% block extra_js %}
 <script>
     window.AppPageLifecycle.onPageLoad(function () {
-        // 1. Botón Imprimir
-        const printBtn = document.getElementById('print-btn');
-        if (printBtn) {
-            printBtn.addEventListener('click', function () {
-                window.print();
-            });
-        }
-
         // 1b. Validación y protección contra doble envío en el modal de cancelación
         const formCancelarModal = document.getElementById('form-cancelar-pedido-modal');
         const inputMotivoModal = document.getElementById('motivo-cancelacion-modal');

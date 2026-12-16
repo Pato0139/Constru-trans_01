@@ -1213,6 +1213,32 @@ body[data-ajax-shell] .main-content > [data-ajax-content] > .row {
   }
 }
 
+/* The production Neon badge is a span, unlike the switch used in development.
+   Keep both database indicators equally compact in the mobile navbar. */
+@media (max-width: 767.98px) {
+  .app-navbar .bd-mode-widget--navbar > .bd-mode-indicator {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 36px;
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+    height: 36px;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+
+  .app-navbar .bd-mode-indicator > i {
+    margin: 0 !important;
+    font-size: 1rem;
+  }
+
+  .app-navbar .bd-mode-indicator__label {
+    display: none !important;
+  }
+}
+
 /* =====================================================================
    Responsive hardening para módulos recientes (Ayuda, Auditoría,
    Perfil de Proveedor, Mapas, Tablas y Filtros en móvil / tablet)

@@ -74,7 +74,9 @@ class Pedido(TransicionMixin, models.Model):
     cliente = models.ForeignKey(
         "clientes.Cliente", on_delete=models.CASCADE, related_name="pedidos", null=True, blank=True
     )
-    fecha_solicitud = models.DateTimeField(auto_now_add=True)
+    # `auto_now_add` se recalculaba al importar pedidos al espejo SQLite.
+    # Un default conserva el instante recibido de Neon y solo fija la fecha al crear.
+    fecha_solicitud = models.DateTimeField(default=timezone.now, editable=False)
     total = models.DecimalField(
         max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)]
     )
@@ -94,7 +96,7 @@ class Pedido(TransicionMixin, models.Model):
     fecha_entrega_programada = models.DateTimeField(
         null=True, blank=True, validators=[validar_fecha_no_pasada]
     )
-    fecha = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    fecha = models.DateTimeField(default=timezone.now, editable=False, null=True, blank=True)
     precio = models.DecimalField(max_digits=12, decimal_places=2, default=0, null=True, blank=True)
     conductor = models.ForeignKey(
         "usuarios.Conductor",

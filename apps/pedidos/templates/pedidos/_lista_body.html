@@ -74,10 +74,12 @@
                 <i class="bi bi-eye" aria-hidden="true"></i>
             </a>
             {% if p.estado == 'autorizado_despacho' or p.estado == 'vehiculo_asignado' %}
+                {% if not p.transporte_asignado %}
             <a href="{% url 'pedidos:crear_entrega' p.codigo_pedido %}"
                 class="btn btn-sm btn-outline-warning rounded-pill px-3" title="Asignar conductor y vehículo">
                 <i class="bi bi-truck"></i>
             </a>
+                {% endif %}
             {% endif %}
         </div>
     </td>
