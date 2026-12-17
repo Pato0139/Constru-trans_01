@@ -34,7 +34,7 @@
         <!-- Barra de filtros DENTRO del contenedor de la tabla -->
         <div class="materiales-filter-bar">
             <div class="card bg-surface border-0 shadow-sm p-3 mb-0 filter-bar-card standard-filter-bar">
-                <form method="GET" class="w-100 standard-filter-form">
+                <form method="GET" id="novedades-filter-form" class="w-100 standard-filter-form">
                     <div class="standard-filter-layout">
                         <div class="standard-filter-label">
                             <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
@@ -173,5 +173,80 @@
     .fw-600 { font-weight: 600; }
     .text-accent { color: var(--color-accent, #ffd600) !important; }
     .text-main { color: var(--color-text) !important; }
+
+    @media (min-width: 992px) {
+        .inventory-materials-container .filter-bar-card.ct-filter-enhanced {
+            padding-inline: 0 !important;
+            margin-bottom: 0.35rem !important;
+        }
+
+        .inventory-materials-container #novedades-filter-form.ct-filter-form {
+            display: grid !important;
+            grid-template-columns: 13% 12% 18% 12% 18% 13% 14% !important;
+            column-gap: 0 !important;
+            row-gap: 0.75rem !important;
+            align-items: end !important;
+            width: 100% !important;
+        }
+
+        .inventory-materials-container #novedades-filter-form .ct-filter-field {
+            padding-inline: 0.45rem;
+            min-width: 0;
+            width: 100%;
+        }
+
+        .inventory-materials-container #novedades-filter-form .ct-filter-field:has([name="q"]) {
+            grid-column: 1 / span 3;
+        }
+
+        .inventory-materials-container #novedades-filter-form .ct-filter-field:has([name="rol"]) {
+            grid-column: 4;
+        }
+
+        .inventory-materials-container #novedades-filter-form .ct-filter-field:has([name="tipo"]) {
+            grid-column: 5;
+        }
+
+        .inventory-materials-container #novedades-filter-form .ct-filter-field:has([name="estado"]) {
+            grid-column: 6;
+        }
+
+        .inventory-materials-container #novedades-filter-form .ct-filter-actions {
+            grid-column: 7;
+            width: 100%;
+            margin: 0 !important;
+            padding-inline: 0.4rem !important;
+            justify-content: center;
+            flex-wrap: nowrap;
+            gap: 0.35rem;
+        }
+
+        .inventory-materials-container #novedades-filter-form .ct-filter-actions .ct-filter-button {
+            padding: 0.42rem 0.45rem !important;
+            font-size: 0.78rem !important;
+            gap: 0.25rem;
+            white-space: nowrap !important;
+        }
+
+        .inventory-materials-container table.novedades-table {
+            width: 100% !important;
+            table-layout: fixed !important;
+        }
+
+        .inventory-materials-container table.novedades-table > thead > tr > th:nth-child(1) { width: 13% !important; }
+        .inventory-materials-container table.novedades-table > thead > tr > th:nth-child(2) { width: 12% !important; }
+        .inventory-materials-container table.novedades-table > thead > tr > th:nth-child(3) { width: 18% !important; }
+        .inventory-materials-container table.novedades-table > thead > tr > th:nth-child(4) { width: 12% !important; }
+        .inventory-materials-container table.novedades-table > thead > tr > th:nth-child(5) { width: 18% !important; }
+        .inventory-materials-container table.novedades-table > thead > tr > th:nth-child(6) { width: 13% !important; }
+        .inventory-materials-container table.novedades-table > thead > tr > th:nth-child(7) {
+            width: 14% !important;
+            text-align: center !important;
+        }
+
+        .inventory-materials-container table.novedades-table > tbody > tr > td:nth-child(7) {
+            text-align: center !important;
+        }
+    }
 </style>
 {% endblock %}

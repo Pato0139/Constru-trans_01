@@ -107,5 +107,66 @@
         border: 2px solid #ffd600 !important;
         color: #ffffff !important;
     }
+
+    @media (min-width: 992px) {
+        .inventory-materials-container .filter-bar-card.ct-filter-enhanced {
+            padding-inline: 0 !important;
+            margin-bottom: 0.35rem !important;
+        }
+
+        .inventory-materials-container #filterForm.ct-filter-form {
+            display: grid !important;
+            grid-template-columns: 24% 12% 20% 16% 13% 15% !important;
+            column-gap: 0 !important;
+            row-gap: 0.75rem !important;
+            align-items: end !important;
+            width: 100% !important;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-field {
+            padding-inline: 0.45rem;
+            min-width: 0;
+            width: 100%;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-actions {
+            width: 100%;
+            margin: 0 !important;
+            padding-inline: 0.4rem !important;
+            justify-content: center;
+            flex-wrap: nowrap;
+            gap: 0.35rem;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-actions .ct-filter-button {
+            padding: 0.42rem 0.45rem !important;
+            font-size: 0.78rem !important;
+            gap: 0.25rem;
+            white-space: nowrap !important;
+        }
+
+        .inventory-materials-container table.table {
+            width: 100% !important;
+            table-layout: fixed !important;
+        }
+
+        .inventory-materials-container table.table > thead > tr > th:nth-child(1) { width: 24% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(2) { width: 12% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(3) { width: 20% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(4) { width: 16% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(5) {
+            width: 13% !important;
+            text-align: center !important;
+        }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(6) {
+            width: 15% !important;
+            text-align: center !important;
+        }
+
+        .inventory-materials-container table.table > tbody > tr > td:nth-child(5),
+        .inventory-materials-container table.table > tbody > tr > td:nth-child(6) {
+            text-align: center !important;
+        }
+    }
 </style>
 {% endblock %}

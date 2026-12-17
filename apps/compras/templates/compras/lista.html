@@ -21,7 +21,7 @@
         {% include "partials/filter_bar.html" with filter_fields=filter_fields has_filters=has_filters form_data_ajax=True tbody_id="compras-tbody" %}
 
         <div class="table-responsive">
-            <table class="table table-dark table-hover align-middle mb-0 compras-table">
+            <table class="table table-dark table-hover align-middle mb-0 compras-table ct-table-auto">
                 <thead>
                     <tr class="u-inline-e91738c112">
                         <th class="ps-4 py-3 text-muted small fw-bold text-uppercase col-orden">Orden</th>
@@ -69,14 +69,104 @@
         vertical-align: middle;
     }
 
-    .compras-table .col-orden { width: 9%; text-align: left !important; }
-    .compras-table .col-proveedor { width: 20%; text-align: left !important; }
-    .compras-table .col-fecha { width: 10%; text-align: center !important; }
-    .compras-table .col-materiales { width: 16%; text-align: center !important; }
-    .compras-table .col-total { width: 10%; text-align: center !important; font-variant-numeric: tabular-nums; }
-    .compras-table .col-registrado { width: 15%; text-align: center !important; }
-    .compras-table .col-estado { width: 12%; text-align: center !important; }
-    .compras-table .col-acciones { width: 8%; text-align: center !important; }
+    .compras-table .col-orden { width: 11% !important; text-align: left !important; }
+    .compras-table .col-proveedor { width: 16% !important; text-align: left !important; }
+    .compras-table .col-fecha { width: 12% !important; text-align: center !important; }
+    .compras-table .col-materiales { width: 17% !important; text-align: center !important; }
+    .compras-table .col-total { width: 8% !important; text-align: center !important; font-variant-numeric: tabular-nums; }
+    .compras-table .col-registrado { width: 14% !important; text-align: center !important; }
+    .compras-table .col-estado { width: 10% !important; text-align: center !important; }
+    .compras-table .col-acciones { width: 12% !important; text-align: center !important; }
+
+    @media (min-width: 992px) {
+        .compras-list-page .filter-bar-card.ct-filter-enhanced {
+            padding-inline: 0 !important;
+            margin-bottom: 0.35rem !important;
+        }
+
+        .compras-list-page #filterForm.ct-filter-form {
+            display: grid !important;
+            grid-template-columns: 11% 16% 12% 17% 8% 14% 10% 12% !important;
+            column-gap: 0 !important;
+            row-gap: 0.75rem !important;
+            align-items: end !important;
+            width: 100% !important;
+        }
+
+        .compras-list-page #filterForm .ct-filter-field {
+            padding-inline: 0.35rem;
+            min-width: 0;
+            width: 100%;
+        }
+
+        .compras-list-page #filterForm .ct-filter-field:has([name="factura"]) {
+            grid-column: 1;
+        }
+
+        .compras-list-page #filterForm .ct-filter-field:has([name="proveedor"]) {
+            grid-column: 2;
+        }
+
+        .compras-list-page #filterForm .ct-filter-field:has([name="fecha"]) {
+            grid-column: 3;
+        }
+
+        .compras-list-page #filterForm .ct-filter-field:has([name="material"]) {
+            grid-column: 4 / span 2;
+        }
+
+        .compras-list-page #filterForm .ct-filter-field:has([name="registrado_por"]) {
+            grid-column: 6;
+        }
+
+        .compras-list-page #filterForm .ct-filter-field:has([name="estado"]) {
+            grid-column: 7;
+        }
+
+        .compras-list-page #filterForm .ct-filter-actions {
+            grid-column: 8;
+            width: 100%;
+            margin: 0 !important;
+            padding-inline: 0.3rem !important;
+            justify-content: center;
+            flex-wrap: nowrap;
+            gap: 0.25rem;
+        }
+
+        .compras-list-page #filterForm .ct-filter-actions .ct-filter-button {
+            padding: 0.42rem 0.4rem !important;
+            font-size: 0.74rem !important;
+            gap: 0.2rem;
+            white-space: nowrap !important;
+        }
+
+        .compras-list-page table.compras-table,
+        .compras-list-page .dataTables_wrapper table.compras-table {
+            width: 100% !important;
+            min-width: 0 !important;
+            table-layout: fixed !important;
+        }
+
+        .compras-list-page .dataTables_wrapper table.compras-table > thead > tr > th:nth-child(1),
+        .compras-list-page table.compras-table > thead > tr > th:nth-child(1) { width: 11% !important; }
+        .compras-list-page .dataTables_wrapper table.compras-table > thead > tr > th:nth-child(2),
+        .compras-list-page table.compras-table > thead > tr > th:nth-child(2) { width: 16% !important; }
+        .compras-list-page .dataTables_wrapper table.compras-table > thead > tr > th:nth-child(3),
+        .compras-list-page table.compras-table > thead > tr > th:nth-child(3) { width: 12% !important; }
+        .compras-list-page .dataTables_wrapper table.compras-table > thead > tr > th:nth-child(4),
+        .compras-list-page table.compras-table > thead > tr > th:nth-child(4) { width: 17% !important; }
+        .compras-list-page .dataTables_wrapper table.compras-table > thead > tr > th:nth-child(5),
+        .compras-list-page table.compras-table > thead > tr > th:nth-child(5) { width: 8% !important; }
+        .compras-list-page .dataTables_wrapper table.compras-table > thead > tr > th:nth-child(6),
+        .compras-list-page table.compras-table > thead > tr > th:nth-child(6) { width: 14% !important; }
+        .compras-list-page .dataTables_wrapper table.compras-table > thead > tr > th:nth-child(7),
+        .compras-list-page table.compras-table > thead > tr > th:nth-child(7) { width: 10% !important; }
+        .compras-list-page .dataTables_wrapper table.compras-table > thead > tr > th:nth-child(8),
+        .compras-list-page table.compras-table > thead > tr > th:nth-child(8) {
+            width: 12% !important;
+            text-align: center !important;
+        }
+    }
 
     .compras-user-chip {
         display: inline-flex;

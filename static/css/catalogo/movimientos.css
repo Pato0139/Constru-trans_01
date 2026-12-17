@@ -132,21 +132,25 @@ body:has(> .inventory-entry-modal.show) > .modal-backdrop {
         line-height: 1.45;
     }
 
-    /* Barra de filtros alineada con las columnas de la tabla */
+    /* Barra de filtros ordenada: campos útiles + acciones al extremo derecho */
     .inventory-materials-page .table-container .filter-bar-card.ct-filter-enhanced {
-        padding: 1rem 0 !important;
+        padding: 0.9rem 0.75rem !important;
+        margin-bottom: 0.35rem !important;
     }
 
     .inventory-materials-page .table-container .filter-bar-card .ct-filter-form {
         display: grid !important;
-        grid-template-columns: 13% 24% 14% 11% 24% 14%;
+        grid-template-columns: 16% 28% 16% 24% 16% !important;
         align-items: end !important;
         column-gap: 0 !important;
         row-gap: 0.75rem !important;
+        width: 100% !important;
     }
 
     .inventory-materials-page .ct-filter-form .ct-filter-field {
-        padding-inline: 1rem;
+        padding-inline: 0.45rem;
+        min-width: 0;
+        width: 100%;
         grid-row: 1;
     }
 
@@ -162,20 +166,19 @@ body:has(> .inventory-entry-modal.show) > .modal-backdrop {
         grid-column: 3;
     }
 
-    .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="cantidad"]) {
-        grid-column: 4;
-    }
-
     .inventory-materials-page .ct-filter-form .ct-filter-field:has(input[name="usuario"]) {
-        grid-column: 6;
+        grid-column: 4;
     }
 
     .inventory-materials-page .ct-filter-form .ct-filter-actions {
         grid-column: 5;
         grid-row: 1;
-        justify-content: center;
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+        gap: 0.4rem;
         margin: 0 !important;
-        padding-inline: 1rem;
+        padding-inline: 0.45rem !important;
     }
 }
 
