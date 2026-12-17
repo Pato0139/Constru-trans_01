@@ -4,6 +4,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from apps.usuarios.models import Usuario
+from config.identity import normalize_compact_identifier, validate_normalized_unique
 from config.validators import (
     nit_validator,
     no_negativo,
@@ -11,7 +12,6 @@ from config.validators import (
     texto_multilinea,
     texto_sin_simbolos,
 )
-from config.identity import normalize_compact_identifier, validate_normalized_unique
 
 
 # =====================================================================

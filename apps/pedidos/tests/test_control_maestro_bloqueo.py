@@ -159,9 +159,10 @@ class ControlMaestroBloqueoTests(TestCase):
 
     def test_gestion_de_pedidos_combina_el_conductor_con_el_estado(self):
         self.client.force_login(self.admin)
-        self.pedido.conductor = self.conductor_perfil
-        self.pedido.estado = Pedido.AUTORIZADO_DESPACHO
-        self.pedido.save()
+        autorizar_despacho_por_pago(self.pedido, usuario_admin=self.admin)
+        asignar_conductor_y_vehiculo(
+            self.pedido, self.conductor_user.pk, self.vehiculo.pk, usuario_admin=self.admin,
+        )
         sin_conductor = Pedido.objects.create(
             usuario=self.cliente_user,
             direccion_destino="Tunja",
@@ -174,7 +175,9 @@ class ControlMaestroBloqueoTests(TestCase):
         url = reverse("pedidos:lista_pedidos_admin")
         response = self.client.get(url, {"estado": Pedido.AUTORIZADO_DESPACHO})
         self.assertContains(response, 'name="conductor_nombre"')
-        self.assertCountEqual(response.context["pedidos"], [self.pedido, sin_conductor])
+        self.assertEqual(list(response.context["pedidos"]), [self.pedido])
+        pendientes = self.client.get(url, {"estado": "pendiente_asignacion"})
+        self.assertEqual(list(pendientes.context["pedidos"]), [sin_conductor])
 
         response = self.client.get(
             url, {"conductor_nombre": "test cond", "estado": Pedido.AUTORIZADO_DESPACHO},

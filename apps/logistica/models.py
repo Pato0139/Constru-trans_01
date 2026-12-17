@@ -8,9 +8,9 @@ from django.core.validators import MinValueValidator
 from django.db import models, router, transaction
 from django.utils import timezone
 
+from config.identity import normalize_compact_identifier, validate_normalized_unique
 from config.state_machine import TransicionMixin
 from config.validators import placa_validator, texto_multilinea, texto_sin_simbolos
-from config.identity import normalize_compact_identifier, validate_normalized_unique
 
 logger = logging.getLogger(__name__)
 

@@ -7,8 +7,8 @@ from django.db import connections, router, transaction
 
 from apps.compras.models import Proveedor
 from config.forms_base import StrictModelForm
-from config.validators import texto_sin_simbolos
 from config.identity import normalize_name
+from config.validators import texto_sin_simbolos
 
 from .models import (
     ESTADOS_PRODUCTO,

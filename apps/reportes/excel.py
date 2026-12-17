@@ -110,7 +110,7 @@ def construir_excel(titulo, resumen, encabezados=(), filas=(), *, seccion="Detal
             _estilo(celda, negrita=True, fondo=NAVY, color="FFFFFF")
             celda.border = Border(bottom=Side(style="medium", color=GOLD))
         hoja.row_dimensions[cabecera].height = min(405, 8 + 15 * max(
-            _lineas(etiqueta, ancho) for etiqueta, ancho in zip(encabezados, anchos)
+            _lineas(etiqueta, ancho) for etiqueta, ancho in zip(encabezados, anchos, strict=True)
         ))
         for fila, valores in enumerate(filas, cabecera + 1):
             fondo = PALE if (fila - cabecera) % 2 == 0 else "FFFFFF"

@@ -93,7 +93,7 @@ def centro_reportes(request):
         celdas_pagina = celdas(pagina.object_list, columnas, tipo)
         if individuales:
             ids = pagina.object_list.values_list("pk", flat=True)
-            filas = zip(celdas_pagina, ids)
+            filas = zip(celdas_pagina, ids, strict=True)
         else:
             filas = ((fila, None) for fila in celdas_pagina)
         contexto.update(columnas=columnas, indicadores=indicadores, grafico=grafico,
@@ -145,7 +145,7 @@ def exportar_centro(request, tipo, formato):
         registros = ET.SubElement(raiz, "registros")
         for fila in filas:
             registro = ET.SubElement(registros, "registro")
-            for (campo, etiqueta), valor in zip(columnas, fila):
+            for (campo, etiqueta), valor in zip(columnas, fila, strict=True):
                 ET.SubElement(registro, "campo", clave=campo, nombre=etiqueta).text = str(valor)
         ET.ElementTree(raiz).write(salida, encoding="utf-8", xml_declaration=True)
         extension, mime = "xml", "application/xml"
@@ -156,4 +156,3 @@ def exportar_centro(request, tipo, formato):
     response = HttpResponse(salida.getvalue(), content_type=mime)
     response["Content-Disposition"] = f'attachment; filename="reporte_{tipo}_{generado:%Y%m%d}.{extension}"'
     return response
-

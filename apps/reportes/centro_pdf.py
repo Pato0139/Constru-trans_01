@@ -8,7 +8,6 @@ from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-
 NAVY = colors.HexColor("#172033")
 MUTED = colors.HexColor("#475569")
 GOLD = colors.HexColor("#F59E0B")
@@ -102,7 +101,7 @@ def construir_pdf(salida, titulo, area, resumen, columnas, filas):
                  .7 if nombre in {"ID", "Pago", "Pedido", "Compra"} else 1 for campo, nombre in columnas]
         tabla = LongTable([[par(nombre, encabezado) for nombre in etiquetas]] + [
             [par(_valor_pdf(celda, nombre), importe if "COP" in nombre else cuerpo)
-             for celda, nombre in zip(fila, etiquetas)]
+             for celda, nombre in zip(fila, etiquetas, strict=True)]
             for fila in filas
         ], colWidths=[ancho * peso / sum(pesos) for peso in pesos], repeatRows=1, splitInRow=1)
         tabla.setStyle(TableStyle([

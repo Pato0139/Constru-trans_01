@@ -5,8 +5,8 @@ from django.db import models, router
 from django.utils import timezone
 
 from apps.usuarios.models import Usuario
-from config.validators import texto_multilinea, texto_sin_simbolos
 from config.identity import normalize_code, normalize_name, validate_normalized_unique
+from config.validators import texto_multilinea, texto_sin_simbolos
 
 numeric_and_space_validator = []
 

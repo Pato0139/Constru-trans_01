@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils.timezone import now
 
+from config.identity import normalize_compact_identifier, normalize_name, validate_normalized_unique
 from config.validators import (
     documento_validator,
     imagen_validator,
@@ -16,7 +17,6 @@ from config.validators import (
     texto_multilinea,
     texto_sin_simbolos,
 )
-from config.identity import normalize_compact_identifier, normalize_name, validate_normalized_unique
 
 from .avatar_storage import avatar_storage
 

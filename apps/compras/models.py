@@ -7,6 +7,7 @@ from django.db import models
 from django.utils import timezone
 
 from apps.catalogo.models import MaterialConstruccion
+from config.identity import normalize_code, normalize_compact_identifier, validate_normalized_unique
 from config.state_machine import TransicionMixin
 from config.validators import (
     cantidad_validators,
@@ -19,7 +20,6 @@ from config.validators import (
     texto_multilinea,
     texto_sin_simbolos,
 )
-from config.identity import normalize_code, normalize_compact_identifier, validate_normalized_unique
 
 
 # =====================================================================

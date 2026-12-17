@@ -17,7 +17,6 @@ from apps.pagos.models import Factura, Pago, PagoFactura
 from apps.pedidos.models import DetallePedido, Pedido
 from apps.usuarios.models import Conductor, Usuario
 
-
 AREAS = {
     "comercial": "Comerciales",
     "logistica": "Pedidos y logística",
@@ -280,7 +279,17 @@ def preparar(tipo, params):
 
 
 def consultar(tipo, reporte, datos, *, using=None):
-    from django.db.models import BooleanField, Case, CharField, DurationField, Exists, OuterRef, Subquery, Value, When
+    from django.db.models import (
+        BooleanField,
+        Case,
+        CharField,
+        DurationField,
+        Exists,
+        OuterRef,
+        Subquery,
+        Value,
+        When,
+    )
     from django.db.models.functions import Cast, Concat, NullIf, TruncMonth
 
     if tipo == "pagos":
@@ -442,13 +451,13 @@ def consultar(tipo, reporte, datos, *, using=None):
         cifras = vigentes.aggregate(ventas=Count("pk"), valor=Sum("total"), promedio=Avg("total"),
                                     clientes=Count("cliente_id", distinct=True))
         indicadores.update(zip(("Ventas vigentes", "Valor vendido (COP)", "Promedio de venta (COP)", "Clientes atendidos"),
-                               cifras.values()))
+                               cifras.values(), strict=True))
     elif tipo == "existencias":
         cifras = qs.aggregate(materiales=Count("pk"), disponibles=Count("pk", filter=Q(actual__gt=F("minimo"))),
             bajos=Count("pk", filter=bajo), criticos=Count("pk", filter=critico),
             agotados=Count("pk", filter=Q(actual__lte=0)), valor=Sum(F("actual") * F("precio_referencia")))
         indicadores.update(zip(("Materiales", "Stock suficiente", "Stock bajo", "Críticos", "Agotados", "Valor de referencia (COP)"),
-                               cifras.values()))
+                               cifras.values(), strict=True))
     elif tipo == "movimientos":
         cifras = qs.aggregate(entradas=Sum("cantidad", filter=Q(tipo_movimiento="entrada")),
                               salidas=Sum("cantidad", filter=Q(tipo_movimiento="salida")))
@@ -457,13 +466,13 @@ def consultar(tipo, reporte, datos, *, using=None):
         cifras = qs.aggregate(compras=Count("pk"), valor=Sum("total_compra", filter=Q(estado="recibida")),
                               proveedores=Count("proveedor_id", distinct=True))
         indicadores.update(zip(("Compras registradas", "Valor de compras recibidas (COP)", "Proveedores en el resultado"),
-                               cifras.values()))
+                               cifras.values(), strict=True))
     elif tipo.startswith("pagos-"):
         cifras = qs.aggregate(transacciones=Count("pk"), valor=Sum("monto", filter=recibido),
                               pendientes=Count("pk", filter=Q(estado=Pago.PENDIENTE)),
                               rechazados=Count("pk", filter=Q(estado=Pago.RECHAZADO)))
         indicadores.update(zip(("Transacciones", "Importe recibido (COP)", "Pendientes de verificación", "Rechazados"),
-                               cifras.values()))
+                               cifras.values(), strict=True))
 
     columnas = reporte.columnas
     agrupacion = datos.get("agrupar")
@@ -475,7 +484,7 @@ def consultar(tipo, reporte, datos, *, using=None):
             registros=Count("pk"), valor=Sum(importe, filter=vigentes)).order_by("-mes")
     elif agrupacion == "cliente":
         campos = ("cliente_id", "cliente__usuario__nombres", "cliente__usuario__apellidos")
-        columnas = tuple(zip(campos, ("Cliente", "Nombre", "Apellido"))) + (("registros", "Ventas"), ("valor", "Valor COP"))
+        columnas = tuple(zip(campos, ("Cliente", "Nombre", "Apellido"), strict=True)) + (("registros", "Ventas"), ("valor", "Valor COP"))
         qs = qs.exclude(estado=Factura.Estado.ANULADA).values(*campos).annotate(
             registros=Count("pk"), valor=Sum("total")).order_by("-valor", "cliente_id")
     elif agrupacion == "proveedor":
@@ -626,7 +635,7 @@ def _filas_reporte(qs, columnas, tipo):
         detalle = _detalle_por_lote(tipo, [fila[-1] for fila in lote], qs.db)
         for *fila, pk in lote:
             yield ["; ".join(dict.fromkeys(detalle[pk].get(campo, []))) if campo.startswith("detalle_") else valor
-                   for campo, valor in zip(campos, fila)]
+                   for campo, valor in zip(campos, fila, strict=True)]
 
 
 def celdas(qs, columnas, tipo):
@@ -644,7 +653,7 @@ def celdas(qs, columnas, tipo):
         choices["compra__estado"] = dict(Compra.ESTADOS)
     for fila in _filas_reporte(qs, columnas, tipo):
         resultado = []
-        for (campo, _), valor in zip(columnas, fila):
+        for (campo, _), valor in zip(columnas, fila, strict=True):
             if valor is None:
                 valor = ""
             elif isinstance(valor, bool):
