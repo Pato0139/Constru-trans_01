@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from apps.usuarios.models import Notificacion
+from config.db_preference import PREF_LOCAL, debe_usar_bd_remota, get_db_preference
 from config.utils import conexion_remota_disponible
 
 
@@ -54,27 +55,20 @@ def modo_context(request):
             "bd_etiqueta": "Remoto (Neon)",
         }
 
-    from django.core.cache import cache
-
     remota_configurada = "remota" in settings.DATABASES
+    preferencia = get_db_preference()
 
-    # Get remota_disponible from cache to avoid repeated expensive calls
-    cache_key = "core:conexion_remota_disponible"
-    remota_disponible = cache.get(cache_key)
-    if remota_disponible is None and remota_configurada:
-        remota_disponible = conexion_remota_disponible()
-    elif not remota_configurada:
+    if not remota_configurada:
         remota_disponible = False
-
-    try:
-        from config.db_preference import debe_usar_bd_remota
-
-        usando_remota = debe_usar_bd_remota() if remota_disponible else False
-    except (ImportError, Exception):
         usando_remota = False
-
-    session = getattr(request, "session", None)
-    preferencia = session.get("bd_preferida", "auto") if session else "auto"
+    elif preferencia == PREF_LOCAL:
+        # Cambiar de modo comprueba Neon al pulsar el botón. La barra no debe
+        # abrir una conexión remota para cargar una página local.
+        remota_disponible = cache.get("core:conexion_remota_disponible")
+        usando_remota = False
+    else:
+        remota_disponible = conexion_remota_disponible()
+        usando_remota = remota_disponible and debe_usar_bd_remota()
 
     if usando_remota:
         bd_etiqueta = "Remoto (Neon)"

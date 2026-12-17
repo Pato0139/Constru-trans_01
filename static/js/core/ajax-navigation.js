@@ -104,7 +104,7 @@ window.AppAjaxNavigation = (() => {
             }).catch(() => {}).finally(() => {
                 if (prefetchRequest === controller) prefetchRequest = null;
             });
-        }, 90);
+        }, 280);
     }
 
     const listFilters = '#userTabsContent [id^="filter-"], form[data-preserve-list-filters] :is(input, select)[name]';
@@ -584,9 +584,17 @@ window.AppAjaxNavigation = (() => {
         }
     }
 
+    const prefetchLinks = '.sidebar a[href], .mobile-bottom-nav a[href], .navbar a[href]';
     document.addEventListener('pointerover', (event) => {
-        const link = event.target?.closest?.('.sidebar a[href], .mobile-bottom-nav a[href], .navbar a[href]');
-        if (link) schedulePrefetch(link);
+        if (event.pointerType !== 'mouse' || navigator.connection?.saveData) return;
+        const link = event.target?.closest?.(prefetchLinks);
+        if (link && !link.contains(event.relatedTarget)) schedulePrefetch(link);
+    }, { passive: true });
+
+    document.addEventListener('pointerout', (event) => {
+        if (event.pointerType !== 'mouse') return;
+        const link = event.target?.closest?.(prefetchLinks);
+        if (link && !link.contains(event.relatedTarget)) cancelPrefetch();
     }, { passive: true });
 
     document.addEventListener('click', (event) => {
