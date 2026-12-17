@@ -23,7 +23,7 @@
 <!-- Tabla de Conductores -->
 <div class="table-container conductores-table-card p-0 rounded-4 shadow-sm" style="border: 1px solid var(--color-border);">
     <div class="card bg-surface border-0 shadow-sm p-3 mb-4 filter-bar-card standard-filter-bar" data-aos="fade-down">
-        <form method="GET" action="{% url 'usuarios:lista_conductores' %}" class="w-100 standard-filter-form">
+        <form method="GET" id="conductores-filter-form" action="{% url 'usuarios:lista_conductores' %}" class="w-100 standard-filter-form">
             <div class="standard-filter-layout">
                 <div class="standard-filter-label">
                     <span class="text-muted small fw-bold"><i class="bi bi-funnel"></i> FILTROS:</span>
@@ -39,15 +39,15 @@
                     <input type="text" name="licencia" class="form-control form-control-sm bg-surface text-main filter-input"
                            placeholder="Licencia..." value="{{ licencia }}">
                 </div>
-                <div class="standard-filter-field" style="flex: 1 1 140px; min-width: 120px;">
-                    <select name="categoria" class="form-select form-select-sm bg-surface text-main filter-select">
-                        <option value="">Categoría (Todas)</option>
-                        <option value="B1" {% if categoria == 'B1' %}selected{% endif %}>B1</option>
-                        <option value="B2" {% if categoria == 'B2' %}selected{% endif %}>B2</option>
-                        <option value="B3" {% if categoria == 'B3' %}selected{% endif %}>B3</option>
-                        <option value="C1" {% if categoria == 'C1' %}selected{% endif %}>C1</option>
-                        <option value="C2" {% if categoria == 'C2' %}selected{% endif %}>C2</option>
-                        <option value="C3" {% if categoria == 'C3' %}selected{% endif %}>C3</option>
+                <div class="standard-filter-field" style="flex: 1 1 120px; min-width: 110px;">
+                    <input type="text" name="vehiculo" class="form-control form-control-sm bg-surface text-main filter-input"
+                           placeholder="Placa..." value="{{ vehiculo }}">
+                </div>
+                <div class="standard-filter-field" style="flex: 1 1 145px; min-width: 130px;">
+                    <select name="envios" data-filter-label="Envíos" class="form-select form-select-sm bg-surface text-main filter-select">
+                        <option value="" {% if not envios_activos %}selected{% endif %}>Envíos (Todos)</option>
+                        <option value="activos" {% if envios_activos == 'activos' %}selected{% endif %}>Con envíos activos</option>
+                        <option value="sin_activos" {% if envios_activos == 'sin_activos' %}selected{% endif %}>Sin envíos activos</option>
                     </select>
                 </div>
                 <div class="standard-filter-field" style="flex: 1 1 140px; min-width: 120px;">
@@ -55,17 +55,6 @@
                         <option value="">Estado (Todos)</option>
                         <option value="activo" {% if estado == 'activo' %}selected{% endif %}>Activo</option>
                         <option value="inactivo" {% if estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
-                    </select>
-                </div>
-                <div class="standard-filter-field" style="flex: 1 1 120px; min-width: 110px;">
-                    <input type="text" name="vehiculo" class="form-control form-control-sm bg-surface text-main filter-input"
-                           placeholder="Placa..." value="{{ vehiculo }}">
-                </div>
-                <div class="standard-filter-field" style="flex: 1 1 145px; min-width: 130px;">
-                    <select name="envios" class="form-select form-select-sm bg-surface text-main filter-select">
-                        <option value="" {% if not envios_activos %}selected{% endif %}>Envíos (Todos)</option>
-                        <option value="activos" {% if envios_activos == 'activos' %}selected{% endif %}>Con envíos activos</option>
-                        <option value="sin_activos" {% if envios_activos == 'sin_activos' %}selected{% endif %}>Sin envíos activos</option>
                     </select>
                 </div>
                 <div class="standard-filter-actions">
@@ -81,7 +70,7 @@
     </div>
 
     <div class="conductores-scroll">
-        <table class="table table-hover align-middle mb-0 conductores-table no-datatable">
+        <table class="table table-hover align-middle mb-0 conductores-table no-datatable ct-table-auto">
             <thead>
                 <tr class="text-muted small text-uppercase" style="border-bottom: 1px solid var(--color-border); background: var(--item-bg);">
                     <th class="py-3 px-3 col-conductor">Conductor</th>
@@ -138,13 +127,86 @@
     padding: 0.9rem 0.75rem !important;
     vertical-align: middle;
 }
-.conductores-table .col-conductor { width: 25%; text-align: left !important; }
-.conductores-table .col-contacto { width: 13%; text-align: left !important; }
-.conductores-table .col-licencia { width: 14%; text-align: center !important; }
-.conductores-table .col-estado { width: 9%; text-align: center !important; }
-.conductores-table .col-vehiculo { width: 12%; text-align: center !important; }
-.conductores-table .col-envios { width: 11%; text-align: center !important; }
-.conductores-table .col-acciones { width: 16%; text-align: center !important; }
+.conductores-table .col-conductor { width: 22% !important; text-align: left !important; }
+.conductores-table .col-contacto { width: 11% !important; text-align: left !important; }
+.conductores-table .col-licencia { width: 16% !important; text-align: center !important; }
+.conductores-table .col-vehiculo { width: 12% !important; text-align: center !important; }
+.conductores-table .col-envios { width: 13% !important; text-align: center !important; }
+.conductores-table .col-estado { width: 11% !important; text-align: center !important; }
+.conductores-table .col-acciones { width: 15% !important; text-align: center !important; }
+
+.conductor-licencia-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    flex-wrap: nowrap;
+}
+
+.conductor-licencia-wrap .badge {
+    width: auto !important;
+    min-width: 0 !important;
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+    .conductores-table-card .filter-bar-card.ct-filter-enhanced {
+        padding-inline: 0 !important;
+        margin-bottom: 0.35rem !important;
+    }
+
+    .conductores-table-card #conductores-filter-form.ct-filter-form {
+        display: grid !important;
+        grid-template-columns: 22% 11% 16% 12% 13% 11% 15% !important;
+        column-gap: 0 !important;
+        row-gap: 0.75rem !important;
+        align-items: end !important;
+        width: 100% !important;
+    }
+
+    .conductores-table-card #conductores-filter-form .ct-filter-field {
+        padding-inline: 0.35rem;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .conductores-table-card #conductores-filter-form .ct-filter-field:has([name="q"]) {
+        grid-column: 1 / span 2;
+    }
+
+    .conductores-table-card #conductores-filter-form .ct-filter-field:has([name="licencia"]) {
+        grid-column: 3;
+    }
+
+    .conductores-table-card #conductores-filter-form .ct-filter-field:has([name="vehiculo"]) {
+        grid-column: 4;
+    }
+
+    .conductores-table-card #conductores-filter-form .ct-filter-field:has([name="envios"]) {
+        grid-column: 5;
+    }
+
+    .conductores-table-card #conductores-filter-form .ct-filter-field:has([name="estado"]) {
+        grid-column: 6;
+    }
+
+    .conductores-table-card #conductores-filter-form .ct-filter-actions {
+        grid-column: 7;
+        width: 100%;
+        margin: 0 !important;
+        padding-inline: 0.35rem !important;
+        justify-content: center;
+        flex-wrap: nowrap;
+        gap: 0.3rem;
+    }
+
+    .conductores-table-card #conductores-filter-form .ct-filter-actions .ct-filter-button {
+        padding: 0.42rem 0.42rem !important;
+        font-size: 0.75rem !important;
+        gap: 0.22rem;
+        white-space: nowrap !important;
+    }
+}
 
 .conductor-identity {
     display: flex;

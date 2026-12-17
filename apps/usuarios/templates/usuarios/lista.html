@@ -85,7 +85,7 @@
                 </div>
             </div>
 
-            <table class="table table-dark mb-0">
+            <table class="table table-dark mb-0 ct-table-auto">
                 <thead>
                     <tr class="usuario-table-header">
                         <th class="p-4 text-muted small fw-bold">Usuario</th>
@@ -193,7 +193,7 @@
                 </div>
             </div>
 
-            <table class="table table-dark mb-0">
+            <table class="table table-dark mb-0 ct-table-auto">
                 <thead>
                     <tr class="usuario-table-header">
                         <th class="p-4 text-muted small fw-bold">Usuario</th>
@@ -287,7 +287,7 @@
                 </div>
             </div>
 
-            <table class="table table-dark mb-0">
+            <table class="table table-dark mb-0 ct-table-auto">
                 <thead>
                     <tr class="usuario-table-header">
                         <th class="p-4 text-muted small fw-bold">Usuario</th>
@@ -381,7 +381,7 @@
                 </div>
             </div>
 
-            <table class="table table-dark mb-0">
+            <table class="table table-dark mb-0 ct-table-auto">
                 <thead>
                     <tr class="usuario-table-header">
                         <th class="p-4 text-muted small fw-bold">Usuario</th>
@@ -461,5 +461,64 @@
         {% include "partials/ajax_pagination.html" with page_obj=admins tbody_id="usuarios-admins-tbody" page_param="page_admins" %}
     </div>
 </div>
+
+<style>
+@media (min-width: 992px) {
+    #userTabsContent .filter-bar-card.ct-filter-enhanced {
+        padding-inline: 0 !important;
+        margin-bottom: 0.35rem !important;
+    }
+
+    #userTabsContent #general .filter-bar-card.ct-filter-enhanced.ct-filter-form {
+        display: grid !important;
+        grid-template-columns: 26% 12% 24% 14% 24% !important;
+        column-gap: 0 !important;
+        row-gap: 0.75rem !important;
+        align-items: end !important;
+        width: 100% !important;
+    }
+
+    #userTabsContent :is(#clientes, #conductores, #admins) .filter-bar-card.ct-filter-enhanced.ct-filter-form {
+        display: grid !important;
+        grid-template-columns: 30% 30% 16% 24% !important;
+        column-gap: 0 !important;
+        row-gap: 0.75rem !important;
+        align-items: end !important;
+        width: 100% !important;
+    }
+
+    #userTabsContent .ct-filter-form .ct-filter-field {
+        padding-inline: 0.5rem;
+        min-width: 0;
+        width: 100%;
+    }
+
+    #userTabsContent .ct-filter-form .ct-filter-actions {
+        width: 100%;
+        margin: 0 !important;
+        padding-inline: 0.5rem !important;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        gap: 0.4rem;
+    }
+
+    #userTabsContent table.ct-table-auto,
+    #userTabsContent .dataTables_wrapper table.ct-table-auto {
+        width: 100% !important;
+        table-layout: fixed !important;
+    }
+
+    #userTabsContent #general table.ct-table-auto > thead > tr > th:nth-child(1) { width: 26% !important; }
+    #userTabsContent #general table.ct-table-auto > thead > tr > th:nth-child(2) { width: 12% !important; }
+    #userTabsContent #general table.ct-table-auto > thead > tr > th:nth-child(3) { width: 24% !important; }
+    #userTabsContent #general table.ct-table-auto > thead > tr > th:nth-child(4) { width: 14% !important; }
+    #userTabsContent #general table.ct-table-auto > thead > tr > th:nth-child(5) { width: 24% !important; }
+
+    #userTabsContent :is(#clientes, #conductores, #admins) table.ct-table-auto > thead > tr > th:nth-child(1) { width: 30% !important; }
+    #userTabsContent :is(#clientes, #conductores, #admins) table.ct-table-auto > thead > tr > th:nth-child(2) { width: 30% !important; }
+    #userTabsContent :is(#clientes, #conductores, #admins) table.ct-table-auto > thead > tr > th:nth-child(3) { width: 16% !important; }
+    #userTabsContent :is(#clientes, #conductores, #admins) table.ct-table-auto > thead > tr > th:nth-child(4) { width: 24% !important; }
+}
+</style>
 
 {% endblock %}

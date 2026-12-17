@@ -36,10 +36,12 @@ logger = logging.getLogger(__name__)
 @admin_required
 def lista_compras(request):
     proveedor = request.GET.get("proveedor", "").strip()
+    fecha = request.GET.get("fecha", "").strip()
     fecha_desde = request.GET.get("fecha_desde", "").strip()
     fecha_hasta = request.GET.get("fecha_hasta", "").strip()
     factura = request.GET.get("factura", "").strip()
     material = request.GET.get("material", "").strip()
+    registrado_por = request.GET.get("registrado_por", "").strip()
 
     compras = Compra.objects.select_related("proveedor", "usuario").prefetch_related(
         Prefetch(
@@ -51,7 +53,12 @@ def lista_compras(request):
 
     estado = request.GET.get("estado", "").strip()
     if proveedor:
-        compras = compras.filter(proveedor__nombre_empresa__icontains=proveedor)
+        compras = compras.filter(
+            Q(proveedor__nombre_empresa__icontains=proveedor)
+            | Q(proveedor__nit__icontains=proveedor)
+        )
+    if fecha:
+        compras = compras.filter(fecha_compra__date=fecha)
     if fecha_desde:
         compras = compras.filter(fecha_compra__date__gte=fecha_desde)
     if fecha_hasta:
@@ -63,27 +70,41 @@ def lista_compras(request):
             Q(detalles__material_nombre__icontains=material)
             | Q(detalles__material__nombre__icontains=material)
         ).distinct()
+    if registrado_por:
+        compras = compras.filter(
+            Q(usuario__email__icontains=registrado_por)
+            | Q(usuario__username__icontains=registrado_por)
+            | Q(usuario__nombres__icontains=registrado_por)
+            | Q(usuario__apellidos__icontains=registrado_por)
+        )
     if estado:
         compras = compras.filter(estado=estado)
 
     filter_fields = [
+        {"type": "text", "name": "factura", "label": "Orden", "placeholder": "Orden...", "value": factura, "size": "2"},
         {
             "type": "text",
             "name": "proveedor",
             "label": "Proveedor",
-            "placeholder": "Proveedor",
+            "placeholder": "Proveedor o NIT...",
             "value": proveedor,
             "size": "3",
         },
-        {"type": "date", "name": "fecha_desde", "label": "Desde", "placeholder": "Desde", "value": fecha_desde, "size": "2"},
-        {"type": "date", "name": "fecha_hasta", "label": "Hasta", "placeholder": "Hasta", "value": fecha_hasta, "size": "2"},
-        {"type": "text", "name": "factura", "label": "Factura / entrada", "placeholder": "Factura / entrada", "value": factura, "size": "2"},
+        {"type": "date", "name": "fecha", "label": "Fecha", "placeholder": "Fecha", "value": fecha, "size": "2"},
         {
             "type": "text",
             "name": "material",
             "label": "Material",
-            "placeholder": "Material",
+            "placeholder": "Material...",
             "value": material,
+            "size": "3",
+        },
+        {
+            "type": "text",
+            "name": "registrado_por",
+            "label": "Registrado por",
+            "placeholder": "Usuario o correo...",
+            "value": registrado_por,
             "size": "3",
         },
         {
@@ -116,7 +137,7 @@ def lista_compras(request):
             "proveedor": proveedor,
             "material": material,
             "filter_fields": filter_fields,
-            "has_filters": any([proveedor, fecha_desde, fecha_hasta, factura, material, estado]),
+            "has_filters": any([proveedor, fecha, fecha_desde, fecha_hasta, factura, material, registrado_por, estado]),
         },
     )
 

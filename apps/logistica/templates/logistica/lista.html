@@ -102,5 +102,84 @@
         background: #1a1a1a;
         color: white;
     }
+
+    @media (min-width: 992px) {
+        .inventory-materials-container .filter-bar-card.ct-filter-enhanced {
+            padding-inline: 0 !important;
+            margin-bottom: 0.35rem !important;
+        }
+
+        .inventory-materials-container #filterForm.ct-filter-form {
+            display: grid !important;
+            grid-template-columns: 7% 11% 15% 14% 21% 17% 15% !important;
+            column-gap: 0 !important;
+            row-gap: 0.75rem !important;
+            align-items: end !important;
+            width: 100% !important;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-field {
+            padding-inline: 0.4rem;
+            min-width: 0;
+            width: 100%;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-field:has([name="placa"]) {
+            grid-column: 1 / span 2;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-field:has([name="tipo"]) {
+            grid-column: 3;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-field:has([name="orden"]) {
+            grid-column: 4;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-field:has([name="conductor"]) {
+            grid-column: 5;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-field:has([name="estado"]) {
+            grid-column: 6;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-actions {
+            grid-column: 7;
+            width: 100%;
+            margin: 0 !important;
+            padding-inline: 0.4rem !important;
+            justify-content: center;
+            flex-wrap: nowrap;
+            gap: 0.35rem;
+        }
+
+        .inventory-materials-container #filterForm .ct-filter-actions .ct-filter-button {
+            padding: 0.42rem 0.45rem !important;
+            font-size: 0.78rem !important;
+            gap: 0.25rem;
+            white-space: nowrap !important;
+        }
+
+        .inventory-materials-container table.table {
+            width: 100% !important;
+            table-layout: fixed !important;
+        }
+
+        .inventory-materials-container table.table > thead > tr > th:nth-child(1) { width: 7% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(2) { width: 11% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(3) { width: 15% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(4) { width: 14% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(5) { width: 21% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(6) { width: 17% !important; }
+        .inventory-materials-container table.table > thead > tr > th:nth-child(7) {
+            width: 15% !important;
+            text-align: center !important;
+        }
+
+        .inventory-materials-container table.table > tbody > tr > td:nth-child(7) {
+            text-align: center !important;
+        }
+    }
 </style>
 {% endblock %}

@@ -96,7 +96,7 @@ def lista_vehiculos(request):
         else:
             vehiculos = vehiculos.filter(placa__icontains=placa)
     if tipo:
-        vehiculos = vehiculos.filter(tipo_vehiculo__icontains=tipo)
+        vehiculos = vehiculos.filter(tipo_vehiculo__iexact=tipo)
     if estado:
         vehiculos = vehiculos.filter(estado=estado)
     if query:
@@ -113,6 +113,22 @@ def lista_vehiculos(request):
     }
     vehiculos = vehiculos.order_by(*orden_map.get(orden, orden_map["recientes"]))
 
+    tipos_disponibles = {}
+    for valor_tipo in (
+        _vehiculos_con_fallback_seguro()
+        .exclude(tipo_vehiculo__isnull=True)
+        .exclude(tipo_vehiculo__exact="")
+        .values_list("tipo_vehiculo", flat=True)
+        .distinct()
+    ):
+        limpio = " ".join(str(valor_tipo).split())
+        if not limpio:
+            continue
+        clave = limpio.casefold()
+        if clave not in tipos_disponibles or (limpio[0].isupper() and not tipos_disponibles[clave][0].isupper()):
+            tipos_disponibles[clave] = limpio
+    tipos_opciones = sorted(tipos_disponibles.values(), key=str.casefold)
+
     filter_fields = [
         {
             "type": "text",
@@ -124,19 +140,39 @@ def lista_vehiculos(request):
             "size": "3",
         },
         {
+            "type": "select",
+            "name": "tipo",
+            "label": "Tipo",
+            "placeholder": "Tipo (Todos)",
+            "value": tipo or "",
+            "size": "3",
+            "options": [
+                {
+                    "value": opcion,
+                    "label": opcion,
+                    "selected": bool(tipo) and opcion.casefold() == tipo.casefold(),
+                }
+                for opcion in tipos_opciones
+            ],
+        },
+        {
+            "type": "select",
+            "name": "orden",
+            "label": "Ordenar por",
+            "placeholder": "Más recientes",
+            "value": orden if orden != "recientes" else "",
+            "size": "3",
+            "options": [
+                {"value": "placa", "label": "Placa (A-Z)", "selected": orden == "placa"},
+                {"value": "capacidad", "label": "Mayor capacidad", "selected": orden == "capacidad"},
+            ],
+        },
+        {
             "type": "text",
             "name": "conductor",
             "label": "Conductor",
             "placeholder": "Buscar por nombre o apellido",
             "value": conductor,
-        },
-        {
-            "type": "text",
-            "name": "tipo",
-            "label": "Tipo",
-            "placeholder": "Tipo de vehículo",
-            "value": tipo or "",
-            "size": "3",
         },
         {
             "type": "select",
@@ -158,18 +194,6 @@ def lista_vehiculos(request):
                     "label": "Fuera de Servicio",
                     "selected": estado == "fuera_de_servicio",
                 },
-            ],
-        },
-        {
-            "type": "select",
-            "name": "orden",
-            "label": "Ordenar por",
-            "placeholder": "Más recientes",
-            "value": orden if orden != "recientes" else "",
-            "size": "3",
-            "options": [
-                {"value": "placa", "label": "Placa (A-Z)", "selected": orden == "placa"},
-                {"value": "capacidad", "label": "Mayor capacidad", "selected": orden == "capacidad"},
             ],
         },
     ]

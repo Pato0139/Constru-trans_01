@@ -63,6 +63,7 @@ def movimientos_lista(request):
     if usuario:
         movimientos = movimientos.filter(
             Q(usuario__username__icontains=usuario)
+            | Q(usuario__email__icontains=usuario)
             | Q(usuario__nombres__icontains=usuario)
             | Q(usuario__apellidos__icontains=usuario)
             | Q(usuario__first_name__icontains=usuario)
@@ -110,16 +111,9 @@ def movimientos_lista(request):
         },
         {
             "type": "text",
-            "name": "cantidad",
-            "label": "Cantidad",
-            "placeholder": "Cantidad",
-            "value": cantidad,
-        },
-        {
-            "type": "text",
             "name": "usuario",
             "label": "Usuario",
-            "placeholder": "Usuario",
+            "placeholder": "Nombre o correo...",
             "value": usuario,
         },
     ]
