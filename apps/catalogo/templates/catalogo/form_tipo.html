@@ -22,13 +22,28 @@
             </div>
 
             {% if form.errors %}
-                <div class="alert alert-danger rounded-4 px-4 mb-4 border-0 shadow-sm animate__animated animate__shakeX u-inline-d124d549e7">
+                <div class="alert alert-danger rounded-4 px-4 mb-4 border-0 shadow-sm animate__animated animate__shakeX u-inline-d124d549e7" role="alert" aria-live="assertive">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
                     {% for field in form %}
                         {% for error in field.errors %}
                             <div>{{ field.label }}: {{ error }}</div>
                         {% endfor %}
                     {% endfor %}
+                </div>
+            {% endif %}
+
+            {% if advertir_similitud and form.similitudes %}
+                <div class="alert alert-warning rounded-4 px-4 mb-4" role="alert" aria-live="polite">
+                    <strong><i class="bi bi-exclamation-circle me-2"></i>Revisa estas categorías parecidas</strong>
+                    <p class="mb-2 mt-1">No son duplicados exactos. Confirma si de verdad necesitas crear este nombre:</p>
+                    <ul class="mb-0">
+                        {% for similar in form.similitudes %}
+                            <li><a href="{% url 'catalogo:tipos_material_lista' %}?codigo={{ similar.codigo|urlencode }}" target="_blank" rel="noopener">{{ similar.nombre }} ({{ similar.codigo }})</a></li>
+                        {% endfor %}
+                    </ul>
                 </div>
             {% endif %}
 
@@ -49,7 +64,7 @@
                         {% endif %}
                     </div>
                     {% if action == 'crear' %}
-                        <div class="form-text text-white-50 small mt-1">El código no podrá ser cambiado después de la creación. Escríbalo todo en mayúsculas sin espacios.</div>
+                        <div class="form-text text-white-50 small mt-1">Máximo 7 caracteres. Escríbalo en mayúsculas y sin espacios; no podrá cambiarse después de crear la categoría.</div>
                     {% endif %}
                 </div>
 
@@ -61,12 +76,20 @@
                         </span>
                         {{ form.nombre_empresa }}
                     </div>
+                    <div class="form-text text-white-50 small mt-1">Máximo 30 caracteres. Si el nombre se parece a otra categoría, el sistema te pedirá confirmarlo.</div>
                 </div>
 
                 <div class="d-grid gap-3">
+                    {% if advertir_similitud %}
+                    <button type="submit" name="confirmar_similitud" value="1" class="btn btn-gold rounded-pill py-3 fw-900 shadow-sm text-uppercase u-inline-37b2cef266">
+                        <i class="bi bi-check2-circle me-2"></i> Continuar de todos modos
+                    </button>
+                    <a href="{% url 'catalogo:tipos_material_lista' %}" class="btn btn-outline-light rounded-pill py-3">Cancelar</a>
+                    {% else %}
                     <button type="submit" class="btn btn-gold rounded-pill py-3 fw-900 shadow-sm text-uppercase u-inline-37b2cef266" aria-label="Enviar formulario" data-tooltip="Enviar formulario" title="Enviar formulario">
                         <i class="bi bi-check2-circle me-2"></i> {% if action == 'crear' %}Guardar Tipo{% else %}Actualizar Tipo{% endif %}
                     </button>
+                    {% endif %}
                     <a href="{% url 'catalogo:tipos_material_lista' %}" class="btn btn-outline-light rounded-pill py-3 opacity-75 hover-opacity-100 u-inline-20f19d2528" aria-label="Volver" data-tooltip="Volver" title="Volver">
                         <i class="bi bi-arrow-left me-2"></i> Cancelar y Volver
                     </a>

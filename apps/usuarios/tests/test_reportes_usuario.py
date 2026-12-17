@@ -51,6 +51,9 @@ class ReporteUsuarioTests(TestCase):
         descarga = reverse("usuarios:descargar_reporte_usuario", args=[self.cliente.pk, "excel"])
         descarga_pdf = reverse("usuarios:descargar_reporte_usuario", args=[self.cliente.pk, "pdf"])
         response = self.client.get(reverse("usuarios:lista_usuarios"))
+        self.assertNotContains(response, f'href="{descarga}?origen=default"')
+        self.assertNotContains(response, f'href="{descarga_pdf}?origen=default"')
+        response = self.client.get(reverse("reportes:reportes_admin"), {"area": "clientes"})
         self.assertContains(response, f'href="{descarga}?origen=default"')
         self.assertContains(response, f'href="{descarga_pdf}?origen=default"')
 
@@ -61,7 +64,8 @@ class ReporteUsuarioTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(f"reporte_usuario_{usuario.pk}.xlsx", response["Content-Disposition"])
                 libro = load_workbook(BytesIO(response.content))
-                resumen = dict(list(libro["Resumen"].values)[1:])
+                hoja = libro["Reporte"]
+                resumen = {fila[0]: fila[2] for fila in hoja.values if fila[0] is not None}
                 self.assertEqual(resumen["ID del usuario"], usuario.pk)
                 self.assertEqual(
                     resumen["Fecha de registro"].date(), timezone.localdate(usuario.date_joined),
@@ -72,7 +76,11 @@ class ReporteUsuarioTests(TestCase):
                     )),
                     totales,
                 )
-                filas = {fila[0]: fila for fila in list(libro["Pedidos"].values)[1:]}
+                self.assertEqual(libro.sheetnames, ["Reporte"])
+                self.assertEqual(len(hoja._images), 1)
+                inicio = int(hoja.print_title_rows.split(":")[0].replace("$", "")) + 1
+                filas = {fila[0]: fila for fila in hoja.iter_rows(min_row=inicio, values_only=True)
+                         if isinstance(fila[0], int)}
                 if usuario == self.cliente:
                     self.assertEqual(set(filas), {
                         self.pendiente.pk, self.cancelado.pk, self.entregado.pk,
@@ -96,18 +104,20 @@ class ReporteUsuarioTests(TestCase):
         self.client.force_login(self.admin)
         url = reverse("usuarios:descargar_reporte_usuario", args=[self.conductor.pk, "excel"])
         lista = self.client.get(reverse("usuarios:lista_usuarios"), {"tab": "conductores"})
-        self.assertContains(lista, f'href="{url}?origen=default"')
+        self.assertNotContains(lista, f'href="{url}?origen=default"')
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         libro = load_workbook(BytesIO(response.content))
-        resumen = dict(list(libro["Resumen"].values)[1:])
+        hoja = libro["Reporte"]
+        resumen = {fila[0]: fila[2] for fila in hoja.values if fila[0] is not None}
         self.assertEqual(resumen["Entregas asignadas"], 1)
         self.assertEqual(resumen["Entregadas con éxito"], 1)
-        filas = list(libro["Entregas"].values)[1:]
+        inicio = int(hoja.print_title_rows.split(":")[0].replace("$", "")) + 1
+        filas = list(hoja.iter_rows(min_row=inicio, values_only=True))
         self.assertEqual([(fila[0], fila[1]) for fila in filas], [
             (self.entrega.pk, self.entregado.pk),
         ])
-        self.assertEqual(libro["Entregas"]["E1"].value, "Destino")
+        self.assertEqual(hoja.cell(inicio - 1, 5).value, "Destino")
         self.assertEqual(filas[0][4], self.entrega.direccion_entrega)
         self.assertIsNotNone(filas[0][6])
 
@@ -118,7 +128,7 @@ class ReporteUsuarioTests(TestCase):
         for direccion in ("Duitama - Calle 15", ""):
             Pedido.objects.filter(pk=self.entregado.pk).update(direccion_destino=direccion)
             libro = load_workbook(BytesIO(self.client.get(url).content))
-            self.assertEqual(libro["Entregas"]["E2"].value, direccion or "Sin registrar")
+            self.assertEqual(libro["Reporte"].cell(int(libro["Reporte"].print_title_rows.split(":")[0].replace("$", "")) + 1, 5).value, direccion or "Sin registrar")
 
     def test_cliente_no_puede_descargar_reportes_administrativos(self):
         self.client.force_login(self.cliente)

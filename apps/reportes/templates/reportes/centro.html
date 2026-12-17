@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load static l10n %}
+{% block title %}Centro de reportes · ConstruTrans{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/reportes/centro.css' %}?v=9">
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/reportes/centro.js' %}?v=11" defer></script>
+{% endblock %}
+{% block content %}
+<div class="centro-reportes" data-reportes>
+    <header class="centro-cabecera">
+        <div>
+            <h1>Centro de reportes</h1>
+            <p>Consulta, analiza y exporta información de las diferentes áreas de ConstruTrans.</p>
+        </div>
+        {% if area %}
+        <a class="centro-boton-nav centro-boton-categorias" href="{% url 'reportes:reportes_admin' %}">
+            <i class="bi bi-grid" aria-hidden="true"></i> Todas las categorías
+        </a>
+        {% endif %}
+    </header>
+    {% if categorias %}
+    <nav aria-label="Categorías de reportes" class="centro-categorias">
+        {% for clave, titulo, descripcion, icono in categorias %}
+        <a href="?area={{ clave }}"><i class="bi bi-{{ icono }}" aria-hidden="true"></i><span><strong>{{ titulo }}</strong><small>{{ descripcion }}</small></span></a>
+        {% endfor %}
+    </nav>
+    {% else %}
+    <section class="centro-panel" aria-labelledby="reporte-titulo">
+        <a class="centro-boton-nav centro-volver" href="{% url 'reportes:reportes_admin' %}">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver al Centro de reportes
+        </a>
+        <header class="centro-reporte-titulo">
+            <h2 id="reporte-titulo">{{ titulo_vista }}</h2>
+            <p>{{ reporte.descripcion }}</p>
+            {% if tipo == 'existencias' %}<a href="?area=inventario&amp;reporte=movimientos">Consultar historial de movimientos</a>{% endif %}
+            {% if tipo == 'movimientos' %}<a href="?area=inventario">Volver al inventario vigente</a>{% endif %}
+        </header>
+        {% include "reportes/_centro_resumen.html" %}
+        <form method="get" id="centro-filtros" class="centro-filtros">
+            <input type="hidden" name="area" value="{{ area }}">
+            <input type="hidden" name="reporte" value="{{ tipo }}">
+            {{ form.non_field_errors }}
+            {% if form.periodo %}
+            <div class="centro-campos centro-fechas" role="group" aria-label="Período del reporte">
+                <div>
+                    <label for="{{ form.periodo.id_for_label }}">Período general</label>
+                    <select id="{{ form.periodo.id_for_label }}" name="periodo" data-app-select-native>
+                        <option value="" {% if not form.periodo.value or form.periodo.value == 'rango' %}selected{% endif %}>Sin período predefinido</option>
+                        {% for clave, etiqueta in form.periodo.field.choices %}
+                            {% if clave and clave != 'rango' %}<option value="{{ clave }}" {% if form.periodo.value == clave %}selected{% endif %}>{{ etiqueta }}</option>{% endif %}
+                        {% endfor %}
+                    </select>
+                    {{ form.periodo.errors }}
+                </div>
+                <div>{{ form.desde.label_tag }}{{ form.desde }}{{ form.desde.errors }}</div>
+                <div>{{ form.hasta.label_tag }}{{ form.hasta }}{{ form.hasta.errors }}</div>
+            </div>
+            {% endif %}
+            <div class="centro-campos centro-campos-principales">
+                {% for campo in form %}
+                    {% if campo.name != 'periodo' and campo.name != 'desde' and campo.name != 'hasta' %}
+                    <div {% if campo.name == 'estado' and 'pagos' in tipo %}class="centro-estado-pago"{% endif %}>{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <div class="centro-acciones">
+                <a class="centro-control" href="?area={{ area }}&amp;reporte={{ tipo }}"><i class="bi bi-eraser" aria-hidden="true"></i> Limpiar filtros</a>
+                <button type="submit" class="centro-control centro-aplicar"><i class="bi bi-funnel" aria-hidden="true"></i> <span>Aplicar filtros</span></button>
+            </div>
+        </form>
+        <p class="centro-estado mb-0" data-busqueda-reporte role="status"></p>
+        {% include "reportes/_centro_resultados.html" %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

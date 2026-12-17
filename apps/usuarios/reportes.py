@@ -3,10 +3,9 @@ from datetime import datetime
 from decimal import Decimal
 from xml.sax.saxutils import escape
 
+from django.contrib.staticfiles import finders
 from django.db.models import Q
 from django.utils import timezone
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -14,9 +13,8 @@ from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, 
 
 from apps.logistica.models import Entrega
 from apps.pedidos.models import Pedido
+from apps.reportes.excel import construir_excel
 
-FORMATO_FECHA = "dd/mm/yyyy hh:mm"
-FORMATO_COP = '"$"#,##0.00'
 COLUMNAS_PEDIDOS = ["Pedido", "Solicitado el", "Estado", "Entregado el", "Total del pedido (COP)"]
 COLUMNAS_ENTREGAS = ["Entrega", "Pedido", "Vehículo", "Estado", "Destino", "Salida", "Entrega efectiva"]
 
@@ -25,14 +23,6 @@ def _fecha_excel(fecha):
     if fecha is not None and timezone.is_aware(fecha):
         return timezone.localtime(fecha).replace(tzinfo=None)
     return fecha
-
-
-def _formatear_hoja(hoja, anchos):
-    for celda, ancho in zip(hoja[1], anchos, strict=True):
-        celda.font = Font(bold=True, color="FFFFFF")
-        celda.fill = PatternFill(fill_type="solid", fgColor="4472C4")
-        hoja.column_dimensions[celda.column_letter].width = ancho
-    hoja.freeze_panes = "A2"
 
 
 def _datos_reporte_cliente(usuario):
@@ -122,39 +112,13 @@ def _datos_reporte(usuario):
     return resumen, "", [], [], ()
 
 
-def _agregar_fila_excel(hoja, fila):
-    hoja.append(fila)
-    for celda in hoja[hoja.max_row]:
-        if isinstance(celda.value, str):
-            celda.data_type = "s"
-        elif isinstance(celda.value, datetime):
-            celda.number_format = FORMATO_FECHA
-        elif isinstance(celda.value, Decimal):
-            celda.number_format = FORMATO_COP
-
-
 def generar_reporte_usuario(usuario):
-    datos_resumen, titulo_historial, columnas, datos_historial, _ = _datos_reporte(usuario)
-    libro = Workbook()
-    resumen = libro.active
-    resumen.title = "Resumen"
-    resumen.append(["Indicador", "Valor"])
-    for fila in datos_resumen:
-        _agregar_fila_excel(resumen, fila)
-    _formatear_hoja(resumen, (41, 46))
-    if titulo_historial:
-        historial = libro.create_sheet(titulo_historial)
-        historial.append(columnas)
-        for fila in datos_historial:
-            _agregar_fila_excel(historial, fila)
-        _formatear_hoja(historial, (27,) * len(columnas))
-        if "Destino" in columnas:
-            destino = historial[1][columnas.index("Destino")].column_letter
-            historial.column_dimensions[destino].width = 48
-            for celda in historial[destino][1:]:
-                celda.alignment = Alignment(wrap_text=True, vertical="center")
-        historial.auto_filter.ref = historial.dimensions
-    return libro
+    resumen, titulo_historial, columnas, filas, _ = _datos_reporte(usuario)
+    return construir_excel(
+        f"Reporte individual · {usuario.get_rol_display()}",
+        [("Generado", _fecha_excel(timezone.now())), *resumen],
+        columnas, filas, seccion=titulo_historial,
+    )
 
 
 def _fecha_pdf(fecha):
@@ -193,8 +157,9 @@ def generar_reporte_usuario_pdf(usuario, destino):
     estilos = getSampleStyleSheet()
     doc = SimpleDocTemplate(
         destino, pagesize=A4, leftMargin=36, rightMargin=36,
-        topMargin=36, bottomMargin=36, title="Reporte general del usuario",
+        topMargin=82, bottomMargin=36, title="Reporte general del usuario",
     )
+    logo = finders.find("img/Logo1.jpeg")
     filas_resumen = [["Indicador", "Valor"]]
     for etiqueta, valor in resumen:
         if isinstance(valor, str):
@@ -222,6 +187,14 @@ def generar_reporte_usuario_pdf(usuario, destino):
         contenido.append(Paragraph("Aún no hay registros.", estilos["BodyText"]))
 
     def pie_pagina(canvas, documento):
+        if logo:
+            canvas.drawImage(logo, documento.leftMargin, A4[1] - 67, width=62, height=44,
+                             preserveAspectRatio=True, mask="auto")
+        canvas.setFont("Helvetica-Bold", 13)
+        canvas.setFillColor(colors.HexColor("#172B49"))
+        canvas.drawString(documento.leftMargin + (72 if logo else 0), A4[1] - 48, "ConstruTrans")
+        canvas.setStrokeColor(colors.HexColor("#F59E0B"))
+        canvas.line(documento.leftMargin, A4[1] - 73, A4[0] - documento.rightMargin, A4[1] - 73)
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(colors.HexColor("#526477"))
         canvas.drawRightString(A4[0] - documento.rightMargin, 20, f"Página {documento.page}")

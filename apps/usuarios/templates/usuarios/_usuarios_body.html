@@ -84,7 +84,7 @@
                     </td>
                     <td class="p-4 align-middle">
                         <div class="d-flex gap-2">
-                            {% include "usuarios/_acciones_reporte.html" with usuario_reporte=u %}
+                            {% if u.rol != "cliente" and u.rol != "conductor" %}{% include "usuarios/_acciones_reporte.html" with usuario_reporte=u %}{% endif %}
                             <a href="{% url 'usuarios:editar_usuario' u.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                 <i class="bi bi-pencil"></i>
                             </a>
@@ -180,7 +180,6 @@
                     </td>
                     <td class="p-4 align-middle">
                         <div class="d-flex gap-2">
-                            {% include "usuarios/_acciones_reporte.html" with usuario_reporte=cliente %}
                             <a href="{% url 'usuarios:editar_usuario' cliente.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                 <i class="bi bi-pencil"></i>
                             </a>
@@ -274,7 +273,6 @@
                     </td>
                     <td class="p-4 align-middle">
                         <div class="d-flex gap-2">
-                            {% include "usuarios/_acciones_reporte.html" with usuario_reporte=conductor %}
                             <a href="{% url 'usuarios:editar_usuario' conductor.id %}" class="btn btn-sm btn-action btn-action-edit" title="Editar">
                                 <i class="bi bi-pencil"></i>
                             </a>

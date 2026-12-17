@@ -32,7 +32,7 @@
                 <h3 id="consultar-reportes">Reporte por fechas</h3>
                 <p>Elige un mes completo o indica una fecha inicial, una final o ambas.</p>
             </div>
-            <a href="{% url 'reportes:reportes_admin' %}" class="report-tools__clear">
+            <a href="{% url 'reportes:reportes_clasico' %}" class="report-tools__clear">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Cambiar tipo de reporte
             </a>
         </header>
@@ -49,7 +49,7 @@
                 <label for="consulta-rango"><i class="bi bi-calendar-range" aria-hidden="true"></i> Rango personalizado</label>
             </div>
 
-            <form method="get" action="{% url 'reportes:reportes_admin' %}"
+            <form method="get" action="{% url 'reportes:reportes_clasico' %}"
                 id="form-consulta-mes" class="report-period__form">
                 <input type="hidden" name="consulta" value="fechas">
                 <input type="hidden" name="generar" value="1">
@@ -74,12 +74,12 @@
                     </div>
                 </div>
                 <div class="report-month-actions">
-                    <a href="{% url 'reportes:reportes_admin' %}?consulta=fechas" class="btn btn-outline-secondary report-period__submit">Limpiar</a>
+                    <a href="{% url 'reportes:reportes_clasico' %}?consulta=fechas" class="btn btn-outline-secondary report-period__submit">Limpiar</a>
                     <button type="submit" class="btn btn-premium-gold report-period__submit">Generar consulta</button>
                 </div>
             </form>
 
-            <form method="get" action="{% url 'reportes:reportes_admin' %}"
+            <form method="get" action="{% url 'reportes:reportes_clasico' %}"
                 id="form-consulta-rango" class="report-period__form" data-filter-panel data-filter-apply-label="Generar consulta">
                 <input type="hidden" name="selector" value="rango">
                 <input type="hidden" name="consulta" value="fechas">
@@ -92,7 +92,7 @@
                     {{ periodo_form.hasta.label_tag }}
                     {{ periodo_form.hasta }}
                 </div>
-                <a href="{% url 'reportes:reportes_admin' %}?consulta=fechas&amp;selector=rango" class="filter-clear-btn">Limpiar filtros</a>
+                <a href="{% url 'reportes:reportes_clasico' %}?consulta=fechas&amp;selector=rango" class="filter-clear-btn">Limpiar filtros</a>
                 <button type="submit" class="btn btn-premium-gold report-period__submit">Generar consulta</button>
             </form>
         </fieldset>
@@ -106,7 +106,7 @@
             </div>
         </header>
         <div class="report-choice">
-            <a class="report-choice__card" href="{% url 'reportes:reportes_admin' %}?consulta=fechas">
+            <a class="report-choice__card" href="{% url 'reportes:reportes_clasico' %}?consulta=fechas">
                 <span class="report-choice__icon"><i class="bi bi-calendar-range" aria-hidden="true"></i></span>
                 <span>
                     <strong>Reporte por fechas</strong>
@@ -114,7 +114,7 @@
                 </span>
                 <i class="bi bi-arrow-right report-choice__arrow" aria-hidden="true"></i>
             </a>
-            <a class="report-choice__card" href="{% url 'reportes:reportes_admin' %}?consulta=general">
+            <a class="report-choice__card" href="{% url 'reportes:reportes_clasico' %}?consulta=general">
                 <span class="report-choice__icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
                 <span>
                     <strong>Reporte general</strong>
@@ -139,11 +139,11 @@
                 {% if modo_consulta == "general" %}<p>Incluye toda la información histórica disponible.</p>{% endif %}
             </div>
             {% if modo_consulta == "fechas" %}
-            <a href="{% url 'reportes:reportes_admin' %}?{{ query_editar }}" class="report-tools__clear">
+            <a href="{% url 'reportes:reportes_clasico' %}?{{ query_editar }}" class="report-tools__clear">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Cambiar período
             </a>
             {% else %}
-            <a href="{% url 'reportes:reportes_admin' %}" class="report-tools__clear">
+            <a href="{% url 'reportes:reportes_clasico' %}" class="report-tools__clear">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Cambiar tipo de reporte
             </a>
             {% endif %}

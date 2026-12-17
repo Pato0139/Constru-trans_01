@@ -273,6 +273,9 @@ if database_url:
 # internet. Las consultas de negocio se enrutan a Neon cuando hay conexión.
 OFFLINE_MODE = env("OFFLINE_MODE")
 
+# Umbral de coincidencia aproximada para advertencias de nombres de categoría.
+DUPLICADOS_SIMILITUD_UMBRAL = env.float("DUPLICADOS_SIMILITUD_UMBRAL", default=0.78)
+
 DATABASES = {
     "default": LOCAL_DATABASE,
     "local": LOCAL_DATABASE,

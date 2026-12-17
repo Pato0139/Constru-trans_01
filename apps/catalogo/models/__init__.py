@@ -1,5 +1,3 @@
-import unicodedata
-
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -8,6 +6,7 @@ from django.utils import timezone
 
 from apps.usuarios.models import Usuario
 from config.validators import texto_multilinea, texto_sin_simbolos
+from config.identity import normalize_code, normalize_name, validate_normalized_unique
 
 numeric_and_space_validator = []
 
@@ -41,30 +40,47 @@ MARCAS_MATERIAL = [
 
 class Catalogo(models.Model):
     codigo_catalogo = models.CharField(max_length=20, primary_key=True, validators=[texto_sin_simbolos])
-    nombre_empresa = models.CharField(max_length=150, validators=[texto_sin_simbolos])
+    nombre_empresa = models.CharField(max_length=30, validators=[texto_sin_simbolos])
+    codigo_catalogo_normalizado = models.CharField(max_length=20, blank=True, default="", editable=False)
+    nombre_empresa_normalizado = models.CharField(max_length=60, blank=True, default="", editable=False)
     activo = models.BooleanField(default=True)
     estado = models.CharField(max_length=10, choices=ESTADOS_PRODUCTO, default="activo")
 
     class Meta:
         db_table = "catalogo"
+        constraints = [
+            models.UniqueConstraint(fields=["codigo_catalogo_normalizado"], name="uq_catalogo_codigo_normalizado"),
+            models.UniqueConstraint(fields=["nombre_empresa_normalizado"], name="uq_catalogo_nombre_normalizado"),
+        ]
 
     def validar_nombre_unico(self, using=None):
-        def clave(nombre):
-            normalizado = unicodedata.normalize("NFD", nombre.casefold())
-            sin_tildes = "".join(
-                c for c in normalizado if not unicodedata.combining(c) or c == "\N{COMBINING TILDE}"
-            )
-            return " ".join(sin_tildes.split())
-
         if not self.nombre_empresa:
             return
+        if len(self.nombre_empresa) > 30:
+            raise ValidationError({"nombre_empresa": "El nombre de la categoría admite máximo 30 caracteres."})
+        if self._state.adding and len(self.codigo_catalogo or "") > 7:
+            raise ValidationError({"codigo_catalogo": "El código de la categoría admite máximo 7 caracteres."})
         alias = using or router.db_for_write(type(self), instance=self)
         categorias = type(self).objects.using(alias)
         if not self._state.adding:
             categorias = categorias.exclude(pk=self.pk)
-        nombre = clave(self.nombre_empresa)
-        if any(clave(otro) == nombre for otro in categorias.values_list("nombre_empresa", flat=True).iterator()):
-            raise ValidationError({"nombre_empresa": "Ya existe una categoría con este nombre."})
+        nombre = normalize_name(self.nombre_empresa)
+        if categorias.exclude(nombre_empresa_normalizado="").filter(nombre_empresa_normalizado=nombre).exists():
+            raise ValidationError({"nombre_empresa": "Ya existe una categoría con este nombre (ignorando mayúsculas, tildes y espacios)."})
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.codigo_catalogo = normalize_code(self.codigo_catalogo)
+        self.nombre_empresa = " ".join((self.nombre_empresa or "").split())
+        self.codigo_catalogo_normalizado = normalize_code(self.codigo_catalogo)
+        self.nombre_empresa_normalizado = normalize_name(self.nombre_empresa)
+        validate_normalized_unique(
+            self, "codigo_catalogo_normalizado", error_field="codigo_catalogo", label="ese código de categoría"
+        )
+        validate_normalized_unique(
+            self, "nombre_empresa_normalizado", error_field="nombre_empresa", label="ese nombre de categoría"
+        )
+        super().save(*args, **kwargs)
 
     def clean(self):
         super().clean()
@@ -85,6 +101,8 @@ class UnidadMedida(models.Model):
     id_unidad = models.AutoField(primary_key=True)
     codigo = models.CharField(max_length=10, unique=True, db_index=True, validators=[texto_sin_simbolos])
     nombre = models.CharField(max_length=50, unique=True, validators=[texto_sin_simbolos])
+    codigo_normalizado = models.CharField(max_length=10, blank=True, default="", editable=False)
+    nombre_normalizado = models.CharField(max_length=100, blank=True, default="", editable=False)
     abreviatura = models.CharField(max_length=10, validators=[texto_sin_simbolos])
     descripcion = models.TextField(blank=True, validators=[texto_multilinea])
 
@@ -97,6 +115,32 @@ class UnidadMedida(models.Model):
         verbose_name = "Unidad de Medida"
         verbose_name_plural = "Unidades de Medida"
         ordering = ["orden", "nombre"]
+        constraints = [
+            models.UniqueConstraint(fields=["codigo_normalizado"], name="uq_unidad_codigo_normalizado"),
+            models.UniqueConstraint(fields=["nombre_normalizado"], name="uq_unidad_nombre_normalizado"),
+        ]
+
+    def clean(self):
+        super().clean()
+        self.codigo_normalizado = normalize_code(self.codigo)
+        self.nombre_normalizado = normalize_name(self.nombre)
+        validate_normalized_unique(self, "codigo_normalizado", error_field="codigo", label="ese código de unidad")
+        validate_normalized_unique(self, "nombre_normalizado", error_field="nombre", label="ese nombre de unidad")
+
+    def save(self, *args, **kwargs):
+        self.codigo_normalizado = normalize_code(self.codigo)
+        self.nombre_normalizado = normalize_name(self.nombre)
+        validate_normalized_unique(self, "codigo_normalizado", error_field="codigo", label="ese código de unidad")
+        validate_normalized_unique(self, "nombre_normalizado", error_field="nombre", label="ese nombre de unidad")
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            update_fields = set(update_fields)
+            if "codigo" in update_fields:
+                update_fields.add("codigo_normalizado")
+            if "nombre" in update_fields:
+                update_fields.add("nombre_normalizado")
+            kwargs["update_fields"] = update_fields
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.nombre} ({self.abreviatura})"
@@ -108,6 +152,7 @@ class UnidadMedida(models.Model):
 
 class Marca(models.Model):
     nombre = models.CharField(max_length=100, unique=True, validators=[texto_sin_simbolos])
+    nombre_normalizado = models.CharField(max_length=200, blank=True, default="", editable=False)
     activo = models.BooleanField(default=True)
     estado = models.CharField(
         max_length=20,
@@ -120,6 +165,19 @@ class Marca(models.Model):
         ordering = ["nombre"]
         verbose_name = "Marca"
         verbose_name_plural = "Marcas"
+        constraints = [models.UniqueConstraint(fields=["nombre_normalizado"], name="uq_marca_nombre_normalizado")]
+
+    def clean(self):
+        super().clean()
+        self.nombre_normalizado = normalize_name(self.nombre)
+        validate_normalized_unique(self, "nombre_normalizado", error_field="nombre", label="esa marca")
+
+    def save(self, *args, **kwargs):
+        self.nombre_normalizado = normalize_name(self.nombre)
+        validate_normalized_unique(self, "nombre_normalizado", error_field="nombre", label="esa marca")
+        if kwargs.get("update_fields") is not None and "nombre" in kwargs["update_fields"]:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"nombre_normalizado"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.nombre
@@ -138,6 +196,7 @@ class MaterialConstruccion(models.Model):
         related_name="materiales",
     )
     nombre = models.CharField(max_length=100, validators=[texto_sin_simbolos])
+    nombre_normalizado = models.CharField(max_length=200, blank=True, default="", editable=False)
     unidad_medida = models.ForeignKey(
         UnidadMedida,
         on_delete=models.PROTECT,
@@ -172,6 +231,26 @@ class MaterialConstruccion(models.Model):
         verbose_name_plural = "Materiales de Construcción"
         permissions = (("gestionar_inventario", "Puede gestionar inventario"),)
         constraints = [
+            models.UniqueConstraint(
+                fields=["catalogo", "marca", "unidad_medida", "nombre_normalizado"],
+                condition=models.Q(catalogo__isnull=False, marca__isnull=False),
+                name="uq_material_identidad_cat_marca",
+            ),
+            models.UniqueConstraint(
+                fields=["catalogo", "unidad_medida", "nombre_normalizado"],
+                condition=models.Q(catalogo__isnull=False, marca__isnull=True),
+                name="uq_material_identidad_cat_sin_marca",
+            ),
+            models.UniqueConstraint(
+                fields=["marca", "unidad_medida", "nombre_normalizado"],
+                condition=models.Q(catalogo__isnull=True, marca__isnull=False),
+                name="uq_material_identidad_sin_cat_marca",
+            ),
+            models.UniqueConstraint(
+                fields=["unidad_medida", "nombre_normalizado"],
+                condition=models.Q(catalogo__isnull=True, marca__isnull=True),
+                name="uq_material_identidad_sin_cat_marca_sin",
+            ),
             models.CheckConstraint(
                 check=models.Q(precio_referencia__gte=0),
                 name="chk_material_precio_referencia_gte_0",
@@ -181,10 +260,29 @@ class MaterialConstruccion(models.Model):
     def __str__(self):
         return self.nombre
 
+    def clean(self):
+        super().clean()
+        self.nombre_normalizado = normalize_name(self.nombre)
+        if not getattr(self, "_skip_normalized_identity_validation", False):
+            validate_normalized_unique(
+                self, "nombre_normalizado", scope_fields=("catalogo", "marca", "unidad_medida"),
+                error_field="nombre", label="ese material en la categoría, marca y unidad seleccionadas",
+            )
+
     def save(self, *args, **kwargs):
         # El campo 'activo' queda como espejo de 'estado' para compatibilidad
         # con el código existente que todavía lee el booleano.
         self.activo = self.estado == "activo"
+        self.nombre_normalizado = normalize_name(self.nombre)
+        validate_normalized_unique(
+            self, "nombre_normalizado", scope_fields=("catalogo", "marca", "unidad_medida"),
+            error_field="nombre", label="ese material en la categoría, marca y unidad seleccionadas",
+        )
+        if kwargs.get("update_fields") is not None:
+            update_fields = set(kwargs["update_fields"])
+            if "nombre" in update_fields:
+                update_fields.add("nombre_normalizado")
+            kwargs["update_fields"] = update_fields
         super().save(*args, **kwargs)
 
     @property

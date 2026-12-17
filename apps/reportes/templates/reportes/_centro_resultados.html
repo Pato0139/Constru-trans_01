@@ -1,0 +1,55 @@
+{% load l10n %}
+        <div data-resultados-reportes {% if pagina != None %}data-total="{{ pagina.paginator.count|unlocalize }}"{% endif %}>
+        {% if pagina != None %}
+        <div class="centro-resultados">
+            <div class="centro-tabla-cabecera">
+                <div><h3>Detalle del reporte</h3><span>{{ pagina.paginator.count }} registros · {{ periodo }}</span></div>
+                <details class="centro-exportar">
+                    <summary class="centro-control"><i class="bi bi-download" aria-hidden="true"></i> Exportar reporte</summary>
+                    <div class="centro-exportar-opciones" aria-label="Formatos de exportación">
+                    <a class="centro-control" data-export href="{% url 'reportes:exportar_centro' tipo 'pdf' %}?{{ filtros }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</a>
+                    <a class="centro-control" data-export href="{% url 'reportes:exportar_centro' tipo 'excel' %}?{{ filtros }}"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>
+                    <a class="centro-control" data-export href="{% url 'reportes:exportar_centro' tipo 'xml' %}?{{ filtros }}"><i class="bi bi-file-earmark-code" aria-hidden="true"></i> XML</a>
+                    </div>
+                </details>
+            </div>
+            <p class="centro-estado" role="status" data-estado hidden></p>
+            <div class="table-responsive" tabindex="0" aria-label="Resultados del reporte">
+                <table class="table centro-tabla{% if not pagina.paginator.count %} no-datatable{% endif %}">
+                    <thead><tr>{% for clave, etiqueta in columnas %}<th scope="col" data-campo="{{ clave }}">{{ etiqueta }}</th>{% endfor %}{% if individuales %}<th scope="col" data-campo="acciones">Reporte individual</th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for fila, usuario_id in filas %}
+                        <tr>
+                            {% for celda in fila %}
+                            <td>{% if forloop.counter0 == columna_estado_pago %}
+                                <span class="centro-badge {% if celda == 'Aprobado' %}tono-verde{% elif celda == 'Rechazado' %}tono-rojo{% elif celda == 'Pendiente' %}tono-amarillo{% endif %}">{{ celda }}</span>
+                            {% else %}{{ celda }}{% endif %}</td>
+                            {% endfor %}
+                            {% if individuales %}
+                            <td>
+                                <div class="centro-acciones centro-descarga-individual">
+                                    <a class="centro-control" data-export href="{% url 'usuarios:descargar_reporte_usuario' usuario_id 'excel' %}?origen={{ origen_individual }}" aria-label="Excel individual de {{ fila.1 }}">
+                                        <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Excel
+                                    </a>
+                                    <a class="centro-control" data-export href="{% url 'usuarios:descargar_reporte_usuario' usuario_id 'pdf' %}?origen={{ origen_individual }}" aria-label="PDF individual de {{ fila.1 }}">
+                                        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF
+                                    </a>
+                                </div>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% empty %}<tr><td class="centro-vacio" colspan="{% if individuales %}{{ columnas|length|add:1 }}{% else %}{{ columnas|length }}{% endif %}"><i class="bi bi-inbox" aria-hidden="true"></i> No hay registros para los filtros seleccionados.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if pagina.paginator.num_pages > 1 %}
+            <nav class="centro-paginas" aria-label="Páginas del reporte">
+                {% if pagina.has_previous %}<a class="centro-control" href="?area={{ area }}&amp;reporte={{ tipo }}&amp;{{ filtros }}&amp;page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+                <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+                {% if pagina.has_next %}<a class="centro-control" href="?area={{ area }}&amp;reporte={{ tipo }}&amp;{{ filtros }}&amp;page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+            </nav>
+            {% endif %}
+        </div>
+        {% endif %}
+        </div>

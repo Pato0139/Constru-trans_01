@@ -302,7 +302,7 @@ def _render_lista_por_estado(
     if estado_query:
         if estado_query == "pendiente_correccion_pago":
             pedidos = pedidos.filter(estado=Pedido.PENDIENTE, pago__estado=Pago.RECHAZADO)
-        elif solo_autorizados_despacho and estado_query in {
+        elif (solo_autorizados_despacho or exigir_pago_recibido) and estado_query in {
             "pendiente_asignacion", Pedido.AUTORIZADO_DESPACHO, Pedido.VEHICULO_ASIGNADO,
         }:
             # Usar el mismo envío que Pedido.envio_actual para clasificar la fila.

@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from apps.logistica.models import ConductorVehiculo, Vehiculo
@@ -20,6 +21,22 @@ class UsuarioModelTests(TestCase):
         self.assertEqual(usuario.username, "testuser")
         self.assertEqual(usuario.email, "test@example.com")
         self.assertTrue(usuario.check_password("password123"))
+
+    def test_documento_normalizado_bloquea_variantes_y_respeta_tipo(self):
+        base = Usuario.objects.create_user(
+            username="doc-base", password="password123", nombres="Ana", apellidos="Uno",
+            documento="12345678", tipo_documento="CC", rol="cliente",
+        )
+        with self.assertRaises(ValidationError):
+            Usuario.objects.create_user(
+                username="doc-duplicado", password="password123", nombres="Ana", apellidos="Dos",
+                documento="12.345.678", tipo_documento="CC", rol="cliente",
+            )
+        otro_tipo = Usuario.objects.create_user(
+            username="doc-otro-tipo", password="password123", nombres="Ana", apellidos="Tres",
+            documento=base.documento, tipo_documento="CE", rol="cliente",
+        )
+        self.assertEqual(otro_tipo.tipo_documento, "CE")
 
     def test_usuario_tiene_iniciales(self):
         """Prueba la propiedad iniciales"""
@@ -110,6 +127,17 @@ class VehiculoModelTests(TestCase):
         )
         self.assertEqual(vehiculo.placa, "ABC123")
         self.assertEqual(vehiculo.id, vehiculo.id_vehiculo)
+
+    def test_placa_normalizada_no_acepta_separadores_equivalentes(self):
+        Vehiculo.objects.create(
+            placa="ABC123", marca="Toyota", modelo="Hiace", tipo_vehiculo="Bolqueta",
+            capacidad_carga=10.00, estado="disponible",
+        )
+        with self.assertRaises(ValidationError):
+            Vehiculo.objects.create(
+                placa="ABC-123", marca="Ford", modelo="F150", tipo_vehiculo="Camion",
+                capacidad_carga=10.00, estado="disponible",
+            )
 
 
 class ConductorVehiculoModelTests(TestCase):

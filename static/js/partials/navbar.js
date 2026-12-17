@@ -102,7 +102,7 @@ document.addEventListener('click', (event) => {
                             <div class="flex-grow-1 min-w-0">
                                 <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                                     <p class="mb-0 fw-bold navbar-notif-title text-truncate">${escapeHtml(notif.titulo)}</p>
-                                    ${!notif.leida ? '<span class="badge rounded-pill bg-primary" style="width:8px;height:8px;padding:0;" title="No leída"></span>' : ''}
+                                    ${!notif.leida ? '<span class="badge rounded-pill bg-primary navbar-notif-unread-dot" title="No leída" aria-label="No leída"></span>' : ''}
                                 </div>
                                 <p class="mb-1 text-muted navbar-notif-message">${escapeHtml(notif.mensaje)}</p>
                                 <span class="text-muted navbar-notif-date"><i class="bi bi-clock me-1"></i>${escapeHtml(notif.fecha)}</span>
@@ -160,8 +160,9 @@ document.addEventListener('click', (event) => {
                         text: item.mensaje,
                         showConfirmButton: true,
                         showCloseButton: true,
-                        confirmButtonText: 'Ver ahora',
+                        confirmButtonText: '<span>Ver ahora</span><i class="bi bi-arrow-right" aria-hidden="true"></i>',
                         confirmButtonColor: '#2563eb',
+                        customClass: { confirmButton: 'notif-toast-action' },
                         background: isLight ? '#ffffff' : '#1e293b',
                         color: isLight ? '#0f172a' : '#f8fafc',
                         timer: 8000,

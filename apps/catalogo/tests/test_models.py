@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.test import TestCase
 
@@ -13,7 +14,7 @@ class CatalogoModelsTests(TestCase):
                 formulario = CatalogoForm({"codigo_catalogo": "ERT-CEM", "nombre_empresa": nombre})
                 self.assertIn("nombre_empresa", formulario.errors)
 
-        formulario = CatalogoForm({"codigo_catalogo": "ACERO-60", "nombre_empresa": "Acero grado 60"})
+        formulario = CatalogoForm({"codigo_catalogo": "ACER60", "nombre_empresa": "Acero grado 60"})
         self.assertTrue(formulario.is_valid(), formulario.errors)
 
     def test_categoria_rechaza_nombres_duplicados_al_crear_y_editar(self):
@@ -37,6 +38,41 @@ class CatalogoModelsTests(TestCase):
         with self.assertRaises(ValidationError):
             formulario.save()
         self.assertFalse(Catalogo.objects.filter(pk="CAT2").exists())
+
+    def test_categoria_bloquea_duplicados_por_tildes_espacios_y_mayusculas(self):
+        Catalogo.objects.create(codigo_catalogo="HIDRO", nombre_empresa="Hidrógel")
+        for nombre in ("HIDROGEL", " hidrogel ", "Hidrogel"):
+            with self.subTest(nombre=nombre):
+                formulario = CatalogoForm({"codigo_catalogo": "NUEVO1", "nombre_empresa": nombre})
+                self.assertFalse(formulario.is_valid())
+                self.assertIn("nombre_empresa", formulario.errors)
+
+    def test_categoria_similar_advierte_pero_permita_continuar(self):
+        Catalogo.objects.create(codigo_catalogo="HIDRO", nombre_empresa="Hidrogel")
+        formulario = CatalogoForm({"codigo_catalogo": "HIDRO2", "nombre_empresa": "HidrogelX"})
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        self.assertEqual(formulario.similitudes[0]["codigo"], "HIDRO")
+        self.assertEqual(formulario.save().nombre_empresa, "HidrogelX")
+
+    def test_codigo_categoria_se_normaliza_antes_de_persistir(self):
+        categoria = Catalogo.objects.create(codigo_catalogo="  nuevo1  ", nombre_empresa="Prueba")
+        self.assertEqual(categoria.codigo_catalogo, "NUEVO1")
+        with self.assertRaises(ValidationError):
+            Catalogo.objects.create(codigo_catalogo="Nuevo1", nombre_empresa="Otra prueba")
+
+    def test_restriccion_de_base_de_datos_bloquea_alta_directa_equivalente(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Catalogo.objects.bulk_create([
+                    Catalogo(
+                        codigo_catalogo="DIRECT1", nombre_empresa="Hidrogel",
+                        codigo_catalogo_normalizado="DIRECT1", nombre_empresa_normalizado="hidrogel",
+                    ),
+                    Catalogo(
+                        codigo_catalogo="DIRECT2", nombre_empresa="HIDROGEL",
+                        codigo_catalogo_normalizado="DIRECT2", nombre_empresa_normalizado="hidrogel",
+                    ),
+                ])
 
     def test_crear_unidad_medida(self):
         unidad = UnidadMedida.objects.create(
@@ -118,6 +154,24 @@ class CatalogoModelsTests(TestCase):
         self.assertEqual(material.stock_info.cantidad_actual, 7)
         self.assertEqual(material.stock_info.stock_minimo, 12)
         self.assertEqual(material.stock_info.ubicacion, "Bodega QA")
+
+    def test_material_duplicado_en_su_ambito_se_bloquea_y_similar_solo_advierte(self):
+        unidad = UnidadMedida.objects.create(codigo="M3", nombre="Metros cúbicos", abreviatura="m3")
+        MaterialConstruccion.objects.create(
+            nombre="Hidrógel", unidad_medida=unidad, descripcion="Prueba", precio_referencia=1000
+        )
+        data = {
+            "nombre": "HIDROGEL", "unidad_medida": unidad.pk, "descripcion": "Prueba",
+            "precio_referencia": "1000", "stock": 0, "stock_minimo": 0, "ubicacion": "",
+        }
+        duplicate = MaterialForm(data=data)
+        self.assertFalse(duplicate.is_valid())
+        self.assertIn("nombre", duplicate.errors)
+
+        data["nombre"] = "HidrogelX"
+        similar = MaterialForm(data=data)
+        self.assertTrue(similar.is_valid(), similar.errors)
+        self.assertEqual(similar.similitudes[0]["nombre"], "Hidrógel")
 
     def test_crear_producto_regresa_al_registro_creado(self):
         from django.urls import reverse

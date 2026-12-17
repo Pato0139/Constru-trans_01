@@ -37,6 +37,18 @@
                 </div>
             {% endif %}
 
+            {% if advertir_similitud and form.similitudes %}
+                <div class="alert alert-warning rounded-4 px-4 mb-4" role="alert" aria-live="polite">
+                    <strong><i class="bi bi-exclamation-circle me-2"></i>Hay productos con nombres parecidos</strong>
+                    <p class="mb-2 mt-1">Revisa si alguno corresponde al mismo material:</p>
+                    <ul class="mb-0">
+                        {% for similar in form.similitudes %}
+                            <li><a href="{% url 'catalogo:materiales_lista' %}?id={{ similar.id }}" target="_blank" rel="noopener">{{ similar.nombre }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
             <form method="POST" class="inventory-product-form">
                 {% csrf_token %}
                 
@@ -166,9 +178,15 @@
                 </div>
 
                 <div class="d-grid gap-3">
+                    {% if advertir_similitud %}
+                    <button type="submit" name="confirmar_similitud" value="1" class="btn btn-premium-gold rounded-pill py-3 fw-900 shadow-sm text-uppercase">
+                        <i class="bi bi-check2-circle me-2"></i> Continuar de todos modos
+                    </button>
+                    {% else %}
                     <button type="submit" class="btn btn-premium-gold rounded-pill py-3 fw-900 shadow-sm text-uppercase u-inline-37b2cef266" aria-label="Enviar formulario" data-tooltip="Enviar formulario" title="Enviar formulario">
                         <i class="bi bi-check2-circle me-2"></i> {% if action == 'crear' %}Registrar Producto{% else %}Actualizar Producto{% endif %}
                     </button>
+                    {% endif %}
                     <a href="{% url 'catalogo:materiales_lista' %}" class="btn btn-outline-secondary rounded-pill py-3 opacity-75 hover-opacity-100 u-inline-20f19d2528" aria-label="Volver" data-tooltip="Volver" title="Volver">
                         <i class="bi bi-arrow-left me-2"></i> Cancelar y Volver
                     </a>

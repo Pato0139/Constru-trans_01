@@ -16,6 +16,7 @@ from config.validators import (
     texto_multilinea,
     texto_sin_simbolos,
 )
+from config.identity import normalize_compact_identifier, normalize_name, validate_normalized_unique
 
 from .avatar_storage import avatar_storage
 
@@ -72,6 +73,8 @@ class Usuario(AbstractUser):
     apellidos = models.CharField(max_length=200, validators=[solo_letras])
     telefono = models.CharField(max_length=20, blank=True, validators=[telefono_validator])
     documento = models.CharField(max_length=20, validators=[documento_validator])
+    username_normalizado = models.CharField(max_length=150, blank=True, default="", editable=False)
+    documento_normalizado = models.CharField(max_length=20, blank=True, default="", editable=False)
 
     rol = models.CharField(max_length=50, choices=ROLES)
 
@@ -128,10 +131,25 @@ class Usuario(AbstractUser):
                 fields=["tipo_documento", "documento"],
                 name="uq_usuario_tipo_documento_documento",
             ),
+            models.UniqueConstraint(fields=["username_normalizado"], name="uq_usuario_username_normalizado"),
+            models.UniqueConstraint(
+                fields=["tipo_documento", "documento_normalizado"],
+                name="uq_usuario_documento_normalizado",
+            ),
         ]
 
     def __str__(self):
         return f"{self.nombres} {self.apellidos} ({self.rol})"
+
+    def clean(self):
+        super().clean()
+        self.username_normalizado = normalize_name(self.username)
+        self.documento_normalizado = normalize_compact_identifier(self.documento)
+        validate_normalized_unique(self, "username_normalizado", error_field="username", label="ese nombre de usuario")
+        validate_normalized_unique(
+            self, "documento_normalizado", scope_fields=("tipo_documento",),
+            error_field="documento", label="ese tipo y número de documento",
+        )
 
     @property
     def contraseña(self):
@@ -296,6 +314,21 @@ class Usuario(AbstractUser):
         return f"{minutos} minuto(s)"
 
     def save(self, *args, **kwargs):
+        self.username_normalizado = normalize_name(self.username)
+        self.documento_normalizado = normalize_compact_identifier(self.documento)
+        validate_normalized_unique(self, "username_normalizado", error_field="username", label="ese nombre de usuario")
+        validate_normalized_unique(
+            self, "documento_normalizado", scope_fields=("tipo_documento",),
+            error_field="documento", label="ese tipo y número de documento",
+        )
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            update_fields = set(update_fields)
+            if "username" in update_fields:
+                update_fields.add("username_normalizado")
+            if {"documento", "tipo_documento"} & update_fields:
+                update_fields.add("documento_normalizado")
+            kwargs["update_fields"] = update_fields
         first_name_max = self._meta.get_field("first_name").max_length
         last_name_max = self._meta.get_field("last_name").max_length
 
@@ -397,6 +430,7 @@ class Conductor(models.Model):
         Usuario, on_delete=models.CASCADE, primary_key=True, related_name="perfil_conductor"
     )
     numero_licencia = models.CharField(max_length=50, unique=True, validators=[texto_sin_simbolos])
+    numero_licencia_normalizado = models.CharField(max_length=50, blank=True, default="", editable=False)
     categoria_licencia = models.CharField(max_length=10, validators=[texto_sin_simbolos])
     fecha_vencimiento_licencia = models.DateField(validators=[validar_fecha_no_pasada])
     telefono_empresarial = models.CharField(max_length=20, blank=True, validators=[telefono_validator])
@@ -408,6 +442,23 @@ class Conductor(models.Model):
 
     class Meta:
         db_table = "conductor"
+        constraints = [models.UniqueConstraint(fields=["numero_licencia_normalizado"], name="uq_conductor_licencia_normalizada")]
+
+    def clean(self):
+        super().clean()
+        self.numero_licencia_normalizado = normalize_compact_identifier(self.numero_licencia)
+        validate_normalized_unique(
+            self, "numero_licencia_normalizado", error_field="numero_licencia", label="esa licencia"
+        )
+
+    def save(self, *args, **kwargs):
+        self.numero_licencia_normalizado = normalize_compact_identifier(self.numero_licencia)
+        validate_normalized_unique(
+            self, "numero_licencia_normalizado", error_field="numero_licencia", label="esa licencia"
+        )
+        if kwargs.get("update_fields") is not None and "numero_licencia" in kwargs["update_fields"]:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"numero_licencia_normalizado"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Conductor: {self.usuario.nombres}"

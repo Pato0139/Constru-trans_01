@@ -127,6 +127,17 @@ def crear_compra(request):
     proveedor_id = request.POST.get("proveedor") if request.method == "POST" else request.GET.get("proveedor")
     proveedor = Proveedor.objects.filter(pk=proveedor_id, activo=True).first() if str(proveedor_id or "").isdigit() else None
     if request.method == "POST":
+        # Un reenvío con la misma clave debe resolverse antes de validar la
+        # factura, pues la factura ya está registrada por la primera solicitud.
+        try:
+            clave_reenvio = uuid.UUID(str(request.POST.get("clave_idempotencia", "")))
+        except (TypeError, ValueError, AttributeError):
+            clave_reenvio = None
+        if clave_reenvio:
+            existente = Compra.objects.using(db_alias).filter(clave_idempotencia=clave_reenvio).first()
+            if existente:
+                messages.info(request, "Esta entrada ya se había registrado; se abrió su detalle.")
+                return redirect("compras:detalle_compra", id=existente.id_compra)
         form = EntradaCompraForm(request.POST)
         formset = EntradaDetalleCompraFormSet(request.POST, prefix="detalles", form_kwargs={"proveedor": proveedor})
         if form.is_valid() and formset.is_valid():

@@ -84,6 +84,7 @@
                             <option value="">Estado del pedido (Todos)</option>
                             <option value="pendiente" {% if estado_query == 'pendiente' %}selected{% endif %}>Pendiente</option>
                             <option value="pendiente_correccion_pago" {% if estado_query == 'pendiente_correccion_pago' %}selected{% endif %}>Pendiente de corrección de pago</option>
+                            <option value="pendiente_asignacion" {% if estado_query == 'pendiente_asignacion' %}selected{% endif %}>Pendiente de asignación</option>
                             <option value="autorizado_despacho" {% if estado_query == 'autorizado_despacho' or estado_query == 'vehiculo_asignado' %}selected{% endif %}>Autorizado para despacho</option>
                             {% endif %}
                         </select>
@@ -132,72 +133,8 @@
     color: var(--color-accent, #ffd600) !important;
 }
 
-/* Alinear cada filtro directamente sobre su columna correspondiente en la tabla */
+/* Las barras de filtros ahora usan el layout global flexible; la tabla conserva sus anchos propios. */
 @media (min-width: 992px) {
-    .orders-list-table-container .filter-bar-card.ct-filter-enhanced {
-        padding-inline: 0 !important;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form.ct-filter-form {
-        display: grid !important;
-        grid-template-columns: 10% 16% 11% 16% 12% 11% 12% 12% !important;
-        column-gap: 0 !important;
-        row-gap: 0.75rem !important;
-        align-items: end !important;
-        width: 100% !important;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-field {
-        padding-inline: 0.4rem;
-        min-width: 0;
-        width: 100%;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-id) {
-        grid-column: 1;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-cliente) {
-        grid-column: 2;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-fecha) {
-        grid-column: 3;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-destino) {
-        grid-column: 4;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-conductor) {
-        grid-column: 5;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-vehiculo) {
-        grid-column: 6;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-field:has(#filter-estado) {
-        grid-column: 7;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-actions {
-        grid-column: 8;
-        width: 100%;
-        margin: 0 !important;
-        padding-inline: 0.35rem !important;
-        justify-content: center;
-        flex-wrap: nowrap;
-        gap: 0.3rem;
-    }
-
-    .orders-list-table-container #admin-envios-filter-form .ct-filter-actions .ct-filter-button {
-        padding: 0.42rem 0.42rem !important;
-        font-size: 0.75rem !important;
-        gap: 0.22rem;
-        white-space: nowrap !important;
-    }
-
     .orders-list-table-container .orders-list-scroll > .orders-list-table,
     .orders-list-table-container .table-responsive > table.table.orders-list-table:not(#tablaMateriales):not(.ct-table-auto) {
         width: 100% !important;

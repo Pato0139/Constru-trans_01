@@ -1,11 +1,14 @@
 from decimal import Decimal
+from difflib import SequenceMatcher
 
 from django import forms
+from django.conf import settings
 from django.db import connections, router, transaction
 
 from apps.compras.models import Proveedor
 from config.forms_base import StrictModelForm
 from config.validators import texto_sin_simbolos
+from config.identity import normalize_name
 
 from .models import (
     ESTADOS_PRODUCTO,
@@ -42,6 +45,8 @@ class FiltrosMaterialForm(forms.Form):
 
 
 class MaterialForm(StrictModelForm):
+    campos_extra_permitidos = {"confirmar_similitud"}
+
     tipo = forms.ModelChoiceField(
         queryset=Catalogo.objects.all().order_by("nombre_empresa"),
         required=False,
@@ -148,6 +153,7 @@ class MaterialForm(StrictModelForm):
 
     def __init__(self, *args, using=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.similitudes = []
         self.using = using or self.instance._state.db or router.db_for_write(MaterialConstruccion)
         self.fields["tipo"].queryset = self.fields["tipo"].queryset.using(self.using)
 
@@ -199,6 +205,68 @@ class MaterialForm(StrictModelForm):
             raise forms.ValidationError("El stock no puede ser negativo.")
         return stock
 
+    def clean(self):
+        datos = super().clean()
+        nombre = datos.get("nombre")
+        unidad = datos.get("unidad_medida")
+        tipo = datos.get("tipo")
+        marca_nombre = datos.get("marca_nombre") or ""
+        if not nombre or not unidad:
+            return datos
+
+        nombre_norm = normalize_name(nombre)
+        marca = None
+        if marca_nombre:
+            marca = Marca.objects.using(self.using).filter(
+                nombre_normalizado=normalize_name(marca_nombre)
+            ).first()
+        self.instance.catalogo = tipo
+        self.instance.marca = marca
+        if marca_nombre and marca is None:
+            # La marca sugerida se crea al guardar; no equivale a un material sin marca.
+            self.instance._skip_normalized_identity_validation = True
+
+        existentes = MaterialConstruccion.objects.using(self.using).filter(
+            unidad_medida_id=unidad.pk,
+            nombre_normalizado=nombre_norm,
+        )
+        existentes = existentes.filter(catalogo_id=tipo.pk) if tipo else existentes.filter(catalogo__isnull=True)
+        if marca:
+            existentes = existentes.filter(marca_id=marca.pk)
+        elif marca_nombre:
+            existentes = existentes.none()
+        else:
+            existentes = existentes.filter(marca__isnull=True)
+        if self.instance.pk:
+            existentes = existentes.exclude(pk=self.instance.pk)
+        if existentes.exists():
+            self.add_error("nombre", "Ya existe un material con ese nombre dentro de la misma categoría, marca y unidad.")
+            return datos
+
+        candidatos = MaterialConstruccion.objects.using(self.using).filter(
+            unidad_medida_id=unidad.pk,
+        )
+        candidatos = candidatos.filter(catalogo_id=tipo.pk) if tipo else candidatos.filter(catalogo__isnull=True)
+        if marca:
+            candidatos = candidatos.filter(marca_id=marca.pk)
+        elif marca_nombre:
+            candidatos = candidatos.none()
+        else:
+            candidatos = candidatos.filter(marca__isnull=True)
+        if self.instance.pk:
+            candidatos = candidatos.exclude(pk=self.instance.pk)
+        threshold = max(0.0, min(1.0, float(getattr(settings, "DUPLICADOS_SIMILITUD_UMBRAL", 0.78))))
+        for pk, nombre_existente in candidatos.values_list("pk", "nombre"):
+            existente_norm = normalize_name(nombre_existente)
+            similarity = SequenceMatcher(None, nombre_norm, existente_norm).ratio()
+            prefix_match = any(
+                len(a) >= 6 and len(b) >= 6 and (a.startswith(b) or b.startswith(a))
+                for a in nombre_norm.split() for b in existente_norm.split()
+            )
+            if similarity >= threshold or prefix_match:
+                self.similitudes.append({"id": pk, "nombre": nombre_existente})
+        return datos
+
     def save(self, commit=True):
         material = super().save(commit=False)
         tipo = self.cleaned_data.get("tipo")
@@ -207,7 +275,7 @@ class MaterialForm(StrictModelForm):
         marca_nombre = self.cleaned_data.get("marca_nombre") or ""
         if marca_nombre:
             marcas = Marca.objects.using(self.using)
-            marca = marcas.filter(nombre__iexact=marca_nombre).first()
+            marca = marcas.filter(nombre_normalizado=normalize_name(marca_nombre)).first()
             material.marca = marca or marcas.get_or_create(nombre=marca_nombre)[0]
         else:
             material.marca = None
@@ -312,11 +380,10 @@ class UnidadMedidaForm(StrictModelForm):
 
     class Meta:
         model = UnidadMedida
-        fields = ["codigo", "nombre", "abreviatura", "activa"]
+        fields = ["codigo", "nombre", "abreviatura"]
         labels = {
             "codigo": "Código de Unidad",
             "abreviatura": "Abreviatura",
-            "activa": "Activa",
         }
         widgets = {
             "codigo": forms.TextInput(
@@ -333,7 +400,6 @@ class UnidadMedidaForm(StrictModelForm):
                     "style": "background: var(--color-surface) !important; color: var(--color-text) !important; border: 1px solid var(--color-border) !important;",
                 }
             ),
-            "activa": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
     def clean_codigo(self):
@@ -345,10 +411,16 @@ class UnidadMedidaForm(StrictModelForm):
         return codigo
 
 class CatalogoForm(StrictModelForm):
+    campos_extra_permitidos = {"confirmar_similitud"}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.similitudes = []
         if not self.instance._state.adding:
             self.fields["codigo_catalogo"].disabled = True
+        else:
+            self.fields["codigo_catalogo"].widget.attrs["maxlength"] = 7
+        self.fields["nombre_empresa"].widget.attrs["maxlength"] = 30
 
     class Meta:
         model = Catalogo
@@ -378,15 +450,45 @@ class CatalogoForm(StrictModelForm):
         codigo = self.cleaned_data.get("codigo_catalogo")
         if codigo and self.instance._state.adding:
             codigo = codigo.strip().upper()
+            if len(codigo) > 7:
+                raise forms.ValidationError("El código debe tener máximo 7 caracteres.")
             alias = router.db_for_write(Catalogo, instance=self.instance)
             if Catalogo.objects.using(alias).filter(pk=codigo).exists():
                 raise forms.ValidationError("Ya existe un tipo de material con este código.")
         return codigo
 
+    def clean_nombre_empresa(self):
+        nombre = " ".join((self.cleaned_data.get("nombre_empresa") or "").split())
+        if not nombre:
+            return nombre
+        normalizado = normalize_name(nombre)
+        umbral = max(0.0, min(1.0, float(getattr(settings, "DUPLICADOS_SIMILITUD_UMBRAL", 0.78))))
+        alias = router.db_for_write(Catalogo, instance=self.instance)
+        existentes = Catalogo.objects.using(alias)
+        if self.instance.pk:
+            existentes = existentes.exclude(pk=self.instance.pk)
+        for codigo, nombre_existente in existentes.values_list("codigo_catalogo", "nombre_empresa"):
+            nombre_existente_norm = normalize_name(nombre_existente)
+            tokens_actual = normalizado.split()
+            tokens_existentes = nombre_existente_norm.split()
+            razon_similar = SequenceMatcher(None, normalizado, nombre_existente_norm).ratio() >= umbral
+            razon_prefijo = any(
+                len(token_a) >= 6 and len(token_b) >= 6
+                and (token_a.startswith(token_b) or token_b.startswith(token_a))
+                for token_a in tokens_actual for token_b in tokens_existentes
+            )
+            if nombre_existente_norm and (razon_similar or razon_prefijo):
+                self.similitudes.append({"codigo": codigo, "nombre": nombre_existente})
+        return nombre
+
     def save(self, commit=True):
         tipo = super().save(commit=False)
         if not commit:
             return tipo
+        if len(tipo.nombre_empresa or "") > 30:
+            raise forms.ValidationError({"nombre_empresa": "El nombre admite máximo 30 caracteres."})
+        if tipo._state.adding and len(tipo.codigo_catalogo or "") > 7:
+            raise forms.ValidationError({"codigo_catalogo": "El código admite máximo 7 caracteres."})
         alias = router.db_for_write(Catalogo, instance=tipo)
         conexion = connections[alias]
         with transaction.atomic(using=alias):

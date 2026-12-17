@@ -1,7 +1,7 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.db import router, transaction
+from django.db import IntegrityError, router, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -121,48 +121,56 @@ def materiales_lista(request):
 def crear_material(request):
     using = router.db_for_write(Material)
     proveedor_origen = request.GET.get("proveedor")
+    advertir_similitud = False
     if request.method == "POST":
         form = NuevoMaterialForm(request.POST, using=using, proveedor_origen=proveedor_origen)
         if form.is_valid():
-            try:
-                with transaction.atomic(using=using):
-                    material = form.save()
-                    ProveedorMaterial.objects.using(using).create(
-                        proveedor=form.cleaned_data["proveedor"],
-                        material=material,
-                        precio_actual=form.cleaned_data["costo_compra"],
+            advertir_similitud = bool(form.similitudes) and request.POST.get("confirmar_similitud") != "1"
+            if not advertir_similitud:
+                try:
+                    with transaction.atomic(using=using):
+                        material = form.save()
+                        ProveedorMaterial.objects.using(using).create(
+                            proveedor=form.cleaned_data["proveedor"],
+                            material=material,
+                            precio_actual=form.cleaned_data["costo_compra"],
+                        )
+                    registrar_actividad(
+                        request,
+                        "crear",
+                        "catalogo",
+                        material.pk,
+                        f"Material creado: {material.nombre}",
                     )
-                registrar_actividad(
-                    request,
-                    "crear",
-                    "catalogo",
-                    material.pk,
-                    f"Material creado: {material.nombre}",
-                )
 
-                success_msg = "Material creado correctamente."
-                if using == "local":
-                    success_msg = "Material guardado en la base local."
-                url_producto = reverse("catalogo:materiales_lista") + "?" + urlencode({"id": material.pk})
-                next_url = request.GET.get("next", "")
-                if url_has_allowed_host_and_scheme(
-                    next_url,
-                    allowed_hosts={request.get_host()},
-                    require_https=request.is_secure(),
-                ):
-                    url_producto = next_url
-                if request.headers.get("x-requested-with") == "XMLHttpRequest":
-                    return JsonResponse({"status": "success", "message": success_msg, "redirect_url": url_producto})
-                messages.success(request, success_msg)
-                return redirect(url_producto)
-            except Exception as e:
-                error_msg = f"Error al crear material: {e}"
-                if request.headers.get("x-requested-with") == "XMLHttpRequest":
-                    return JsonResponse({"status": "error", "message": error_msg}, status=500)
-                messages.error(request, error_msg)
+                    success_msg = "Material creado correctamente."
+                    if using == "local":
+                        success_msg = "Material guardado en la base local."
+                    url_producto = reverse("catalogo:materiales_lista") + "?" + urlencode({"id": material.pk})
+                    next_url = request.GET.get("next", "")
+                    if url_has_allowed_host_and_scheme(
+                        next_url,
+                        allowed_hosts={request.get_host()},
+                        require_https=request.is_secure(),
+                    ):
+                        url_producto = next_url
+                    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+                        return JsonResponse({"status": "success", "message": success_msg, "redirect_url": url_producto})
+                    messages.success(request, success_msg)
+                    return redirect(url_producto)
+                except IntegrityError:
+                    error_msg = "Ya existe un material con ese nombre y las características seleccionadas."
+                    form.add_error("nombre", error_msg)
+                    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+                        return JsonResponse({"status": "error", "message": error_msg}, status=400)
+                except Exception as e:
+                    error_msg = f"Error al crear material: {e}"
+                    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+                        return JsonResponse({"status": "error", "message": error_msg}, status=500)
+                    messages.error(request, error_msg)
     else:
         form = NuevoMaterialForm(using=using, proveedor_origen=proveedor_origen)
-    context = {"form": form, "action": "crear"}
+    context = {"form": form, "action": "crear", "advertir_similitud": advertir_similitud}
 
     return render(request, "catalogo/form.html", context)
 
@@ -170,18 +178,25 @@ def crear_material(request):
 @admin_required
 def editar_material(request, id):
     material = get_object_or_404(Material, pk=id)
+    advertir_similitud = False
     if request.method == "POST":
         form = MaterialForm(request.POST, instance=material)
         if form.is_valid():
-            form.save()
-            registrar_actividad(
-                request, "editar", "catalogo", material.pk, f"Material editado: {material.nombre}"
-            )
-            messages.success(request, "Material actualizado correctamente.")
-            return redirect("catalogo:materiales_lista")
+            advertir_similitud = bool(form.similitudes) and request.POST.get("confirmar_similitud") != "1"
+            if not advertir_similitud:
+                try:
+                    form.save()
+                except IntegrityError:
+                    form.add_error("nombre", "Ya existe un material con ese nombre y las características seleccionadas.")
+                else:
+                    registrar_actividad(
+                        request, "editar", "catalogo", material.pk, f"Material editado: {material.nombre}"
+                    )
+                    messages.success(request, "Material actualizado correctamente.")
+                    return redirect("catalogo:materiales_lista")
     else:
         form = MaterialForm(instance=material)
-    context = {"form": form, "action": "editar"}
+    context = {"form": form, "action": "editar", "advertir_similitud": advertir_similitud}
 
     return render(request, "catalogo/form.html", context)
 

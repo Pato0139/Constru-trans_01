@@ -19,6 +19,7 @@ from config.validators import (
     texto_multilinea,
     texto_sin_simbolos,
 )
+from config.identity import normalize_code, normalize_compact_identifier, validate_normalized_unique
 
 
 # =====================================================================
@@ -28,6 +29,7 @@ class Proveedor(models.Model):
     codigo_proveedor = models.AutoField(primary_key=True)
     nombre_empresa = models.CharField(max_length=150, validators=[texto_sin_simbolos])
     nit = models.CharField(max_length=20, unique=True, validators=[nit_validator])
+    nit_normalizado = models.CharField(max_length=20, blank=True, default="", editable=False)
     contacto_nombre = models.CharField(max_length=150, blank=True, validators=[solo_letras])
     telefono = models.CharField(max_length=20, validators=[telefono_validator])
     correo = models.EmailField(blank=True)
@@ -42,9 +44,15 @@ class Proveedor(models.Model):
     class Meta:
         db_table = "proveedor"
         verbose_name_plural = "Proveedores"
+        constraints = [models.UniqueConstraint(fields=["nit_normalizado"], name="uq_proveedor_nit_normalizado")]
 
     def __str__(self):
         return f"{self.nombre_empresa} ({self.nit})"
+
+    def clean(self):
+        super().clean()
+        self.nit_normalizado = normalize_compact_identifier(self.nit)
+        validate_normalized_unique(self, "nit_normalizado", error_field="nit", label="ese NIT de proveedor")
 
     @property
     def id(self):
@@ -67,6 +75,10 @@ class Proveedor(models.Model):
         return self.contacto_nombre
 
     def save(self, *args, **kwargs):
+        self.nit_normalizado = normalize_compact_identifier(self.nit)
+        validate_normalized_unique(self, "nit_normalizado", error_field="nit", label="ese NIT de proveedor")
+        if kwargs.get("update_fields") is not None and "nit" in kwargs["update_fields"]:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"nit_normalizado"}
         if not self.contacto_nombre:
             self.contacto_nombre = self.nombre_empresa
         if not self.categoria:
@@ -90,6 +102,7 @@ class Compra(TransicionMixin, models.Model):
     proveedor = models.ForeignKey(Proveedor, on_delete=models.PROTECT, db_column="codigo_proveedor")
     fecha_compra = models.DateTimeField(default=timezone.now)
     numero_factura = models.CharField(max_length=100, blank=True)
+    numero_factura_normalizado = models.CharField(max_length=100, blank=True, null=True, editable=False)
     clave_idempotencia = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     motivo_anulacion = models.TextField(blank=True, default="", validators=[texto_multilinea])
     subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[no_negativo])
@@ -117,6 +130,11 @@ class Compra(TransicionMixin, models.Model):
             ("gestionar_proveedor", "Puede gestionar proveedores"),
         )
         constraints = [
+            models.UniqueConstraint(
+                fields=["proveedor", "numero_factura_normalizado"],
+                condition=models.Q(numero_factura_normalizado__isnull=False),
+                name="uq_compra_factura_proveedor_normalizada",
+            ),
             models.CheckConstraint(
                 check=models.Q(total_compra__gte=0),
                 name="chk_compra_total_compra_gte_0",
@@ -135,6 +153,16 @@ class Compra(TransicionMixin, models.Model):
             ),
         ]
 
+    def save(self, *args, **kwargs):
+        self.numero_factura_normalizado = normalize_code(self.numero_factura) or None
+        validate_normalized_unique(
+            self, "numero_factura_normalizado", scope_fields=("proveedor",),
+            error_field="numero_factura", label="ese número de factura para el proveedor",
+        )
+        if kwargs.get("update_fields") is not None and "numero_factura" in kwargs["update_fields"]:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"numero_factura_normalizado"}
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.numero_orden} - {self.proveedor.nombre_empresa}"
 
@@ -149,6 +177,11 @@ class Compra(TransicionMixin, models.Model):
 
     def clean(self):
         super().clean()
+        self.numero_factura_normalizado = normalize_code(self.numero_factura) or None
+        validate_normalized_unique(
+            self, "numero_factura_normalizado", scope_fields=("proveedor",),
+            error_field="numero_factura", label="ese número de factura para el proveedor",
+        )
         if self.subtotal is not None and self.subtotal < 0:
             raise ValidationError({"subtotal": "El subtotal no puede ser negativo."})
         if self.impuesto is not None and self.impuesto < 0:

@@ -70,6 +70,20 @@
     background: rgba(59, 130, 246, 0.1) !important;
     border-left: 3px solid var(--color-primary);
 }
+.navbar-notif-unread-dot,
+.navbar-notif-unread-dot::before {
+    display: inline-block !important;
+    width: 0.55rem !important;
+    height: 0.55rem !important;
+    min-width: 0.55rem;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    content: none !important;
+    flex: 0 0 0.55rem;
+    background: #3b82f6 !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+}
 .notif-icon-container {
     margin-top: 2px;
 }
@@ -154,6 +168,21 @@
     width: min(18rem, calc(100vw - 1rem));
     max-width: calc(100vw - 1rem);
     overflow-wrap: break-word;
+}
+.accessibility-menu {
+    width: min(22rem, calc(100vw - 1.5rem));
+    max-width: calc(100vw - 1.5rem);
+    max-height: min(72dvh, 42rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    scrollbar-gutter: stable;
+}
+.accessibility-menu .dropdown-item {
+    min-height: 3rem;
+    white-space: normal;
+    line-height: 1.35;
 }
 .navbar-dropdown,
 .navbar-dropdown-small,
@@ -307,6 +336,12 @@
 }
 
 @media (max-width: 767.98px) {
+    .accessibility-menu {
+        width: min(22rem, calc(100vw - 1rem));
+        max-width: calc(100vw - 1rem);
+        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 5.25rem);
+    }
+
     .app-navbar .dropdown-menu.navbar-dropdown,
     .app-navbar .dropdown-menu.navbar-dropdown-xs,
     #navbarNotifMenu {
@@ -330,6 +365,17 @@
         transform: none !important;
         margin: 0 !important;
         z-index: 1250 !important;
+    }
+
+    /* Deja libre el dock inferior y conserva toda la zona desplazable del menú. */
+    #navbarNotifMenu.show {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 4.8rem) !important;
+        max-height: none !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
     }
 }
 .navbar-notif-date {

@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from config.state_machine import TransicionMixin
 from config.validators import placa_validator, texto_multilinea, texto_sin_simbolos
+from config.identity import normalize_compact_identifier, validate_normalized_unique
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,7 @@ class Vehiculo(TransicionMixin, models.Model):
         db_column="codigo_catalogo",
     )
     placa = models.CharField(max_length=10, unique=True, validators=[placa_validator])
+    placa_normalizada = models.CharField(max_length=10, blank=True, default="", editable=False)
     marca = models.CharField(max_length=50, validators=[texto_sin_simbolos])
     modelo = models.CharField(max_length=50, validators=[texto_sin_simbolos])
     tipo_vehiculo = models.CharField(max_length=50, validators=[texto_sin_simbolos])
@@ -88,6 +90,7 @@ class Vehiculo(TransicionMixin, models.Model):
     class Meta:
         db_table = "vehiculo"
         constraints = [
+            models.UniqueConstraint(fields=["placa_normalizada"], name="uq_vehiculo_placa_normalizada"),
             models.CheckConstraint(
                 check=models.Q(capacidad_carga__gt=0),
                 name="chk_vehiculo_capacidad_carga_gt_0",
@@ -97,8 +100,16 @@ class Vehiculo(TransicionMixin, models.Model):
     def __str__(self):
         return f"{self.placa} ({self.marca} {self.modelo})"
 
+    def save(self, *args, **kwargs):
+        self.placa_normalizada = normalize_compact_identifier(self.placa)
+        validate_normalized_unique(self, "placa_normalizada", error_field="placa", label="esa placa")
+        if kwargs.get("update_fields") is not None and "placa" in kwargs["update_fields"]:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"placa_normalizada"}
+        super().save(*args, **kwargs)
+
     def clean(self):
         super().clean()
+        self.placa_normalizada = normalize_compact_identifier(self.placa)
         errores = {}
         placa_patron = (
             r"M[ACI][0-9]{6}" if self.tipo_vehiculo == "Maquinaria Amarilla"
@@ -136,6 +147,7 @@ class Vehiculo(TransicionMixin, models.Model):
                 errores["estado"] = "Se requiere una entrega en ruta con conductor asignado."
         if errores:
             raise ValidationError(errores)
+        validate_normalized_unique(self, "placa_normalizada", error_field="placa", label="esa placa")
 
     @property
     def id(self):

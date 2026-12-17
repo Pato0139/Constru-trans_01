@@ -66,7 +66,7 @@
                                 <div class="flex-grow-1 min-w-0">
                                     <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                                         <p class="mb-0 fw-bold navbar-notif-title text-truncate">{{ notif.titulo }}</p>
-                                        {% if not notif.leida %}<span class="badge rounded-pill bg-primary" style="width:8px;height:8px;padding:0;" title="No leída"></span>{% endif %}
+                                        {% if not notif.leida %}<span class="badge rounded-pill bg-primary navbar-notif-unread-dot" title="No leída" aria-label="No leída"></span>{% endif %}
                                     </div>
                                     <p class="mb-1 text-muted navbar-notif-message">{{ notif.mensaje }}</p>
                                     <span class="text-muted navbar-notif-date"><i class="bi bi-clock me-1"></i>{{ notif.fecha|date:"d/m/Y h:i A" }}</span>

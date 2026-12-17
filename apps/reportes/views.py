@@ -19,8 +19,6 @@ from django.utils.timezone import localtime, now
 from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from openpyxl.worksheet.table import Table as ExcelTable
-from openpyxl.worksheet.table import TableStyleInfo
 from PIL import Image as RasterImage
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import landscape, letter
@@ -735,15 +733,6 @@ def exportar_reporte_excel(request, tipo):
         ws.row_dimensions[row].height = min(409, 14 * lineas)
 
     ws.freeze_panes = f"A{fila_encabezados + 1}"
-    if records:
-        tabla = ExcelTable(
-            displayName=f"Reporte{tipo.capitalize()}",
-            ref=f"A{fila_encabezados}:{ultima_columna}{ws.max_row}",
-        )
-        tabla.tableStyleInfo = TableStyleInfo(
-            showFirstColumn=False, showLastColumn=False, showRowStripes=False, showColumnStripes=False
-        )
-        ws.add_table(tabla)
     ws.print_area = f"A1:{ultima_columna}{ws.max_row}"
     ws.print_title_rows = f"1:{fila_encabezados}"
     ws.sheet_properties.pageSetUpPr.fitToPage = True

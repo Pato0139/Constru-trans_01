@@ -93,6 +93,117 @@ class ReportExportTests(TestCase):
         )
         self.order.refresh_from_db()
 
+    def test_centro_carga_todos_los_reportes_y_formatos(self):
+        from apps.reportes.centro import REPORTES
+
+        for tipo, reporte in REPORTES.items():
+            for grupo in ("", *(clave for clave, _ in reporte.grupos)):
+                with self.subTest(tipo=tipo, grupo=grupo):
+                    response = self.client.get(reverse("reportes:reportes_admin"), {
+                        "area": reporte.area, "reporte": tipo, "agrupar": grupo,
+                    })
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, response.context["titulo_vista"])
+            for formato in ("excel", "pdf", "xml"):
+                with self.subTest(tipo=tipo, formato=formato):
+                    response = self.client.get(reverse("reportes:exportar_centro", args=[tipo, formato]))
+                    self.assertEqual(response.status_code, 200)
+
+    def test_centro_incluye_cancelados_y_exporta_el_mismo_filtro(self):
+        Pedido.objects.filter(pk=self.order.pk).update(estado=Pedido.CANCELADO)
+        pendiente = Pedido.objects.create(usuario=self.order.usuario, cliente=self.order.cliente)
+        Pago.objects.create(pedido=pendiente, metodo=Pago.METODO_NEQUI, monto=100, estado=Pago.PENDIENTE)
+        url = reverse("reportes:reportes_admin")
+        respuesta = self.client.get(url, {"area": "logistica", "reporte": "ordenes"})
+        cifras = respuesta.context["indicadores"]
+        self.assertEqual(cifras["Total histórico"], 2)
+        self.assertEqual(cifras["Pendientes de revisión"], 1)
+        self.assertEqual(sum(cantidad for _, cantidad, _ in respuesta.context["grafico"]), 2)
+        filtros = {"estado": Pedido.CANCELADO}
+        filtrado = self.client.get(url, filtros)
+        self.assertEqual(filtrado.context["pagina"].paginator.count, 1)
+        export_url = reverse("reportes:exportar_centro", args=["ordenes", "xml"])
+        xml = ET.fromstring(self.client.get(export_url, filtros).content)
+        pedidos = xml.findall("./registros/registro/campo[@clave='pk']")
+        self.assertEqual([pedido.text for pedido in pedidos], [str(self.order.pk)])
+        self.client.force_login(self.order.usuario)
+        self.assertEqual(self.client.get(url).status_code, self.client.get(export_url).status_code)
+        self.assertNotEqual(self.client.get(export_url).status_code, 200)
+
+    def test_centro_abre_un_reporte_general_por_modulo(self):
+        from apps.reportes.centro_views import NAVEGACION
+
+        url = reverse("reportes:reportes_admin")
+        inicio = self.client.get(url)
+        self.assertEqual(len(inicio.context["categorias"]), 8)
+        self.assertNotContains(inicio, "Detalle del reporte")
+        for area, (_, _, _, tipo) in NAVEGACION.items():
+            with self.subTest(area=area):
+                consulta = self.client.get(url, {"area": area})
+                self.assertEqual(consulta.context["tipo"], tipo)
+                self.assertContains(consulta, "Detalle del reporte")
+                self.assertLessEqual(len(consulta.context["destacados"]), 3)
+                self.assertContains(consulta, "Exportar reporte")
+        actual = self.client.get(url, {"area": "inventario", "material": str(self.order.detalles.first().material_id)})
+        self.assertContains(actual, self.material_name)
+        self.assertNotContains(actual, 'name="desde"')
+        cliente = self.client.get(url, {"area": "clientes", "buscar": "Maria Pruebas"})
+        self.assertContains(cliente, "cliente@test.com")
+
+        filtros = {"periodo": "rango", "desde": "2026-03-01", "hasta": "2026-03-31"}
+        vista = self.client.get(url, {"area": "comercial", "reporte": "facturacion", **filtros})
+        self.assertContains(vista, "01/03/2026 al 31/03/2026")
+        enlace = reverse("reportes:exportar_centro", args=["facturacion", "excel"])
+        self.assertContains(vista, enlace + "?" + vista.context["filtros"].replace("&", "&amp;"))
+        libro = openpyxl.load_workbook(BytesIO(self.client.get(enlace, filtros).content))
+        self.assertEqual(libro.sheetnames, ["Reporte"])
+        hoja = libro["Reporte"]
+        self.assertEqual(len(hoja._images), 1)
+        resumen = {fila[0]: fila[2] for fila in hoja.values if fila[0] is not None}
+        self.assertEqual(resumen["Período"], "01/03/2026 al 31/03/2026")
+
+    def test_facturacion_no_duplica_ventas_y_solo_recibe_pagos_aprobados(self):
+        from apps.pagos.models import Factura, PagoFactura
+        from apps.reportes.centro import celdas, preparar
+
+        factura = Factura.objects.create(numero="PRUEBA-FACT-01", pedido=self.order,
+                                         cliente=self.order.cliente, subtotal=100, total=100)
+        for estado, monto in (("aprobado", 30), ("aprobado", 40), ("pendiente", 20), ("rechazado", 10)):
+            PagoFactura.objects.create(factura=factura, monto=monto, metodo="efectivo", estado=estado)
+        _, _, (filas, _, cifras, _) = preparar("facturacion", {"metodo": "efectivo"})
+        self.assertEqual(filas.count(), 1)
+        self.assertEqual(cifras["Valor vendido (COP)"], 100)
+        _, _, (agrupado, columnas, _, _) = preparar("facturacion", {"agrupar": "metodo"})
+        self.assertEqual(list(celdas(agrupado, columnas, "facturacion")),
+                         [["Efectivo", "Facturación", 1, Decimal("70")]])
+        _, _, (_, _, cifras, _) = preparar("pagos-factura", {})
+        self.assertEqual(cifras["Importe recibido (COP)"], 70)
+        self.assertEqual(cifras["Pendientes de verificación"], 1)
+        Pago.objects.create(pedido=self.order, metodo=Pago.METODO_NEQUI, monto=45, estado=Pago.PENDIENTE)
+        _, _, (pagos, columnas, _, _) = preparar("pagos", {"estado": "pendiente"})
+        self.assertEqual({(fila[0], fila[6]) for fila in celdas(pagos, columnas, "pagos")},
+                         {("Cobro de pedido", "Nequi"), ("Cobro de factura", "Efectivo")})
+        _, _, (pagos, _, _, _) = preparar("pagos", {"estado": "pendiente", "operacion": "factura"})
+        self.assertEqual(pagos.count(), 1)
+
+
+    def test_movimientos_filtra_por_tipo_material_y_fecha(self):
+        from apps.catalogo.models.movimientos import MovimientoInventario
+        from apps.reportes.centro import preparar
+
+        material = self.order.detalles.first().material
+        for tipo, dia, cantidad in (("entrada", 10, 8), ("salida", 12, 2), ("salida", 14, 7)):
+            MovimientoInventario.objects.create(
+                material=material, tipo_movimiento=tipo, cantidad=cantidad,
+                fecha_movimiento=datetime(2026, 3, dia, 15, tzinfo=timezone.utc),
+            )
+        _, _, (filas, _, cifras, _) = preparar("movimientos", {
+            "desde": "2026-03-10", "hasta": "2026-03-12", "estado": "salida", "material": "construccion",
+        })
+        self.assertEqual(filas.count(), 1)
+        self.assertEqual(cifras["Cantidad retirada"], 2)
+        self.assertEqual(cifras["Cantidad ingresada"], 0)
+
     def test_campos_de_reportes_excel_y_xml_coinciden(self):
         report_fields = {
             "clientes": (
@@ -125,9 +236,8 @@ class ReportExportTests(TestCase):
                 self.assertEqual(headers, labels)
                 self.assertEqual(worksheet["B2"].value, f"Reporte de {tipo.capitalize()}")
                 self.assertEqual(worksheet.freeze_panes, "A9")
-                tabla = worksheet.tables[f"Reporte{tipo.capitalize()}"]
-                self.assertEqual(tabla.ref, f"A8:{worksheet.cell(8, len(labels)).column_letter}{worksheet.max_row}")
-                self.assertEqual(tabla.autoFilter.ref, tabla.ref)
+                self.assertFalse(worksheet.tables)
+                self.assertIsNone(worksheet.auto_filter.ref)
                 self.assertFalse(worksheet.protection.sheet)
                 self.assertFalse(worksheet.sheet_view.showGridLines)
                 self.assertEqual(len(worksheet._images), 1)
@@ -175,7 +285,7 @@ class ReportExportTests(TestCase):
         otro = Pedido.objects.create(usuario=self.order.usuario, cliente=self.order.cliente)
         Pedido.objects.filter(pk=otro.pk).update(fecha=fuera)
 
-        response = self.client.get(reverse("reportes:reportes_admin"), {"mes": "2026-03"})
+        response = self.client.get(reverse("reportes:reportes_clasico"), {"mes": "2026-03"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["total_ordenes"], 1)
         self.assertContains(response, "?mes=2026-03")
@@ -203,7 +313,7 @@ class ReportExportTests(TestCase):
         self.assertEqual(invalid.status_code, 400)
 
     def test_flujo_oculta_exportaciones_hasta_generar_consulta(self):
-        dashboard = reverse("reportes:reportes_admin")
+        dashboard = reverse("reportes:reportes_clasico")
         for filtros in ({}, {"consulta": "fechas"}, {"consulta": "fechas", "editar": "1", "mes": "2026-03"}):
             response = self.client.get(dashboard, filtros)
             self.assertEqual(response.status_code, 200)
@@ -226,7 +336,7 @@ class ReportExportTests(TestCase):
         otro = Pedido.objects.create(usuario=self.order.usuario, cliente=self.order.cliente)
         Pedido.objects.filter(pk=otro.pk).update(fecha=noviembre)
 
-        dashboard = reverse("reportes:reportes_admin")
+        dashboard = reverse("reportes:reportes_clasico")
         pdf_url = reverse("reportes:exportar_reporte_pdf", args=["pedidos"])
         materiales_url = reverse("reportes:exportar_reporte_pdf", args=["materiales"])
         for mes in ("2026-10", "2026-06"):
@@ -261,7 +371,7 @@ class ReportExportTests(TestCase):
         otro = Pedido.objects.create(usuario=self.order.usuario, cliente=self.order.cliente)
         Pedido.objects.filter(pk=otro.pk).update(fecha=ultima_fecha)
 
-        response = self.client.get(reverse("reportes:reportes_admin"), {"consulta": "general"})
+        response = self.client.get(reverse("reportes:reportes_clasico"), {"consulta": "general"})
         self.assertContains(response, "Historial completo")
         self.assertContains(response, "01/05/2023 al 20/11/2026")
         self.assertEqual(response.context["total_ordenes"], 2)
@@ -332,7 +442,7 @@ class ReportExportTests(TestCase):
         )
 
         # Panel general muestra selectores de estado y conteos en las 4 tarjetas
-        panel = self.client.get(reverse("reportes:reportes_admin"), {"consulta": "general"})
+        panel = self.client.get(reverse("reportes:reportes_clasico"), {"consulta": "general"})
         self.assertEqual(panel.status_code, 200)
         self.assertContains(panel, 'id="filtro-reporte-pedidos"')
         self.assertContains(panel, 'id="filtro-reporte-ventas"')

@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.db.models import Case, CharField, Count, Q, Value, When
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -106,26 +107,31 @@ def tipos_material_lista(request):
 
 @admin_required
 def crear_tipo_material(request):
+    advertir_similitud = False
     if request.method == "POST":
         form = CatalogoForm(request.POST)
         if form.is_valid():
-            try:
-                tipo = form.save()
-            except ValidationError as exc:
-                form.add_error(None, exc)
-            else:
-                registrar_actividad(
-                    request,
-                    "crear",
-                    "catalogo",
-                    tipo.pk,
-                    f"Tipo de material creado: {tipo.nombre_empresa}",
-                )
-                messages.success(request, "Tipo de material creado correctamente.")
-                return redirect("catalogo:tipos_material_lista")
+            advertir_similitud = bool(form.similitudes) and request.POST.get("confirmar_similitud") != "1"
+            if not advertir_similitud:
+                try:
+                    tipo = form.save()
+                except ValidationError as exc:
+                    form.add_error(None, exc)
+                except IntegrityError:
+                    form.add_error(None, "El código o nombre ya existe. Actualiza la lista e intenta con otro valor.")
+                else:
+                    registrar_actividad(
+                        request,
+                        "crear",
+                        "catalogo",
+                        tipo.pk,
+                        f"Tipo de material creado: {tipo.nombre_empresa}",
+                    )
+                    messages.success(request, "Tipo de material creado correctamente.")
+                    return redirect("catalogo:tipos_material_lista")
     else:
         form = CatalogoForm()
-    context = {"form": form, "action": "crear"}
+    context = {"form": form, "action": "crear", "advertir_similitud": advertir_similitud}
 
     return render(request, "catalogo/form_tipo.html", context)
 
@@ -133,26 +139,31 @@ def crear_tipo_material(request):
 @admin_required
 def editar_tipo_material(request, codigo):
     tipo = get_object_or_404(Catalogo, pk=codigo)
+    advertir_similitud = False
     if request.method == "POST":
         form = CatalogoForm(request.POST, instance=tipo)
         if form.is_valid():
-            try:
-                form.save()
-            except ValidationError as exc:
-                form.add_error(None, exc)
-            else:
-                registrar_actividad(
-                    request,
-                    "editar",
-                    "catalogo",
-                    tipo.pk,
-                    f"Tipo de material editado: {tipo.nombre_empresa}",
-                )
-                messages.success(request, "Tipo de material actualizado correctamente.")
-                return redirect("catalogo:tipos_material_lista")
+            advertir_similitud = bool(form.similitudes) and request.POST.get("confirmar_similitud") != "1"
+            if not advertir_similitud:
+                try:
+                    form.save()
+                except ValidationError as exc:
+                    form.add_error(None, exc)
+                except IntegrityError:
+                    form.add_error(None, "El código o nombre ya existe. Actualiza la lista e intenta con otro valor.")
+                else:
+                    registrar_actividad(
+                        request,
+                        "editar",
+                        "catalogo",
+                        tipo.pk,
+                        f"Tipo de material editado: {tipo.nombre_empresa}",
+                    )
+                    messages.success(request, "Tipo de material actualizado correctamente.")
+                    return redirect("catalogo:tipos_material_lista")
     else:
         form = CatalogoForm(instance=tipo)
-    context = {"form": form, "action": "editar", "tipo": tipo}
+    context = {"form": form, "action": "editar", "tipo": tipo, "advertir_similitud": advertir_similitud}
 
     return render(request, "catalogo/form_tipo.html", context)
 

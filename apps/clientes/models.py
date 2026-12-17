@@ -11,6 +11,7 @@ from config.validators import (
     texto_multilinea,
     texto_sin_simbolos,
 )
+from config.identity import normalize_compact_identifier, validate_normalized_unique
 
 
 # =====================================================================
@@ -44,6 +45,7 @@ class Cliente(models.Model):
     direccion = models.CharField(max_length=200, default="Por definir", validators=[texto_sin_simbolos])
     tipo_cliente = models.CharField(max_length=20, choices=TIPOS_CLIENTE, default="persona")
     nit = models.CharField(max_length=20, default="", blank=True)
+    nit_normalizado = models.CharField(max_length=20, blank=True, null=True, editable=False)
     contacto_alternativo = models.CharField(max_length=100, default="", blank=True, validators=[solo_letras])
     observaciones = models.TextField(default="", blank=True, validators=[texto_multilinea])
 
@@ -55,6 +57,10 @@ class Cliente(models.Model):
         verbose_name = "Cliente"
         verbose_name_plural = "Clientes"
         constraints = [
+            models.UniqueConstraint(
+                fields=["nit_normalizado"], condition=models.Q(nit_normalizado__isnull=False),
+                name="uq_cliente_nit_normalizado",
+            ),
             models.CheckConstraint(
                 check=models.Q(gasto_acumulado__gte=0),
                 name="chk_cliente_gasto_acumulado_gte_0",
@@ -63,6 +69,7 @@ class Cliente(models.Model):
 
     def clean(self):
         super().clean()
+        self.nit_normalizado = normalize_compact_identifier(self.nit) or None
         errores = {}
         if self.gasto_acumulado is not None and self.gasto_acumulado < 0:
             errores["gasto_acumulado"] = "El gasto acumulado no puede ser negativo."
@@ -76,6 +83,10 @@ class Cliente(models.Model):
                 nit_validator(self.nit.strip())
             except ValidationError as err:
                 errores["nit"] = err.messages
+        try:
+            validate_normalized_unique(self, "nit_normalizado", error_field="nit", label="ese NIT")
+        except ValidationError as err:
+            errores.update(err.message_dict)
         if errores:
             raise ValidationError(errores)
 
@@ -157,6 +168,10 @@ class Cliente(models.Model):
         return mirrored_user
 
     def save(self, *args, **kwargs):
+        self.nit_normalizado = normalize_compact_identifier(self.nit) or None
+        validate_normalized_unique(self, "nit_normalizado", error_field="nit", label="ese NIT")
+        if kwargs.get("update_fields") is not None and "nit" in kwargs["update_fields"]:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"nit_normalizado"}
         if (not self.direccion_principal or self.direccion_principal == "Por definir") and self.direccion:
             self.direccion_principal = self.direccion
         super().save(*args, **kwargs)
