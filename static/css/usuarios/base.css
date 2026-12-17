@@ -42,7 +42,7 @@
 body {
     background-color: var(--color-bg);
     color: var(--color-text);
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--font-main, Arial, sans-serif);
     margin: 0;
     transition: background-color 0.3s, color 0.3s;
 }

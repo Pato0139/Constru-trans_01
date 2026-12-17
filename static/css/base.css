@@ -21,8 +21,9 @@
   --radius-sm: 10px;
 
   /* Tipografía base unificada */
-  --font-main: 'Plus Jakarta Sans', sans-serif;
-  --font-heading: 'Plus Jakarta Sans', sans-serif;
+  --font-main: 'Plus Jakarta Sans', Arial, sans-serif;
+  --font-heading: var(--font-main);
+  --bs-body-font-family: var(--font-main);
 
   /* Tipografía responsiva con escalado fluido */
   --font-size-xs: clamp(0.75rem, 1vw, 0.8125rem);
@@ -53,7 +54,7 @@ textarea,
 .pagination,
 .dataTables_wrapper,
 .dataTables_wrapper * {
-  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-family: var(--font-main) !important;
 }
 
 body {
@@ -967,7 +968,7 @@ html body div.dataTables_wrapper div.dataTables_paginate ul.pagination li.page-i
 body {
   background-color: var(--color-bg);
   color: var(--color-text);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-main);
   margin: 0;
   transition: background-color 0.3s, color 0.3s, font-size 0.2s ease;
   background-image: none !important;

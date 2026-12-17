@@ -44,7 +44,7 @@
                 </span>
             </span>
 
-            {% if bd_siguiente_modo == 'remota' and not bd_remota_disponible %}
+            {% if bd_siguiente_modo == 'remota' and bd_remota_disponible is False %}
             <span class="bd-mode-switch__hint">Sin conexión a Neon</span>
             {% endif %}
         </button>
