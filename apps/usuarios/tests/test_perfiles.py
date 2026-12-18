@@ -144,7 +144,12 @@ class PerfilesUnificadosTests(TestCase):
                 patch("apps.usuarios.views.get_db_preference", return_value="remota"),
                 patch("apps.usuarios.backup_restore.restore_sqlite") as restaurar,
             ):
-                self.assertNotContains(self.client.get(url), "Reemplazar con SQLite")
+                response = self.client.get(url)
+                self.assertContains(response, "Validar ZIP de Neon")
+                self.assertRegex(
+                    response.content.decode(),
+                    r'value="restaurar"\s+disabled',
+                )
                 self.client.post(url, {
                     "accion": "restaurar",
                     "confirmar": "si",
