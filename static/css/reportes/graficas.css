@@ -1,0 +1,55 @@
+.reporte-grafica {
+    --grafica-fondo: var(--cr-panel, var(--color-surface, #fff));
+    --grafica-pista: var(--cr-soft, var(--item-bg, #edf2f8));
+    --grafica-texto: var(--cr-ink, var(--color-text, #172d4b));
+    --grafica-secundario: var(--cr-muted, var(--color-muted, #52657c));
+    --grafica-borde: var(--cr-line, var(--color-border, #d7e1ed));
+    color: var(--grafica-texto);
+    background: var(--grafica-fondo);
+    padding: clamp(1rem, 2vw, 1.5rem);
+    border: 1px solid var(--grafica-borde);
+    border-radius: .9rem;
+    box-shadow: 0 .25rem 1rem #1429430d;
+    margin: 0 0 1rem;
+}
+.reporte-grafica figcaption { margin-bottom: 1.1rem; }
+.reporte-grafica figcaption strong { display: block; font-size: 1rem; }
+.reporte-grafica small { color: var(--grafica-secundario); font-size: .82rem; }
+.reporte-grafica-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem clamp(1.25rem, 4vw, 3rem); }
+.reporte-grafica-dona {
+    position: relative; flex: 0 0 auto; width: min(100%, 12rem); aspect-ratio: 1;
+    margin-inline: auto; display: grid; place-items: center;
+}
+.reporte-grafica-dona[hidden] { display: none; }
+.reporte-grafica-anillo {
+    position: absolute; inset: 0;
+}
+.reporte-grafica-dona::before {
+    content: ""; position: absolute; inset: 1.5%;
+    background: radial-gradient(circle closest-side, transparent 67%, var(--grafica-pista) 68%);
+    border-radius: 50%; pointer-events: none;
+}
+.reporte-grafica-total { text-align: center; pointer-events: none; }
+.reporte-grafica-total strong { display: block; font-size: 1.75rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.reporte-grafica-leyenda { list-style: none; flex: 1 1 15rem; min-width: 0; padding: 0; margin: 0; }
+.reporte-grafica-leyenda li, .reporte-grafica-leyenda button {
+    display: grid; grid-template-columns: .65rem minmax(0, 1fr) auto 3.7rem;
+    gap: .55rem; align-items: center; padding: .45rem .5rem; font-variant-numeric: tabular-nums;
+}
+.reporte-grafica-leyenda li { border-bottom: 1px solid var(--grafica-borde); }
+.reporte-grafica-leyenda li:has(button) { display: block; padding: 0; }
+.reporte-grafica-leyenda li:last-child { border-bottom: 0; }
+.reporte-grafica-leyenda button {
+    width: 100%; font: inherit; color: inherit; text-align: left;
+    border: 0; border-radius: .4rem; background: transparent; cursor: pointer;
+}
+.reporte-grafica-leyenda .es-activo button, .reporte-grafica-leyenda button:hover { background: var(--grafica-pista); }
+.reporte-grafica-leyenda button:focus-visible { outline: 2px solid var(--grafica-color); outline-offset: -2px; }
+.reporte-grafica-leyenda small { text-align: right; }
+.reporte-grafica-punto { width: .65rem; height: .65rem; border-radius: 50%; background: var(--grafica-color, #657791); }
+.reporte-grafica-detalle { margin: .85rem 0 0; color: var(--grafica-secundario); font-size: .85rem; }
+.reporte-grafica-pista {
+    grid-column: 2 / -1; height: .42rem; border-radius: 1rem;
+    background: var(--grafica-pista); overflow: hidden;
+}
+.reporte-grafica-pista span { display: block; height: 100%; border-radius: inherit; background: var(--grafica-color); }

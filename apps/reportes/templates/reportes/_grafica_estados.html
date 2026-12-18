@@ -1,0 +1,25 @@
+{% load l10n %}
+<figure class="reporte-grafica" data-grafica-reporte>
+    <figcaption>
+        <strong>Distribución de pedidos por estado</strong>
+        <small>Cantidad y porcentaje del total del reporte</small>
+    </figcaption>
+    <div class="reporte-grafica-layout">
+        <div class="reporte-grafica-dona" aria-hidden="true" hidden>
+            <div class="reporte-grafica-anillo"></div>
+            <div class="reporte-grafica-total"><strong data-grafica-total></strong><small>Total de pedidos</small></div>
+        </div>
+        <ul class="reporte-grafica-leyenda">
+            {% if grafico_clasico %}
+                {% for estado in grafico_clasico %}
+                    {% include "reportes/_grafica_fila.html" with etiqueta=estado.label cantidad=estado.value porcentaje=None %}
+                {% endfor %}
+            {% else %}
+                {% for etiqueta, cantidad, porcentaje in grafico %}
+                    {% include "reportes/_grafica_fila.html" %}
+                {% endfor %}
+            {% endif %}
+        </ul>
+    </div>
+    <p class="reporte-grafica-detalle" aria-live="polite" hidden></p>
+</figure>

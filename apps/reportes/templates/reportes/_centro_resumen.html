@@ -5,7 +5,7 @@
             {% for etiqueta, valor in destacados.items %}
             <div class="centro-indicador {% if 'Cancelad' in etiqueta or 'Rechazad' in etiqueta or 'Agotad' in etiqueta %}tono-rojo{% elif 'Entregad' in etiqueta or 'recibido' in etiqueta or 'suficiente' in etiqueta %}tono-verde{% elif 'Pendiente' in etiqueta or 'Crítico' in etiqueta or 'Stock bajo' in etiqueta %}tono-amarillo{% endif %}">
                 <dt><i class="bi {% if 'COP' in etiqueta %}bi-cash-stack{% elif 'Pendiente' in etiqueta or 'Tiempo' in etiqueta %}bi-clock{% elif 'Entregad' in etiqueta %}bi-check2-circle{% elif 'Cancelad' in etiqueta or 'Rechazad' in etiqueta %}bi-x-circle{% elif 'Stock' in etiqueta or 'Material' in etiqueta %}bi-box-seam{% else %}bi-bar-chart{% endif %}" aria-hidden="true"></i>{{ etiqueta }}</dt>
-                <dd>{% if 'COP' in etiqueta and valor != None %}{{ valor|floatformat:"2g" }}{% else %}{{ valor|default_if_none:"Sin datos" }}{% endif %}</dd>
+                <dd data-contador-clave="{{ etiqueta }}" data-contador="{{ valor|unlocalize }}">{% if 'COP' in etiqueta and valor != None %}{{ valor|floatformat:"2g" }}{% else %}{{ valor|default_if_none:"Sin datos" }}{% endif %}</dd>
             </div>
             {% endfor %}
         </dl>
@@ -17,23 +17,6 @@
         </details>
         {% endif %}
         {% if grafico %}
-        <figure class="centro-grafico">
-            <figcaption>Distribución de pedidos por estado<small>Cantidad y porcentaje del total del reporte</small></figcaption>
-            <div class="centro-pastel-layout">
-                <div class="centro-pastel-escena" aria-hidden="true" hidden>
-                    <div class="centro-pastel"></div>
-                </div>
-                <ul class="centro-pastel-leyenda">
-            {% for etiqueta, cantidad, porcentaje in grafico %}
-                    <li data-cantidad="{{ cantidad|unlocalize }}" title="{{ etiqueta }} · {{ cantidad }} pedidos · {{ porcentaje }} %">
-                        <span class="centro-pastel-color" aria-hidden="true"></span>
-                        <span>{{ etiqueta }}</span>
-                        <strong>{{ cantidad }}</strong><small>{{ porcentaje }} %</small>
-                    </li>
-            {% endfor %}
-                </ul>
-            </div>
-            <p class="centro-pastel-detalle" data-pastel-detalle aria-live="polite">Selecciona un estado en la gráfica o en la leyenda.</p>
-        </figure>
+        {% include "reportes/_grafica_estados.html" %}
         {% endif %}
 </div>

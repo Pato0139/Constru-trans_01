@@ -70,19 +70,8 @@
     background: rgba(59, 130, 246, 0.1) !important;
     border-left: 3px solid var(--color-primary);
 }
-.navbar-notif-unread-dot,
-.navbar-notif-unread-dot::before {
-    display: inline-block !important;
-    width: 0.55rem !important;
-    height: 0.55rem !important;
-    min-width: 0.55rem;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 50% !important;
-    content: none !important;
-    flex: 0 0 0.55rem;
-    background: #3b82f6 !important;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+#navbarNotifList > li + li {
+    margin-top: 0.5rem;
 }
 .notif-icon-container {
     margin-top: 2px;

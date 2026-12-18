@@ -100,10 +100,8 @@ document.addEventListener('click', (event) => {
                                 </div>
                             </div>
                             <div class="flex-grow-1 min-w-0">
-                                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                                    <p class="mb-0 fw-bold navbar-notif-title text-truncate">${escapeHtml(notif.titulo)}</p>
-                                    ${!notif.leida ? '<span class="badge rounded-pill bg-primary navbar-notif-unread-dot" title="No leída" aria-label="No leída"></span>' : ''}
-                                </div>
+                                ${!notif.leida ? '<span class="visually-hidden">No leída</span>' : ''}
+                                <p class="mb-1 fw-bold navbar-notif-title">${escapeHtml(notif.titulo)}</p>
                                 <p class="mb-1 text-muted navbar-notif-message">${escapeHtml(notif.mensaje)}</p>
                                 <span class="text-muted navbar-notif-date"><i class="bi bi-clock me-1"></i>${escapeHtml(notif.fecha)}</span>
                             </div>

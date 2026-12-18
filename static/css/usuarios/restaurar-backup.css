@@ -1,4 +1,6 @@
 .backup-restore {
+  width: 100%;
+  min-width: 0;
   max-width: 46rem;
   color: var(--color-text);
 }
@@ -73,4 +75,8 @@
 
 .backup-restore-actions .btn-outline-secondary {
   color: var(--color-text);
+}
+
+.backup-restore-actions .btn {
+  white-space: normal;
 }

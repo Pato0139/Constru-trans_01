@@ -2,10 +2,13 @@
 {% load static l10n %}
 {% block title %}Centro de reportes · ConstruTrans{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/reportes/centro.css' %}?v=9">
+<link rel="stylesheet" href="{% static 'css/reportes/graficas.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/reportes/centro.css' %}?v=14">
 {% endblock %}
 {% block extra_js %}
-<script src="{% static 'js/reportes/centro.js' %}?v=11" defer></script>
+{% if tipo == 'ordenes' %}<script src="{% static 'vendor/echarts/echarts.min.js' %}" defer></script>{% endif %}
+<script src="{% static 'js/reportes/graficas.js' %}?v=2" defer></script>
+<script src="{% static 'js/reportes/centro.js' %}?v=15" defer></script>
 {% endblock %}
 {% block content %}
 <div class="centro-reportes" data-reportes>

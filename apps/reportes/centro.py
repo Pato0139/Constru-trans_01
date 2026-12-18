@@ -80,7 +80,7 @@ REPORTES = {
     "ordenes": Reporte("logistica", "Pedidos por estado",
         "Distribución por fecha de registro. Los subestados pertenecen a pendientes.", Pedido, "registro",
         (("pk", "Pedido"), ("registro", "Registro"), ("cliente__usuario__nombres", "Nombre"),
-         ("cliente__usuario__apellidos", "Apellido"), ("estado", "Estado"), ("fecha_entrega_real", "Entrega real")),
+         ("cliente__usuario__apellidos", "Apellido"), ("estado", "Estado")),
         {"cliente": CLIENTE, "estado": ("Estado", [(k, v[0]) for k, v in (ESTADOS_PEDIDO | SUBESTADOS).items()]),
          "conductor": ("Conductor", None), "vehiculo": ("Placa", None),
          "tipo": ("Tipo de entrega", [("principal", "Principal"), ("complementaria", "Complementaria")])}),
@@ -219,14 +219,20 @@ REPORTES["pagos"] = Reporte(
 
 class Filtros(forms.Form):
     periodo = forms.ChoiceField(choices=PERIODOS, required=False)
-    desde = forms.DateField(label="Fecha inicial", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    hasta = forms.DateField(label="Fecha final", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    desde = forms.DateField(label="Fecha inicial", required=False,
+                            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    hasta = forms.DateField(label="Fecha final", required=False,
+                            widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
 
     def __init__(self, data, reporte):
         super().__init__(data)
         if not reporte.fecha:
             for campo in ("periodo", "desde", "hasta"):
                 del self.fields[campo]
+        else:
+            hoy = timezone.localdate().isoformat()
+            for campo in ("desde", "hasta"):
+                self.fields[campo].widget.attrs["max"] = hoy
         for campo, (label, opciones) in reporte.filtros.items():
             if campo == "proveedor":
                 proveedores = Proveedor.objects.order_by("nombre_empresa", "pk").values_list("pk", "nombre_empresa")
@@ -249,6 +255,9 @@ class Filtros(forms.Form):
         datos = super().clean()
         periodo = datos.get("periodo")
         hoy = timezone.localdate()
+        for campo in ("desde", "hasta"):
+            if datos.get(campo) and datos[campo] > hoy:
+                self.add_error(campo, "La fecha debe ser hoy o anterior.")
         inicio_mes = hoy.replace(day=1)
         if periodo in ("hoy", "7", "30"):
             dias = {"hoy": 1, "7": 7, "30": 30}[periodo]
@@ -601,7 +610,9 @@ def _detalle_por_lote(tipo, ids, using):
             "motivo_cancelacion")
         for pedido_id, nombre, apellido, alterno, apellido_alterno, placa, motivo in entregas:
             conductor = " ".join(filter(None, (nombre or alterno, apellido or apellido_alterno)))
-            agregar(pedido_id, "detalle_entregas", " · ".join(filter(None, (conductor, placa))))
+            if conductor or placa:
+                agregar(pedido_id, "detalle_entregas",
+                        f"{conductor or 'Conductor sin registrar'} · {placa or 'Vehículo sin registrar'}")
             agregar(pedido_id, "detalle_cancelacion", motivo)
         pedidos = Pedido.objects.using(using).filter(pk__in=ids).values_list(
             "pk", "estado", "observacion_admin", "conductor__usuario__nombres",
@@ -609,7 +620,14 @@ def _detalle_por_lote(tipo, ids, using):
             "conductor_usuario_legacy__apellidos")
         for pk, estado, observacion, nombre, apellido, alterno, apellido_alterno in pedidos:
             if not detalle[pk].get("detalle_entregas"):
-                agregar(pk, "detalle_entregas", " ".join(filter(None, (nombre or alterno, apellido or apellido_alterno))))
+                conductor = " ".join(filter(None, (nombre or alterno, apellido or apellido_alterno)))
+                if conductor:
+                    transporte = f"{conductor} · Vehículo sin registrar"
+                elif estado in {Pedido.PENDIENTE, Pedido.AUTORIZADO_DESPACHO}:
+                    transporte = "Sin transporte asignado"
+                else:
+                    transporte = "Sin registro de transporte"
+                agregar(pk, "detalle_entregas", transporte)
             if estado != Pedido.CANCELADO:
                 detalle[pk].pop("detalle_cancelacion", None)
             elif not detalle[pk].get("detalle_cancelacion") and observacion:
