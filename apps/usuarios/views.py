@@ -683,7 +683,10 @@ def restaurar_backup_db(request):
 
     from django.db import connections
 
-    from apps.usuarios.backup_merge import combinar_respaldo_remoto, contar_registros_respaldo_remoto
+    from apps.usuarios.backup_merge import (
+        combinar_respaldo_remoto,
+        contar_registros_respaldo_remoto,
+    )
     from apps.usuarios.backup_restore import restore_sqlite, validar_copia_sqlite
 
     local = settings.DATABASES["default"]
