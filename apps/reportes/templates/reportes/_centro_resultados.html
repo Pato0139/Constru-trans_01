@@ -15,23 +15,23 @@
             </div>
             <p class="centro-estado" role="status" data-estado hidden></p>
             <div class="table-responsive" tabindex="0" aria-label="Resultados del reporte">
-                <table class="table centro-tabla{% if not pagina.paginator.count %} no-datatable{% endif %}">
-                    <thead><tr>{% for clave, etiqueta in columnas %}<th scope="col" data-campo="{{ clave }}">{{ etiqueta }}</th>{% endfor %}{% if individuales %}<th scope="col" data-campo="acciones">Reporte individual</th>{% endif %}</tr></thead>
-                    <tbody>
-                        {% for fila, usuario_id in filas %}
-                        <tr>
-                            {% for celda in fila %}
-                            <td>{% if forloop.counter0 == columna_estado_pago %}
+                <table role="table" class="table centro-tabla{% if not pagina.paginator.count %} no-datatable{% endif %}">
+                    <thead role="rowgroup"><tr role="row">{% for clave, etiqueta in columnas %}<th scope="col" role="columnheader" data-campo="{{ clave }}">{{ etiqueta }}</th>{% endfor %}{% if individuales %}<th scope="col" role="columnheader" data-campo="acciones">Reporte individual</th>{% endif %}</tr></thead>
+                    <tbody role="rowgroup">
+                        {% for fila, usuario_id, nombre in filas %}
+                        <tr role="row">
+                            {% for columna, celda in fila %}
+                            <td role="cell" data-etiqueta="{{ columna.1 }}"{% if celda == "" %} data-sin-valor{% endif %}>{% if forloop.counter0 == columna_estado_pago %}
                                 <span class="centro-badge {% if celda == 'Aprobado' %}tono-verde{% elif celda == 'Rechazado' %}tono-rojo{% elif celda == 'Pendiente' %}tono-amarillo{% endif %}">{{ celda }}</span>
                             {% else %}{{ celda }}{% endif %}</td>
                             {% endfor %}
                             {% if individuales %}
-                            <td>
+                            <td role="cell" data-etiqueta="Reporte individual">
                                 <div class="centro-acciones centro-descarga-individual">
-                                    <a class="centro-control" data-export href="{% url 'usuarios:descargar_reporte_usuario' usuario_id 'excel' %}?origen={{ origen_individual }}" aria-label="Excel individual de {{ fila.1 }}">
+                                    <a class="centro-control centro-formato-excel" data-export href="{% url 'usuarios:descargar_reporte_usuario' usuario_id 'excel' %}?origen={{ origen_individual }}" aria-label="Excel individual de {{ nombre }}">
                                         <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Excel
                                     </a>
-                                    <a class="centro-control" data-export href="{% url 'usuarios:descargar_reporte_usuario' usuario_id 'pdf' %}?origen={{ origen_individual }}" aria-label="PDF individual de {{ fila.1 }}">
+                                    <a class="centro-control centro-formato-pdf" data-export href="{% url 'usuarios:descargar_reporte_usuario' usuario_id 'pdf' %}?origen={{ origen_individual }}" aria-label="PDF individual de {{ nombre }}">
                                         <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF
                                     </a>
                                 </div>

@@ -1,0 +1,7 @@
+{% load l10n %}
+<li data-cantidad="{{ cantidad|unlocalize }}">
+    <span class="reporte-grafica-punto" aria-hidden="true"></span>
+    <span data-grafica-etiqueta>{{ etiqueta }}</span>
+    <strong data-grafica-cantidad>{{ cantidad }}</strong>
+    <small data-grafica-porcentaje>{% if porcentaje != None %}{{ porcentaje }} %{% endif %}</small>
+</li>

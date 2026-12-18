@@ -15,7 +15,7 @@ from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.utils.dates import MONTHS
-from django.utils.timezone import localtime, now
+from django.utils.timezone import localdate, localtime, now
 from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -121,9 +121,22 @@ class PeriodoReporteForm(forms.Form):
         error_messages={"invalid": "Selecciona una fecha final válida."},
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        hoy = localdate()
+        for campo in ("desde", "hasta"):
+            self.fields[campo].widget.attrs["max"] = hoy.isoformat()
+        self.fields["mes"].widget.attrs["max"] = hoy.strftime("%Y-%m")
+
     def clean(self):
         cleaned = super().clean()
         mes, desde, hasta = (cleaned.get(campo) for campo in ("mes", "desde", "hasta"))
+        hoy = localdate()
+        for campo, fecha in (("mes", mes), ("desde", desde), ("hasta", hasta)):
+            if fecha and fecha > hoy:
+                self.add_error(campo, "El período no puede incluir fechas futuras.")
+        if self.errors:
+            return cleaned
         if cleaned.get("consulta") == "general" and (mes or desde or hasta):
             raise forms.ValidationError("El reporte general incluye todo el historial y se consulta sin fechas.")
         if mes and (desde or hasta):
@@ -132,7 +145,7 @@ class PeriodoReporteForm(forms.Form):
             raise forms.ValidationError("La fecha inicial debe ser anterior o igual a la final.")
         if mes:
             cleaned["desde"] = mes
-            cleaned["hasta"] = mes.replace(day=monthrange(mes.year, mes.month)[1])
+            cleaned["hasta"] = min(hoy, mes.replace(day=monthrange(mes.year, mes.month)[1]))
         return cleaned
 
 

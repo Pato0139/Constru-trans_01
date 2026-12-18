@@ -1677,6 +1677,10 @@
                 })
                 .then(data => {
                     if (!data) return;
+                    if (data.transporte_asignado && document.getElementById('form-asignar-transporte-detalle')) {
+                        window.location.reload();
+                        return;
+                    }
                     // El seguimiento se actualiza en la página; los eventos importantes
                     // se anuncian desde el centro de notificaciones para evitar toasts repetidos.
                     if (data.estado !== currentOrderState || (data.pago && data.pago.estado !== currentPaymentState)) {

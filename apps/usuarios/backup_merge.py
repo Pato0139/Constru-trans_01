@@ -64,6 +64,11 @@ def _registros_remotos(upload):
     return records
 
 
+def contar_registros_respaldo_remoto(upload):
+    """Revisa la estructura del ZIP sin escribir en la base de datos."""
+    return sum(map(len, _registros_remotos(upload).values()))
+
+
 def combinar_respaldo_remoto(upload, *, using="default"):
     """Actualiza por clave primaria, conserva filas exclusivas de local y valida las FK."""
     records = _registros_remotos(upload)

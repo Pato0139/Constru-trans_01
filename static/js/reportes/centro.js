@@ -29,85 +29,7 @@ function iniciarCentroDeReportes() {
     });
 
     function iniciarResultados(contenedor) {
-        const pastel = contenedor.querySelector(".centro-pastel");
-        if (pastel) {
-            const escena = pastel.closest(".centro-pastel-escena");
-            const detalle = contenedor.querySelector("[data-pastel-detalle]");
-            const ayuda = detalle.textContent;
-            const colores = ["#e3a126", "#3867ae", "#32a8cc", "#168461", "#c74355", "#78879c"];
-            const estados = [...contenedor.querySelectorAll(".centro-pastel-leyenda li")];
-            const total = estados.reduce((suma, estado) => suma + Number(estado.dataset.cantidad), 0);
-            const segmentos = [];
-            const giro = 35;
-            let acumulado = 0;
-            let fijo = null;
-            let resaltado = null;
-
-            function mostrar(segmento) {
-                const activo = segmento ?? fijo;
-                resaltado?.pieza.classList.remove("pastel-activo");
-                resaltado?.estado.classList.remove("pastel-activo");
-                activo?.pieza.classList.add("pastel-activo");
-                activo?.estado.classList.add("pastel-activo");
-                resaltado = activo;
-                detalle.textContent = activo ? activo.estado.title : ayuda;
-            }
-
-            function seleccionar(segmento) {
-                fijo = fijo === segmento ? null : segmento;
-                for (const item of segmentos) item.boton.setAttribute("aria-pressed", String(item === fijo));
-                mostrar(null);
-            }
-
-            estados.forEach((estado, indice) => {
-                const color = colores[indice % colores.length];
-                const cantidad = Number(estado.dataset.cantidad);
-                estado.style.setProperty("--cr-segmento", color);
-                if (!cantidad || !total) return;
-                const inicio = acumulado / total;
-                acumulado += cantidad;
-                const fin = acumulado / total;
-                const angulo = ((inicio + fin) * 180 + giro) * Math.PI / 180;
-                const pieza = document.createElement("span");
-                pieza.className = "centro-pastel-pieza";
-                pieza.style.setProperty("--cr-segmento", color);
-                pieza.style.setProperty("--cr-mascara", `conic-gradient(from ${giro}deg, transparent 0turn ${inicio}turn, #000 ${inicio}turn ${fin}turn, transparent ${fin}turn 1turn)`);
-                pieza.style.setProperty("--cr-x", `${Math.sin(angulo) * 13}px`);
-                pieza.style.setProperty("--cr-y", `${-Math.cos(angulo) * 13 - 6}px`);
-                pastel.append(pieza);
-                const boton = document.createElement("button");
-                boton.type = "button";
-                boton.setAttribute("aria-pressed", "false");
-                boton.append(...estado.childNodes);
-                estado.append(boton);
-                const item = {inicio, fin, pieza, estado, boton};
-                segmentos.push(item);
-                boton.addEventListener("pointerenter", () => mostrar(item));
-                boton.addEventListener("pointerleave", () => mostrar(null));
-                boton.addEventListener("focus", () => mostrar(item));
-                boton.addEventListener("blur", () => mostrar(null));
-                boton.addEventListener("click", () => seleccionar(item));
-            });
-
-            function segmentoEn(evento) {
-                const caja = pastel.getBoundingClientRect();
-                const x = 2 * (evento.clientX - caja.left) / caja.width - 1;
-                const y = 2 * (evento.clientY - caja.top) / caja.height - 1;
-                if (x * x + y * y > 1) return null;
-                const angulo = (Math.atan2(x, -y) / (2 * Math.PI) - giro / 360 + 1) % 1;
-                return segmentos.find(({inicio, fin}) => angulo >= inicio && angulo < fin);
-            }
-
-            if (segmentos.length) {
-                escena.hidden = false;
-                pastel.addEventListener("pointermove", (evento) => mostrar(segmentoEn(evento)));
-                pastel.addEventListener("pointerleave", () => mostrar(null));
-                pastel.addEventListener("click", (evento) => seleccionar(segmentoEn(evento) ?? null));
-                contenedor.querySelector(".centro-grafico").addEventListener("keydown", (evento) => {
-                    if (evento.key === "Escape" && fijo) seleccionar(fijo);
-                });
-            }
-        }
+        window.ReportesGraficas?.iniciar(contenedor);
 
         const tabla = contenedor.querySelector(".centro-tabla");
         const tonos = {
@@ -220,8 +142,9 @@ function iniciarCentroDeReportes() {
             tablaActiva?.destroy();
             resultadosActuales.replaceWith(nuevos);
             resultadosActuales = nuevos;
-            centro.querySelector("[data-resumen-reportes]").replaceWith(resumen);
-            iniciarResultados(resumen);
+            const resumenAnterior = centro.querySelector("[data-resumen-reportes]");
+            if (window.ReportesGraficas) window.ReportesGraficas.actualizarResumen(resumenAnterior, resumen);
+            else resumenAnterior.replaceWith(resumen);
             iniciarResultados(nuevos);
             const tablaNueva = nuevos.querySelector(".centro-tabla");
             if (opciones && tablaNueva?.querySelector("tbody tr:not(:has(.centro-vacio))")) {

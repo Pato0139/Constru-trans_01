@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v=4.1">
   <link rel="stylesheet" href="{% static 'css/filter-bars.css' %}?v=2.5">
   <link rel="stylesheet" href="{% static 'css/utilities.css' %}?v=3.0">
-  <link rel="stylesheet" href="{% static 'css/partials/navbar.css' %}?v=4.3">
+  <link rel="stylesheet" href="{% static 'css/partials/navbar.css' %}?v=4.4">
   <link rel="stylesheet" href="{% static 'css/sticky-topbar.css' %}?v=3.0">
 
   <script src="{% static 'js/user-preferences.js' %}?v=3.3"></script>
@@ -59,8 +59,8 @@
         {% if messages %}
         <div id="django-messages-data" class="d-none">
           {% for message in messages %}
-          <div class="django-message-item" data-tags="{{ message.tags|default:" info"|escapejs }}"
-            data-text="{{ message|escapejs }}">
+          <div class="django-message-item" data-tags="{{ message.tags|default:'info'|force_escape }}"
+            data-text="{{ message|force_escape }}">
           </div>
           {% endfor %}
         </div>
@@ -102,7 +102,7 @@
   <script src="{% static 'js/dynamic-styles.js' %}?v=1.0"></script>
   <script src="{% static 'js/quantity-stepper.js' %}?v=1.0"></script>
   <script src="{% static 'js/tooltips.js' %}?v=1.0"></script>
-  <script src="{% static 'js/partials/navbar.js' %}?v=1.8"></script>
+  <script src="{% static 'js/partials/navbar.js' %}?v=1.9"></script>
   <script src="{% static 'js/partials/bd-mode-toggle.js' %}?v=1.1"></script>
   <script src="{% static 'js/sticky-topbar.js' %}?v=1.1"></script>
   <script src="{% static 'js/filters-ajax.js' %}?v=3.5"></script>

@@ -683,14 +683,16 @@ def restaurar_backup_db(request):
 
     from django.db import connections
 
-    from apps.usuarios.backup_merge import combinar_respaldo_remoto
+    from apps.usuarios.backup_merge import combinar_respaldo_remoto, contar_registros_respaldo_remoto
     from apps.usuarios.backup_restore import restore_sqlite, validar_copia_sqlite
 
     local = settings.DATABASES["default"]
     es_sqlite = local["ENGINE"] == "django.db.backends.sqlite3"
-    disponible = es_sqlite and (
-        settings.OFFLINE_MODE
-        or (getattr(settings, "AISLAR_BD_LOCAL", False) and get_db_preference() == PREF_LOCAL)
+    bd_local_aislada = es_sqlite and (
+        settings.OFFLINE_MODE or getattr(settings, "AISLAR_BD_LOCAL", False)
+    )
+    disponible = bd_local_aislada and (
+        settings.OFFLINE_MODE or get_db_preference() == PREF_LOCAL
     )
     if request.method == "POST":
         archivo = request.FILES.get("copia")
@@ -713,8 +715,15 @@ def restaurar_backup_db(request):
                     if omitidos:
                         messages.warning(request, f"Registros omitidos por referencias faltantes en el respaldo: {omitidos}.")
                     return redirect("usuarios:copias_seguridad")
-        elif accion == "validar" and not archivo:
+        elif accion in ("validar", "validar_neon") and not archivo:
             messages.error(request, "Selecciona el archivo que quieres validar.")
+        elif accion == "validar_neon":
+            try:
+                registros = contar_registros_respaldo_remoto(archivo)
+            except (ValueError, TypeError, zipfile.BadZipFile, OSError):
+                messages.error(request, "El ZIP no contiene una exportación de Neon válida de hasta 128 MB.")
+            else:
+                messages.success(request, f"Estructura del ZIP de Neon válida. Registros operativos: {registros}.")
         elif accion == "validar" and es_sqlite:
             try:
                 validar_copia_sqlite(archivo, local["NAME"])
@@ -749,7 +758,11 @@ def restaurar_backup_db(request):
     return render(
         request,
         "usuarios/restaurar_backup.html",
-        {"restauracion_disponible": disponible, "combinar_disponible": disponible},
+        {
+            "restauracion_disponible": disponible,
+            "bd_local_aislada": bd_local_aislada,
+            "validar_sqlite_disponible": es_sqlite,
+        },
     )
 
 

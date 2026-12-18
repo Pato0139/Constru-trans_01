@@ -96,9 +96,13 @@ def centro_reportes(request):
             filas = zip(celdas_pagina, ids, strict=True)
         else:
             filas = ((fila, None) for fila in celdas_pagina)
+        filas_visual = (
+            (zip(columnas, fila, strict=True), usuario_id, fila[1] if individuales else "")
+            for fila, usuario_id in filas
+        )
         contexto.update(columnas=columnas, indicadores=indicadores, grafico=grafico,
                         destacados=destacados, secundarios={k: v for k, v in indicadores.items() if k not in destacados},
-                        pagina=pagina, filas=filas, individuales=individuales,
+                        pagina=pagina, filas=filas_visual, individuales=individuales,
                         origen_individual="remota" if origen_consulta == "remota" else "default",
                         periodo=metadatos(reporte, form)[0])
         if tipo.startswith("pagos"):

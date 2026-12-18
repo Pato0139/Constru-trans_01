@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError, router, transaction
 from django.db.models import Q
@@ -221,12 +222,37 @@ def cambiar_estado_material(request, id):
         return redirect("catalogo:materiales_lista")
 
     using = router.db_for_write(Material)
-    if request.POST.get("base", using) != using:
-        return JsonResponse({"error": "Cambió la base de datos. Recarga el catálogo."}, status=409)
-    material = get_object_or_404(Material.objects.using(using), pk=id)
     destino = request.POST.get("estado")
     if destino is not None and destino not in {"activo", "inactivo"}:
         return JsonResponse({"error": "Estado de producto inválido."}, status=400)
+    origen = request.POST.get("base", using)
+    misma_sqlite = (
+        {origen, using} == {"default", "local"}
+        and all(
+            settings.DATABASES.get(alias, {}).get("ENGINE") == "django.db.backends.sqlite3"
+            for alias in (origen, using)
+        )
+        and settings.DATABASES[origen]["NAME"] == settings.DATABASES[using]["NAME"]
+    )
+    desde_espejo = (
+        origen == "local" and using == "remota" and destino is not None
+        and "local" in settings.DATABASES
+        and getattr(settings, "LECTURA_RAPIDA_ESPEJO_LOCAL", True)
+        and not getattr(settings, "AISLAR_BD_LOCAL", False)
+    )
+    if origen != using and not (misma_sqlite or desde_espejo):
+        return JsonResponse({"error": "Cambió la base de datos. Recarga el catálogo."}, status=409)
+    material = get_object_or_404(Material.objects.using(using), pk=id)
+    if desde_espejo:
+        identidad = ("nombre_normalizado", "catalogo_id", "marca_id", "unidad_medida_id")
+        coincide = Material.objects.using("local").filter(
+            pk=material.pk, sincronizado=True,
+            **{campo: getattr(material, campo) for campo in identidad},
+        ).exists()
+        if not coincide:
+            return JsonResponse({
+                "error": "Este material todavía no coincide con el catálogo de la nube. Recarga el catálogo e inténtalo de nuevo.",
+            }, status=409)
     material.activo = destino == "activo" if destino else not material.activo
     material.estado = "activo" if material.activo else "inactivo"
     material.save(using=using, update_fields=["activo", "estado"])

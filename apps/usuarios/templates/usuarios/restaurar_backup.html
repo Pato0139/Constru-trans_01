@@ -4,7 +4,7 @@
 {% block title %}Restaurar copia de seguridad{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/usuarios/restaurar-backup.css' %}?v=1.0">
+<link rel="stylesheet" href="{% static 'css/usuarios/restaurar-backup.css' %}?v=1.1">
 {% endblock %}
 
 {% block content %}
@@ -24,45 +24,43 @@
                 <div class="backup-restore-help small mt-2" id="backup-file-help">ZIP del sistema o archivo .sqlite3. Máximo 128 MB.</div>
             </div>
 
-            {% if restauracion_disponible or combinar_disponible %}
             <div class="backup-restore-options">
-                {% if combinar_disponible %}
                 <div>
                     <h2 class="h6 mb-1">Combinar datos de Neon</h2>
                     <p class="small mb-0">Usa el ZIP de Neon. Actualiza los registros que coinciden y conserva los que solo existen en local.</p>
                 </div>
-                {% endif %}
-                {% if restauracion_disponible %}
                 <div>
                     <h2 class="h6 mb-1">Reemplazar con SQLite</h2>
                     <p class="small mb-0">Sustituye toda la base local por la copia y guarda un respaldo previo.</p>
                 </div>
-                {% endif %}
             </div>
+            {% if restauracion_disponible %}
             <label class="backup-restore-confirm" for="confirmar">
                 <input type="checkbox" name="confirmar" id="confirmar" value="si" required>
                 <span>Confirmo que quiero aplicar cambios a la base local.</span>
             </label>
-        {% elif bd_local_aislada %}
-        <p class="backup-restore-help small mt-3 mb-0">Cambia a modo local para combinar los datos de Neon o reemplazar SQLite.</p>
+            {% elif bd_local_aislada %}
+            <p class="backup-restore-help small mt-3 mb-0" id="backup-restore-help">Activa el modo local para habilitar la combinación y el reemplazo.</p>
+            {% else %}
+            <p class="backup-restore-help small mt-3 mb-0" id="backup-restore-help">Para aplicar un respaldo necesitas una instalación local con SQLite aislada. En esta instalación puedes validar el archivo.</p>
             {% endif %}
 
             <div class="backup-restore-actions">
+                {% if validar_sqlite_disponible %}
                 <button class="btn btn-outline-secondary" type="submit" name="accion" value="validar" formnovalidate>
                     Validar SQLite
                 </button>
-                {% if combinar_disponible %}
-                <button class="btn btn-primary" type="submit" name="accion" value="combinar">
+                {% endif %}
+                <button class="btn btn-outline-secondary" type="submit" name="accion" value="validar_neon" formnovalidate>
+                    Validar ZIP de Neon
+                </button>
+                <button class="btn btn-primary" type="submit" name="accion" value="combinar"
+                        {% if not restauracion_disponible %}disabled aria-describedby="backup-restore-help"{% endif %}>
                     <i class="bi bi-database-down me-1" aria-hidden="true"></i> Combinar datos de Neon
                 </button>
-                {% endif %}
-                {% if restauracion_disponible %}
-                <button class="btn btn-warning" type="submit" name="accion" value="restaurar">Reemplazar con SQLite</button>
-                {% endif %}
+                <button class="btn btn-warning" type="submit" name="accion" value="restaurar"
+                        {% if not restauracion_disponible %}disabled aria-describedby="backup-restore-help"{% endif %}>Reemplazar con SQLite</button>
             </div>
-            {% if not restauracion_disponible and not bd_local_aislada %}
-            <p class="backup-restore-help small mt-3 mb-0">El reemplazo requiere una instalación local con SQLite aislada.</p>
-            {% endif %}
         </form>
     </div>
 </section>

@@ -558,7 +558,14 @@ def _obtener_recursos_transporte_para_pedido(orden):
 
 @login_required
 def ver_pedido_admin(request, id):
-    orden = Pedido.objects.filter(codigo_pedido=id).first()
+    # El formulario y su validación deben consultar la misma base de datos.
+    alias = router.db_for_write(Pedido) or "default"
+    orden = (
+        Pedido.objects.using(alias)
+        .select_related("pago", "cliente__usuario")
+        .filter(codigo_pedido=id)
+        .first()
+    )
     if orden is None:
         usuario_actual = request.user
         is_super = getattr(usuario_actual, "is_superuser", False) or getattr(
@@ -574,8 +581,8 @@ def ver_pedido_admin(request, id):
         if getattr(usuario_actual, "rol", "") == "cliente":
             return redirect("clientes:mis_pedidos")
         return redirect("usuarios:panel")
-    verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago(pedido=orden)
-    orden.refresh_from_db()
+    if verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago(pedido=orden):
+        orden.refresh_from_db(using=alias)
     usuario_actual = request.user
     is_super = getattr(usuario_actual, "is_superuser", False) or getattr(
         usuario_actual, "es_superadmin", False
@@ -607,7 +614,7 @@ def ver_pedido_admin(request, id):
             perfil_conductor is not None
             and (
                 orden.conductor_id == perfil_conductor.pk
-                or orden.entregas.filter(conductor_id=perfil_conductor.pk).exists()
+                or orden.entregas.using(alias).filter(conductor_id=perfil_conductor.pk).exists()
             )
         )
     )
@@ -677,7 +684,7 @@ def ver_pedido_admin(request, id):
                 },
             )
 
-    entregas_del_rol = orden.entregas.all()
+    entregas_del_rol = orden.entregas.using(alias)
     if usuario_actual.rol == "conductor" and not es_admin:
         filtro_conductor = Q(conductor_usuario_id=usuario_actual.pk)
         if perfil_conductor is not None:
@@ -1028,7 +1035,7 @@ def ver_pedido_admin(request, id):
         conductores_disponibles, vehiculos_disponibles = _obtener_recursos_transporte_para_pedido(orden)
 
     complementos = list(
-        orden.entregas.filter(es_complementaria=True)
+        orden.entregas.using(alias).filter(es_complementaria=True)
         .exclude(estado="cancelado")
         .select_related("conductor__usuario", "vehiculo")
         .order_by("pk")
@@ -1039,13 +1046,7 @@ def ver_pedido_admin(request, id):
     )
     conductores_complemento, vehiculos_complemento = (), ()
     if puede_editar_complemento:
-        # Las páginas GET pueden leer desde el espejo SQLite, que puede ir retrasado
-        # frente a Neon. La disponibilidad de transporte debe salir de la BD activa.
-        alias_transporte = "remota" if debe_usar_bd_remota() else (orden._state.db or "default")
-        libres, disponibles = recursos_transporte_complementario(alias_transporte)
-        # Excluir explícitamente los recursos ya asignados a este pedido. Además de
-        # evitar duplicados, esto protege la interfaz si el espejo local y Neon
-        # todavía difieren durante una sincronización.
+        libres, disponibles = recursos_transporte_complementario(alias)
         conductores_ya_asignados = [c.conductor_id for c in complementos if c.conductor_id]
         vehiculos_ya_asignados = [c.vehiculo_id for c in complementos if c.vehiculo_id]
         if conductores_ya_asignados:
@@ -1367,7 +1368,11 @@ def cancelar_pedido(request, pk):
 
 @login_required
 def estado_pedido_api(request, id):
-    orden = get_object_or_404(Pedido, codigo_pedido=id)
+    alias = router.db_for_write(Pedido) or "default"
+    orden = get_object_or_404(
+        Pedido.objects.using(alias).select_related("pago", "cliente__usuario"),
+        codigo_pedido=id,
+    )
     usuario_actual = request.user
     is_super = getattr(usuario_actual, "is_superuser", False) or getattr(
         usuario_actual, "es_superadmin", False
@@ -1387,7 +1392,7 @@ def estado_pedido_api(request, id):
             perfil_conductor is not None
             and (
                 orden.conductor_id == perfil_conductor.pk
-                or orden.entregas.filter(conductor_id=perfil_conductor.pk).exists()
+                or orden.entregas.using(alias).filter(conductor_id=perfil_conductor.pk).exists()
             )
         )
     )
@@ -1395,9 +1400,9 @@ def estado_pedido_api(request, id):
     if not (es_admin or cliente_dueno or conductor_asignado):
         return JsonResponse({"error": "No autorizado"}, status=403)
 
-    verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago(pedido=orden)
-    orden.refresh_from_db()
-    entrega = orden.entregas.select_related("conductor__usuario", "vehiculo").first()
+    if verificar_y_cancelar_pedidos_por_vencimiento_correccion_pago(pedido=orden):
+        orden.refresh_from_db(using=alias)
+    entrega = orden.envio_actual
     conductor_usuario = (
         (entrega.conductor.usuario if entrega and entrega.conductor else None)
         or orden.conductor_usuario

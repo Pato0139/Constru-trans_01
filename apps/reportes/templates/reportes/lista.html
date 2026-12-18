@@ -4,6 +4,7 @@
 {% block title %}Análisis del Sistema - ConstruTrans{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/reportes/graficas.css' %}?v=2">
 <link rel="stylesheet" href="{% static 'css/reportes/lista.css' %}?v=1.9">
 {% endblock %}
 
@@ -233,7 +234,7 @@
                 <div class="d-flex justify-content-between align-items-start mb-3">
                     <div>
                         <p class="text-white-50 small text-uppercase fw-bold mb-1">Total Órdenes</p>
-                        <h2 class="fw-bold text-white mb-0">{{ total_ordenes }}</h2>
+                        <h2 class="fw-bold text-white mb-0" data-contador="{{ total_ordenes }}">{{ total_ordenes }}</h2>
                     </div>
                     <div class="stats-icon bg-primary-subtle text-primary">
                         <i class="bi bi-box-seam"></i>
@@ -246,7 +247,7 @@
                 <div class="d-flex justify-content-between align-items-start mb-3">
                     <div>
                         <p class="text-white-50 small text-uppercase fw-bold mb-1">Pendientes</p>
-                        <h2 class="fw-bold text-white mb-0">{{ pendientes }}</h2>
+                        <h2 class="fw-bold text-white mb-0" data-contador="{{ pendientes }}">{{ pendientes }}</h2>
                     </div>
                     <div class="stats-icon bg-warning-subtle text-warning">
                         <i class="bi bi-clock"></i>
@@ -259,7 +260,7 @@
                 <div class="d-flex justify-content-between align-items-start mb-3">
                     <div>
                         <p class="text-white-50 small text-uppercase fw-bold mb-1">En Ruta</p>
-                        <h2 class="fw-bold text-white mb-0">{{ en_ruta }}</h2>
+                        <h2 class="fw-bold text-white mb-0" data-contador="{{ en_ruta }}">{{ en_ruta }}</h2>
                     </div>
                     <div class="stats-icon bg-info-subtle text-info">
                         <i class="bi bi-truck"></i>
@@ -272,7 +273,7 @@
                 <div class="d-flex justify-content-between align-items-start mb-3">
                     <div>
                         <p class="text-white-50 small text-uppercase fw-bold mb-1">Entregadas</p>
-                        <h2 class="fw-bold text-white mb-0">{{ entregadas }}</h2>
+                        <h2 class="fw-bold text-white mb-0" data-contador="{{ entregadas }}">{{ entregadas }}</h2>
                     </div>
                     <div class="stats-icon bg-success-subtle text-success">
                         <i class="bi bi-check-circle"></i>
@@ -282,27 +283,9 @@
         </div>
     </div>
 
-    <!-- Gráfico y Stock Crítico -->
     <div class="row g-4 mb-5" data-aos="fade-up">
         <div class="{% if modo_consulta == 'general' %}col-lg-6{% else %}col-12{% endif %}">
-            <div class="stats-card p-4 h-100 d-flex flex-column">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <div>
-                        <h6 class="text-white fw-bold mb-1">Distribución de Órdenes</h6>
-                        <p class="text-white-50 small mb-0">Resumen proporcional por estado</p>
-                    </div>
-                    <span class="orders-chart-total-badge">{{ total_ordenes }} órdenes</span>
-                </div>
-                <div class="orders-donut-wrap">
-                    <div class="orders-donut-chart" id="orders-donut-chart" aria-hidden="true"></div>
-                    <div class="orders-donut-total">
-                        <strong>{{ total_ordenes|intcomma }}</strong>
-                        <span>Órdenes totales</span>
-                    </div>
-                </div>
-                {{ distribucion_ordenes|json_script:"orders-distribution-data" }}
-                <div class="orders-legend-grid mt-3" id="orders-legend-grid"></div>
-            </div>
+            {% include "reportes/_grafica_estados.html" with grafico_clasico=distribucion_ordenes %}
         </div>
         {% if modo_consulta == 'general' %}
         <div class="col-lg-6">
@@ -356,7 +339,7 @@
                     </div>
                     <div>
                         <p class="text-white-50 small mb-0">Clientes</p>
-                        <h5 class="fw-bold text-white mb-0">{{ total_clientes }}</h5>
+                        <h5 class="fw-bold text-white mb-0" data-contador="{{ total_clientes }}">{{ total_clientes }}</h5>
                     </div>
                 </div>
             </div>
@@ -367,7 +350,7 @@
                     </div>
                     <div>
                         <p class="text-white-50 small mb-0">Conductores</p>
-                        <h5 class="fw-bold text-white mb-0">{{ total_conductores }}</h5>
+                        <h5 class="fw-bold text-white mb-0" data-contador="{{ total_conductores }}">{{ total_conductores }}</h5>
                     </div>
                 </div>
             </div>
@@ -379,7 +362,7 @@
                     </div>
                     <div>
                         <p class="text-white-50 small mb-0">Materiales</p>
-                        <h5 class="fw-bold text-white mb-0">{{ total_materiales }}</h5>
+                        <h5 class="fw-bold text-white mb-0" data-contador="{{ total_materiales }}">{{ total_materiales }}</h5>
                     </div>
                 </div>
             </div>
@@ -473,234 +456,15 @@
         z-index: 5;
     }
 
-    .orders-donut-wrap {
-        position: relative;
-        width: 100%;
-        flex: 1 1 auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .orders-donut-chart {
-        width: 100%;
-        height: 270px;
-        cursor: default;
-        user-select: none;
-    }
-
-    .orders-donut-total {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        place-content: center;
-        gap: 0.2rem;
-        text-align: center;
-        pointer-events: none;
-        color: var(--theme-text-quiet, var(--color-muted));
-        font-size: 0.875rem;
-        font-weight: 650;
-    }
-
-    .orders-donut-total strong {
-        color: var(--color-text);
-        font-size: clamp(1.65rem, 4vw, 2rem);
-        font-weight: 800;
-        line-height: 1.15;
-    }
-
-    .orders-legend-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.6rem;
-    }
-
-    .orders-legend-item {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.6rem;
-        padding: 0.55rem 0.8rem;
-        border-radius: 10px;
-        background: rgba(15, 23, 42, 0.45);
-        border: 1px solid rgba(148, 163, 184, 0.14);
-        font-size: 0.82rem;
-    }
-
-    [data-theme="light"] .orders-legend-item {
-        background: #f8fafc;
-        border-color: #e2e8f0;
-    }
-
-    .orders-legend-left {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        min-width: 0;
-    }
-
-    .orders-legend-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        flex-shrink: 0;
-    }
-
-    .orders-legend-name {
-        color: var(--color-text, #e2e8f0);
-        font-weight: 600;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .orders-legend-stat {
-        color: var(--color-muted, #94a3b8);
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    .orders-legend-stat strong {
-        color: var(--color-text, #ffffff);
-        margin-right: 4px;
-    }
-
-    .orders-chart-total-badge {
-        padding: 0.35rem 0.85rem;
-        border: 1px solid var(--theme-count-border, var(--color-border));
-        border-radius: 999px;
-        background: var(--theme-count-bg, var(--item-bg));
-        color: var(--theme-count-text, var(--color-text));
-        font-size: 0.8rem;
-        font-weight: 700;
-    }
-
-    @media (max-width: 575.98px) {
-        .orders-donut-chart {
-            height: 230px;
-        }
-        .orders-legend-grid {
-            grid-template-columns: 1fr;
-        }
-    }
 </style>
 
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/reportes/selector-mes.js' %}"></script>
-<script src="{% static 'vendor/echarts/echarts.min.js' %}"></script>
+<script src="{% static 'js/reportes/selector-mes.js' %}?v=2"></script>
+{% if generado %}<script src="{% static 'vendor/echarts/echarts.min.js' %}" defer></script>{% endif %}
+<script src="{% static 'js/reportes/graficas.js' %}?v=2" defer></script>
 <script>
-    (() => {
-        const container = document.getElementById('orders-donut-chart');
-        const dataNode = document.getElementById('orders-distribution-data');
-        const legendGrid = document.getElementById('orders-legend-grid');
-
-        if (!container || !dataNode || typeof echarts === 'undefined') {
-            return;
-        }
-
-        let distribucion = [];
-        try {
-            distribucion = JSON.parse(dataNode.textContent) || [];
-        } catch (error) {
-            console.error('No se pudo leer la distribución de órdenes.', error);
-            return;
-        }
-
-        const paletteFallback = ['#f59e0b', '#3b82f6', '#10b981', '#64748b'];
-        const data = distribucion
-            .map((item, idx) => ({
-                name: item.label,
-                value: Number(item.value) || 0,
-                color: item.color || paletteFallback[idx % paletteFallback.length]
-            }))
-            .filter((item) => item.value > 0);
-
-        const total = data.reduce((sum, item) => sum + item.value, 0);
-
-        if (legendGrid) {
-            legendGrid.innerHTML = data.map((item) => {
-                const pct = total ? ((item.value * 100) / total).toFixed(1) : '0.0';
-                return `
-                    <div class="orders-legend-item">
-                        <div class="orders-legend-left">
-                            <span class="orders-legend-dot" style="background:${item.color}; box-shadow:0 0 8px ${item.color}66;"></span>
-                            <span class="orders-legend-name">${item.name}</span>
-                        </div>
-                        <div class="orders-legend-stat"><strong>${item.value}</strong>(${pct}%)</div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        if (!data.length) {
-            return;
-        }
-
-        if (window.__ordersChartInstance) {
-            window.__ordersChartInstance.dispose();
-        }
-        if (window.__ordersChartResize) {
-            window.removeEventListener('resize', window.__ordersChartResize);
-        }
-
-        const chart = echarts.init(container, null, { renderer: 'svg' });
-        window.__ordersChartInstance = chart;
-
-        chart.setOption({
-            animationDuration: 650,
-            animationEasing: 'cubicOut',
-            tooltip: {
-                trigger: 'item',
-                backgroundColor: 'rgba(15, 23, 42, 0.96)',
-                borderColor: 'rgba(148, 163, 184, 0.25)',
-                borderWidth: 1,
-                padding: [10, 14],
-                textStyle: { color: '#f8fafc', fontSize: 13 },
-                formatter: (p) => {
-                    return `
-                        <div style="font-weight:700; margin-bottom:4px;">
-                            <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${p.color};margin-right:6px;"></span>${p.name}
-                        </div>
-                        <div style="font-size:15px; font-weight:800;">${Number(p.value).toLocaleString('es-CO')} órdenes <span style="color:#94a3b8;font-weight:600;font-size:12px;">(${p.percent}%)</span></div>
-                    `;
-                }
-            },
-            series: [
-                {
-                    name: 'Distribución de Órdenes',
-                    type: 'pie',
-                    radius: ['62%', '84%'],
-                    center: ['50%', '50%'],
-                    avoidLabelOverlap: true,
-                    selectedMode: false,
-                    padAngle: 2,
-                    itemStyle: { borderRadius: 8 },
-                    label: { show: false },
-                    labelLine: { show: false },
-                    emphasis: {
-                        scale: true,
-                        scaleSize: 5,
-                        itemStyle: {
-                            shadowBlur: 18,
-                            shadowColor: 'rgba(0, 0, 0, 0.35)'
-                        }
-                    },
-                    data: data.map((item) => ({
-                        name: item.name,
-                        value: item.value,
-                        itemStyle: { color: item.color }
-                    }))
-                }
-            ]
-        });
-
-        const resizeHandler = () => chart.resize();
-        window.__ordersChartResize = resizeHandler;
-        window.addEventListener('resize', resizeHandler);
-    })();
-
     (() => {
         function bindReportExportFilters() {
             document.querySelectorAll('[data-report-export-card]').forEach((card) => {
