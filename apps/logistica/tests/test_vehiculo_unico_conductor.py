@@ -298,17 +298,14 @@ class VehiculoUnicoPorConductorTests(TestCase):
         pedido = self._crear_pedido_autorizado()
         asignar_conductor_y_vehiculo(pedido, self.zapata_user, self.vehiculo_a, usuario_admin=self.admin)
         self.client.force_login(self.admin)
-        with (
-            patch("apps.pedidos.views.debe_usar_bd_remota", return_value=True),
-            patch(
-                "apps.pedidos.views.recursos_transporte_complementario",
-                return_value=(Conductor.objects.none(), Vehiculo.objects.none()),
-            ) as buscar_recursos,
-        ):
+        with patch(
+            "apps.pedidos.views.recursos_transporte_complementario",
+            return_value=(Conductor.objects.none(), Vehiculo.objects.none()),
+        ) as buscar_recursos:
             response = self.client.get(reverse("pedidos:ver_pedido_admin", args=[pedido.pk]))
 
         self.assertEqual(response.status_code, 200)
-        buscar_recursos.assert_called_once_with("remota")
+        buscar_recursos.assert_called_once_with(pedido._state.db)
 
     def test_panel_muestra_reserva_sin_entregas(self):
         self.client.force_login(self.admin)
